@@ -50,18 +50,42 @@ export function getStage(id) {
   return STAGES.find((s) => s.id === id) || STAGES[0];
 }
 
+export const PREDETERMINED_INTERESTS = [
+  "Web Development",
+  "AI & Machine Learning",
+  "Data Science",
+  "Finance & Investing",
+  "Competitive Exams",
+  "Product Design",
+  "Cybersecurity",
+  "Entrepreneurship",
+  "Physics",
+  "Biology",
+];
+
+export const ACCOUNT_TYPES = [
+  { id: "learner", label: "Learner", desc: "Explore topics, track goals, and earn skills" },
+  { id: "creator", label: "Course Creator", desc: "Submit courses for verification & publishing" },
+  { id: "organizer", label: "Event Organizer", desc: "Host hackathons & events (verified)" },
+];
+
 export function emptyProfile() {
   return {
     displayName: "",
     email: "",
     photoURL: "",
     stage: "student",
+    accountType: "learner",
     subRole: "",
+    country: "",
+    state: "",
     city: "",
     bio: "",
+    interests: [],
     skills: [],
     xp: 0,
     streak: 0,
+    lastActiveDate: "",
     theme: "light",
   };
 }

@@ -42,9 +42,39 @@ async function getFirestoreProfile(uid) {
   return { ...emptyProfile(), ...snap.data() };
 }
 
+function todayDateStr() {
+  return new Date().toISOString().slice(0, 10);
+}
+
+function yesterdayDateStr() {
+  const d = new Date();
+  d.setDate(d.getDate() - 1);
+  return d.toISOString().slice(0, 10);
+}
+
 async function ensureFirestoreProfile(user) {
+  const today = todayDateStr();
   const existing = await getFirestoreProfile(user.uid);
-  if (existing) return existing;
+
+  if (existing) {
+    if (existing.lastActiveDate !== today) {
+      const nextStreak =
+        existing.lastActiveDate === yesterdayDateStr() ? (existing.streak || 0) + 1 : 1;
+      const updated = {
+        ...existing,
+        streak: nextStreak,
+        lastActiveDate: today,
+        updatedAt: new Date().toISOString(),
+      };
+      await setDoc(
+        doc(db, "users", user.uid),
+        { streak: nextStreak, lastActiveDate: today, updatedAt: updated.updatedAt },
+        { merge: true }
+      );
+      return updated;
+    }
+    return existing;
+  }
 
   const now = new Date().toISOString();
   const fresh = {
@@ -52,6 +82,8 @@ async function ensureFirestoreProfile(user) {
     displayName: user.displayName || "",
     email: user.email || "",
     photoURL: user.photoURL || "",
+    streak: 1,
+    lastActiveDate: today,
     onboardingComplete: false,
     createdAt: now,
     updatedAt: now,

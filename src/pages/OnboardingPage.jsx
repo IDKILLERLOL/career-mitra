@@ -1,30 +1,32 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
-import { STAGES } from "../lib/stages";
+import { ACCOUNT_TYPES } from "../lib/stages";
 import LocationSelect from "../components/LocationSelect";
+import InterestPicker from "../components/InterestPicker";
 
 export default function OnboardingPage() {
   const { user, profile, theme, setTheme, saveProfile, showToast } = useAuth();
   const navigate = useNavigate();
 
   const [displayName, setDisplayName] = useState("");
+  const [accountType, setAccountType] = useState("learner");
   const [country, setCountry] = useState("");
   const [stateName, setStateName] = useState("");
   const [city, setCity] = useState("");
   const [subRole, setSubRole] = useState("");
-  const [skillInput, setSkillInput] = useState("");
-  const [skills, setSkills] = useState([]);
+  const [interests, setInterests] = useState([]);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     if (profile) {
       setDisplayName(profile.displayName || user?.displayName || "");
+      setAccountType(profile.accountType || "learner");
       setCountry(profile.country || "");
       setStateName(profile.state || "");
       setCity(profile.city || "");
       setSubRole(profile.subRole || "");
-      setSkills(profile.skills || []);
+      setInterests(profile.interests || []);
     }
   }, [profile, user]);
 
@@ -54,29 +56,17 @@ export default function OnboardingPage() {
       return;
     }
 
-    let finalSkills = skills.slice();
-    if (skillInput.trim()) {
-      skillInput
-        .split(",")
-        .map((s) => s.trim())
-        .filter(Boolean)
-        .forEach((p) => {
-          if (finalSkills.length < 20 && !finalSkills.some((s) => s.toLowerCase() === p.toLowerCase())) {
-            finalSkills.push(p);
-          }
-        });
-    }
-
     setSaving(true);
     try {
       await saveProfile({
         displayName: name,
+        accountType,
         country,
         state: stateName,
         city,
         subRole: subRole.trim(),
         stage: profile?.stage || "student",
-        skills: finalSkills,
+        interests,
         onboardingComplete: true,
       });
       showToast("Welcome to CareerMitra!");
@@ -175,48 +165,34 @@ export default function OnboardingPage() {
             </div>
 
             <div>
-              <label className="cm-label" htmlFor="onboard-skill">
-                Skills or interests (optional)
-              </label>
-              <div className="flex gap-sm">
-                <input
-                  id="onboard-skill"
-                  className="cm-input flex-1"
-                  type="text"
-                  maxLength={40}
-                  placeholder="Add a skill and press Enter"
-                  value={skillInput}
-                  onChange={(e) => setSkillInput(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === ",") {
-                      e.preventDefault();
-                      addSkill();
-                    }
-                  }}
-                />
-                <button type="button" onClick={addSkill} className="cm-btn cm-btn-secondary shrink-0">
-                  Add
-                </button>
+              <label className="cm-label">Account type</label>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-sm">
+                {ACCOUNT_TYPES.map((t) => {
+                  const active = accountType === t.id;
+                  return (
+                    <button
+                      key={t.id}
+                      type="button"
+                      onClick={() => setAccountType(t.id)}
+                      className={`p-md rounded-md border cm-surface text-left transition-colors ${
+                        active ? "cm-primary-soft" : ""
+                      }`}
+                      style={{
+                        borderColor: active ? "var(--primary)" : "var(--border)",
+                        borderWidth: active ? "2px" : "1px",
+                      }}
+                    >
+                      <p className="font-headline text-headline-sm font-bold cm-text">{t.label}</p>
+                      <p className="font-body text-body-md cm-muted mt-xs">{t.desc}</p>
+                    </button>
+                  );
+                })}
               </div>
-              {skills.length > 0 && (
-                <div className="flex flex-wrap gap-sm mt-md">
-                  {skills.map((skill, idx) => (
-                    <span key={`${skill}-${idx}`} className="cm-pill !pr-sm">
-                      <span className="font-label text-label-md cm-text">{skill}</span>
-                      <button
-                        type="button"
-                        onClick={() => setSkills((prev) => prev.filter((_, i) => i !== idx))}
-                        aria-label={`Remove ${skill}`}
-                        className="inline-flex items-center justify-center w-6 h-6 rounded-full cm-muted hover:[color:var(--text)]"
-                      >
-                        <span className="material-symbols-outlined text-body-lg" aria-hidden="true">
-                          close
-                        </span>
-                      </button>
-                    </span>
-                  ))}
-                </div>
-              )}
+            </div>
+
+            <div>
+              <label className="cm-label">Your interests</label>
+              <InterestPicker interests={interests} onChange={setInterests} />
             </div>
           </section>
 

@@ -122,20 +122,33 @@ export default function LearnPage() {
   const [quizDone, setQuizDone] = useState(false);
   const [quizHistory, setQuizHistory] = useState([]);
 
+  // Create Course state
+  const [courseTitle, setCourseTitle] = useState("");
+  const [courseCategory, setCourseCategory] = useState("Web Development");
+  const [courseDesc, setCourseDesc] = useState("");
+  const [myCourses, setMyCourses] = useState([]);
+  const [savingCourse, setSavingCourse] = useState(false);
+
   useEffect(() => {
     if (!user) return;
     let active = true;
     (async () => {
       try {
-        const [histSnap, sylSnap, quizSnap] = await Promise.all([
+        const [histSnap, sylSnap, quizSnap, courseSnap] = await Promise.all([
           getDocs(query(collection(db, "users", user.uid, "learnHistory"), orderBy("createdAt", "desc"), limit(10))),
           getDocs(query(collection(db, "users", user.uid, "syllabus"), orderBy("createdAt", "desc"))),
           getDocs(query(collection(db, "users", user.uid, "quizzes"), orderBy("createdAt", "desc"), limit(5))),
+          getDocs(collection(db, "courses")),
         ]);
         if (!active) return;
         setHistory(histSnap.docs.map((d) => ({ id: d.id, ...d.data() })));
         setTopics(sylSnap.docs.map((d) => ({ id: d.id, ...d.data() })));
         setQuizHistory(quizSnap.docs.map((d) => ({ id: d.id, ...d.data() })));
+        setMyCourses(
+          courseSnap.docs
+            .map((d) => ({ id: d.id, ...d.data() }))
+            .filter((c) => c.creatorId === user.uid || c.status === "verified")
+        );
       } catch (err) {
         console.error("Failed to load Learn data:", err);
       }
@@ -249,10 +262,54 @@ export default function LearnPage() {
           };
           const ref = await addDoc(collection(db, "users", user.uid, "quizzes"), entry);
           setQuizHistory((prev) => [{ id: ref.id, ...entry }, ...prev].slice(0, 5));
-          await saveProfile({ xp: (profile?.xp || 0) + nextScore * 15 }).catch(() => {});
-          showToast(`Quiz finished! +${nextScore * 15} XP`);
+
+          const currentSkills = (profile?.skills || []).slice();
+          if (nextScore >= 2) {
+            ["Thermodynamics", "Data Structures", "Personal Finance"].forEach((s) => {
+              if (!currentSkills.includes(s)) currentSkills.push(s);
+            });
+          }
+          await saveProfile({
+            xp: (profile?.xp || 0) + nextScore * 15,
+            skills: currentSkills,
+          }).catch(() => {});
+          showToast(
+            nextScore >= 2
+              ? `Quiz passed! Skills unlocked & +${nextScore * 15} XP`
+              : `Quiz finished! +${nextScore * 15} XP`
+          );
         } catch {}
       }
+    }
+  };
+
+  const handleCreateCourse = async (e) => {
+    e.preventDefault();
+    if (!user || !courseTitle.trim()) {
+      showToast("Enter a course title.", "error");
+      return;
+    }
+    setSavingCourse(true);
+    try {
+      const payload = {
+        title: courseTitle.trim(),
+        category: courseCategory,
+        description: courseDesc.trim(),
+        creatorId: user.uid,
+        creatorName: profile?.displayName || "Creator",
+        status: "pending_verification",
+        createdAt: new Date().toISOString(),
+      };
+      const ref = await addDoc(collection(db, "courses"), payload);
+      setMyCourses((prev) => [{ id: ref.id, ...payload }, ...prev]);
+      setCourseTitle("");
+      setCourseDesc("");
+      showToast("Course submitted! It must be verified before publishing.");
+    } catch (err) {
+      console.error(err);
+      showToast("Could not submit course.", "error");
+    } finally {
+      setSavingCourse(false);
     }
   };
 
@@ -268,6 +325,7 @@ export default function LearnPage() {
           { id: "explore", label: "Explore", icon: "search", show: true },
           { id: "syllabus", label: "Syllabus", icon: "menu_book", show: hasSyllabus },
           { id: "quiz", label: "Quizzes", icon: "quiz", show: hasSyllabus },
+          { id: "create-course", label: "Create Course", icon: "add_circle", show: true },
         ]
           .filter((t) => t.show)
           .map((t) => (
@@ -621,6 +679,82 @@ export default function LearnPage() {
                     </span>
                     <span className="font-label text-label-sm cm-muted">
                       {relativeDate(h.createdAt)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </aside>
+        </div>
+      )}
+
+      {tab === "create-course" && (
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-2xl items-start">
+          <section className="lg:col-span-2 cm-card cm-shadow-1 p-2xl flex flex-col gap-lg">
+            <div>
+              <h2 className="font-headline text-headline-md font-bold cm-text">
+                Submit a course for verification
+              </h2>
+              <p className="font-body text-body-md cm-muted mt-xs">
+                New courses enter a verification queue before they are published to learners.
+              </p>
+            </div>
+            <form onSubmit={handleCreateCourse} className="flex flex-col gap-md">
+              <div>
+                <label className="cm-label" htmlFor="course-title">
+                  Course title
+                </label>
+                <input
+                  id="course-title"
+                  type="text"
+                  className="cm-input"
+                  placeholder="e.g. Practical React Hooks"
+                  value={courseTitle}
+                  onChange={(e) => setCourseTitle(e.target.value)}
+                />
+              </div>
+              <div>
+                <label className="cm-label" htmlFor="course-cat">
+                  Topic / Category
+                </label>
+                <input
+                  id="course-cat"
+                  type="text"
+                  className="cm-input"
+                  value={courseCategory}
+                  onChange={(e) => setCourseCategory(e.target.value)}
+                />
+              </div>
+              <div>
+                <label className="cm-label" htmlFor="course-desc">
+                  Description
+                </label>
+                <textarea
+                  id="course-desc"
+                  rows={3}
+                  className="cm-input"
+                  placeholder="What will learners build or master?"
+                  value={courseDesc}
+                  onChange={(e) => setCourseDesc(e.target.value)}
+                />
+              </div>
+              <button type="submit" disabled={savingCourse} className="cm-btn cm-btn-primary self-start">
+                {savingCourse ? "Submitting…" : "Submit for verification"}
+              </button>
+            </form>
+          </section>
+
+          <aside className="cm-card p-2xl flex flex-col gap-md">
+            <h2 className="font-headline text-headline-md font-bold cm-text">Submitted courses</h2>
+            {myCourses.length === 0 ? (
+              <p className="font-body text-body-md cm-muted">No courses submitted yet.</p>
+            ) : (
+              <ul className="flex flex-col gap-sm">
+                {myCourses.map((c) => (
+                  <li key={c.id} className="p-md rounded-sm cm-surface-2 border cm-border">
+                    <p className="font-label text-label-md cm-text">{c.title}</p>
+                    <span className="cm-pill !py-xs !px-sm font-label text-label-sm cm-warning-ink mt-xs">
+                      {c.status === "verified" ? "Verified & Published" : "Pending verification"}
                     </span>
                   </li>
                 ))}

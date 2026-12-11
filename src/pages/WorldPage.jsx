@@ -83,19 +83,35 @@ export default function WorldPage() {
   const [collabPost, setCollabPost] = useState("");
   const [collabPosts, setCollabPosts] = useState([]);
 
+  const [showEventForm, setShowEventForm] = useState(false);
+  const [eventTitle, setEventTitle] = useState("");
+  const [eventType, setEventType] = useState("Hackathon");
+  const [eventDate, setEventDate] = useState("");
+  const [eventCity, setEventCity] = useState("");
+  const [myEvents, setMyEvents] = useState([]);
+  const [savingEvent, setSavingEvent] = useState(false);
+
   useEffect(() => {
     if (!user) return;
     let active = true;
     (async () => {
       try {
-        const snap = await getDocs(collection(db, "users", user.uid, "opportunities"));
+        const [oppSnap, evtSnap] = await Promise.all([
+          getDocs(collection(db, "users", user.uid, "opportunities")),
+          getDocs(collection(db, "events")),
+        ]);
         if (!active) return;
         const map = {};
-        snap.docs.forEach((d) => {
+        oppSnap.docs.forEach((d) => {
           const data = d.data();
           if (data.oppId) map[data.oppId] = { docId: d.id, ...data };
         });
         setSavedOpps(map);
+        setMyEvents(
+          evtSnap.docs
+            .map((d) => ({ id: d.id, ...d.data() }))
+            .filter((ev) => ev.organizerId === user.uid || ev.status === "verified")
+        );
       } catch (err) {
         console.error(err);
       }
@@ -104,6 +120,39 @@ export default function WorldPage() {
       active = false;
     };
   }, [user]);
+
+  const handleCreateEvent = async (e) => {
+    e.preventDefault();
+    if (!user || !eventTitle.trim()) {
+      showToast("Enter an event name.", "error");
+      return;
+    }
+    setSavingEvent(true);
+    try {
+      const payload = {
+        title: eventTitle.trim(),
+        type: eventType,
+        date: eventDate || "TBD",
+        city: eventCity.trim() || "Online",
+        organizerId: user.uid,
+        organizerName: profile?.displayName || "Organizer",
+        status: "pending_verification",
+        createdAt: new Date().toISOString(),
+      };
+      const ref = await addDoc(collection(db, "events"), payload);
+      setMyEvents((prev) => [{ id: ref.id, ...payload }, ...prev]);
+      setEventTitle("");
+      setEventDate("");
+      setEventCity("");
+      setShowEventForm(false);
+      showToast("Event submitted! It will be open for registrations once verified.");
+    } catch (err) {
+      console.error(err);
+      showToast("Could not create event.", "error");
+    } finally {
+      setSavingEvent(false);
+    }
+  };
 
   const toggleSaveOpp = async (opp) => {
     if (!user) return;
@@ -180,20 +229,112 @@ export default function WorldPage() {
 
       {tab === "opportunities" ? (
         <div className="flex flex-col gap-xl">
-          <div className="flex flex-wrap gap-sm">
-            {["All", "Scholarships", "Internships & Jobs", "Courses", "Events"].map((f) => (
-              <button
-                key={f}
-                type="button"
-                onClick={() => setOppFilter(f)}
-                className={`cm-pill cursor-pointer ${
-                  oppFilter === f ? "cm-primary-soft cm-on-primary-soft border-[color:var(--primary)]" : ""
-                }`}
-              >
-                <span className="font-label text-label-md">{f}</span>
-              </button>
-            ))}
+          <div className="flex flex-wrap items-center justify-between gap-md">
+            <div className="flex flex-wrap gap-sm">
+              {["All", "Scholarships", "Internships & Jobs", "Courses", "Events"].map((f) => (
+                <button
+                  key={f}
+                  type="button"
+                  onClick={() => setOppFilter(f)}
+                  className={`cm-pill cursor-pointer ${
+                    oppFilter === f ? "cm-primary-soft cm-on-primary-soft border-[color:var(--primary)]" : ""
+                  }`}
+                >
+                  <span className="font-label text-label-md">{f}</span>
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowEventForm((p) => !p)}
+              className="cm-btn cm-btn-primary !min-h-[40px] !py-xs !px-md font-label text-label-md"
+            >
+              {showEventForm ? "Close" : "+ Create event / hackathon"}
+            </button>
           </div>
+
+          {showEventForm && (
+            <form onSubmit={handleCreateEvent} className="cm-card cm-shadow-1 p-2xl grid grid-cols-1 sm:grid-cols-2 gap-md">
+              <div className="sm:col-span-2">
+                <h2 className="font-headline text-headline-md font-bold cm-text">
+                  Create an event or hackathon
+                </h2>
+                <p className="font-body text-body-md cm-muted mt-xs">
+                  Submitted events are marked pending verification before public registration opens.
+                </p>
+              </div>
+              <div>
+                <label className="cm-label" htmlFor="evt-title">Event title</label>
+                <input
+                  id="evt-title"
+                  type="text"
+                  className="cm-input"
+                  placeholder="e.g. BuildIndia Hackathon"
+                  value={eventTitle}
+                  onChange={(e) => setEventTitle(e.target.value)}
+                />
+              </div>
+              <div>
+                <label className="cm-label" htmlFor="evt-type">Type</label>
+                <select
+                  id="evt-type"
+                  className="cm-input"
+                  value={eventType}
+                  onChange={(e) => setEventType(e.target.value)}
+                >
+                  <option value="Hackathon">Hackathon</option>
+                  <option value="Workshop">Workshop</option>
+                  <option value="Competition">Competition</option>
+                  <option value="Webinar">Webinar</option>
+                </select>
+              </div>
+              <div>
+                <label className="cm-label" htmlFor="evt-date">Date</label>
+                <input
+                  id="evt-date"
+                  type="date"
+                  className="cm-input"
+                  value={eventDate}
+                  onChange={(e) => setEventDate(e.target.value)}
+                />
+              </div>
+              <div>
+                <label className="cm-label" htmlFor="evt-city">City / Online</label>
+                <input
+                  id="evt-city"
+                  type="text"
+                  className="cm-input"
+                  placeholder="e.g. Bengaluru or Online"
+                  value={eventCity}
+                  onChange={(e) => setEventCity(e.target.value)}
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <button type="submit" disabled={savingEvent} className="cm-btn cm-btn-primary">
+                  {savingEvent ? "Submitting…" : "Submit event for verification"}
+                </button>
+              </div>
+            </form>
+          )}
+
+          {myEvents.length > 0 && (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-lg">
+              {myEvents.map((ev) => (
+                <article key={ev.id} className="cm-card p-xl flex flex-col gap-sm">
+                  <div className="flex items-center justify-between gap-sm">
+                    <span className="cm-pill font-label text-label-sm">{ev.type}</span>
+                    <span className="cm-pill !py-xs !px-sm font-label text-label-sm cm-warning-ink">
+                      {ev.status === "verified" ? "Verified" : "Pending verification"}
+                    </span>
+                  </div>
+                  <h3 className="font-headline text-headline-sm font-bold cm-text">{ev.title}</h3>
+                  <p className="font-body text-body-md cm-muted">
+                    {ev.city} · {ev.date}
+                  </p>
+                </article>
+              ))}
+            </div>
+          )}
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-xl">
             {visibleOpps.map((opp) => {
