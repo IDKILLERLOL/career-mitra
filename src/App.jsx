@@ -11,7 +11,7 @@ import LearnPage from "./pages/LearnPage";
 import GoalsPage from "./pages/GoalsPage";
 import Feed from "./pages/Feed";
 import WorldPage from "./pages/WorldPage";
-import MoneyPage from "./pages/MoneyPage";
+import FinancePage from "./components/finance/FinancePage";
 import ProfilePage from "./pages/ProfilePage";
 import { opportunityRoutes } from "@/features/opportunities/routes";
 import { networkRoutes } from "@/features/network/routes";
@@ -124,7 +124,15 @@ export default function App() {
             path="/app/money"
             element={
               <ProtectedRoute>
-                <MoneyPage />
+                <FinancePage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/app/finance"
+            element={
+              <ProtectedRoute>
+                <FinancePage />
               </ProtectedRoute>
             }
           />
