@@ -7,6 +7,7 @@ import Avatar from "./Avatar";
 export default function AppShell({ active, headerTitle, headerSubtitle, headerRight, children }) {
   const { profile, theme, setTheme, showToast } = useAuth();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
   const [longPressHint, setLongPressHint] = useState(null);
   const stage = getStage(profile?.stage);
 
@@ -189,7 +190,28 @@ export default function AppShell({ active, headerTitle, headerSubtitle, headerRi
                 </span>
                 <span className="sr-only">{theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}</span>
               </button>
-              {headerRight}
+              {headerRight && (
+                <>
+                  <div className="cm-desktop-header-actions hidden lg:flex items-center gap-sm">
+                    {headerRight}
+                  </div>
+                  <div className="cm-mobile-more-wrap lg:hidden">
+                    <button
+                      type="button"
+                      aria-label={moreOpen ? "Close more actions" : "Show more actions"}
+                      aria-expanded={moreOpen}
+                      onClick={() => setMoreOpen((open) => !open)}
+                      className="cm-mobile-more-toggle cm-btn cm-btn-secondary !min-h-[44px] !px-md !py-sm"
+                    >
+                      <span className="material-symbols-outlined text-headline-md" aria-hidden="true">
+                        {moreOpen ? "close" : "more_horiz"}
+                      </span>
+                      <span className="font-label text-label-md">More</span>
+                    </button>
+                    {moreOpen && <div className="cm-mobile-more-menu">{headerRight}</div>}
+                  </div>
+                </>
+              )}
             </div>
           </div>
         </header>

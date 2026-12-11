@@ -152,6 +152,48 @@ header.sticky.top-0 {
   animation: cm-drawer-in 180ms ease-out both;
 }
 
+.cm-mobile-more-wrap {
+  position: relative;
+}
+
+.cm-mobile-more-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 60;
+  min-width: 196px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  box-shadow: var(--e2);
+  animation: cm-more-in 140ms ease-out both;
+}
+
+.cm-mobile-more-menu > div {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.cm-mobile-more-menu button,
+.cm-mobile-more-menu a {
+  width: 100%;
+  justify-content: flex-start;
+}
+
+.cm-mobile-more-menu .hidden {
+  display: inline !important;
+}
+
+@keyframes cm-more-in {
+  from { opacity: 0; transform: translateY(-6px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
 @keyframes cm-drawer-in {
   from { transform: translateX(-100%); }
   to { transform: translateX(0); }
