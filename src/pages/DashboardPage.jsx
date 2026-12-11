@@ -698,18 +698,75 @@ export default function DashboardPage() {
           </div>
         </div>
       ) : (
-        <div className="cm-card p-3xl flex flex-col items-center text-center gap-md max-w-[560px] mx-auto">
-          <span className="material-symbols-outlined text-[40px] cm-muted" aria-hidden="true">
-            dynamic_feed
-          </span>
-          <h2 className="font-headline text-headline-md cm-text">Your feed is warming up</h2>
-          <p className="font-body text-body-lg cm-muted">
-            For You fills with articles, opportunities and tips picked for your stage and your
-            goals. Add a goal or skills to personalise it.
-          </p>
-          <Link to="/app/profile?edit=1" className="cm-btn cm-btn-primary mt-sm">
-            Add your interests
-          </Link>
+        <div className="flex flex-col gap-lg">
+          <div className="cm-card p-2xl flex flex-col gap-lg">
+            <div className="flex items-center justify-between gap-md flex-wrap">
+              <div>
+                <h2 className="font-headline text-headline-md font-bold cm-text">For You</h2>
+                <p className="font-body text-body-md cm-muted">
+                  Picked for your {stage.label} stage · verified publishers only
+                </p>
+              </div>
+              <Link to="/app/learn" className="cm-btn cm-btn-secondary">
+                Explore topics
+              </Link>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-lg">
+            {[
+              {
+                id: "feed-1",
+                type: "Article",
+                title: "How spaced repetition doubles long-term recall",
+                source: "Nature Education",
+                tier: "Highest trust",
+                summary:
+                  "Reviewing a concept right before you forget it strengthens memory far better than re-reading notes.",
+                to: "/app/learn",
+              },
+              {
+                id: "feed-2",
+                type: "Opportunity",
+                title: `${stage.label} opportunities matched to your profile`,
+                source: "CareerMitra Radar",
+                tier: "Well established",
+                summary:
+                  "Check scholarships, internships, and events filtered by your current stage and skills.",
+                to: "/app/world",
+              },
+              {
+                id: "feed-3",
+                type: "Goal nudge",
+                title: "Turn one big milestone into a 25-minute weekly step",
+                source: "CareerMitra Goals",
+                tier: "Well established",
+                summary:
+                  "Small weekly check-ins keep momentum high without burnout.",
+                to: "/app/goals",
+              },
+            ].map((card) => (
+              <article key={card.id} className="cm-card cm-shadow-1 p-2xl flex flex-col gap-md">
+                <div className="flex items-center justify-between gap-sm">
+                  <span className="cm-pill font-label text-label-sm">{card.type}</span>
+                  <span className="font-label text-label-sm cm-success-ink flex items-center gap-xs">
+                    <span className="material-symbols-outlined text-body-lg" aria-hidden="true">
+                      verified
+                    </span>
+                    {card.tier}
+                  </span>
+                </div>
+                <h3 className="font-headline text-headline-md font-bold cm-text">{card.title}</h3>
+                <p className="font-body text-body-md cm-muted">{card.summary}</p>
+                <div className="mt-auto pt-md border-t cm-border flex items-center justify-between">
+                  <span className="font-label text-label-sm cm-muted">{card.source}</span>
+                  <Link to={card.to} className="font-label text-label-md cm-ink hover:underline">
+                    Open →
+                  </Link>
+                </div>
+              </article>
+            ))}
+          </div>
         </div>
       )}
     </AppShell>

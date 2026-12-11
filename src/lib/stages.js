@@ -33,16 +33,26 @@ export const STAGES = [
   },
 ];
 
-export const BUILT = ["home", "profile"];
+export const BUILT = ["home", "learn", "goals", "world", "money", "profile"];
 
 export const NAV_META = {
   home: { label: "Home", icon: "home", href: "/app/dashboard" },
-  learn: { label: "Learn", icon: "school", href: null },
-  goals: { label: "Goals", icon: "flag", href: null },
-  world: { label: "World", icon: "public", href: null },
-  money: { label: "Money", icon: "payments", href: null },
+  learn: { label: "Learn", icon: "school", href: "/app/learn" },
+  goals: { label: "Goals", icon: "flag", href: "/app/goals" },
+  world: { label: "World", icon: "public", href: "/app/world" },
+  money: { label: "Money", icon: "payments", href: "/app/money" },
   profile: { label: "Profile", icon: "person", href: "/app/profile" },
 };
+
+export function formatINR(value) {
+  const n = Math.round(Number(value) || 0);
+  const sign = n < 0 ? "-" : "";
+  const s = Math.abs(n).toString();
+  const last3 = s.slice(-3);
+  const rest = s.slice(0, -3);
+  const formatted = rest ? `${rest.replace(/\B(?=(\d{2})+(?!\d))/g, ",")},${last3}` : last3;
+  return `${sign}₹${formatted}`;
+}
 
 export function getStage(id) {
   return STAGES.find((s) => s.id === id) || STAGES[1];

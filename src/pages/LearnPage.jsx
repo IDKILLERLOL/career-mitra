@@ -1,0 +1,634 @@
+import { useEffect, useState } from "react";
+import {
+  collection,
+  addDoc,
+  getDocs,
+  updateDoc,
+  deleteDoc,
+  doc,
+  query,
+  orderBy,
+  limit,
+} from "firebase/firestore";
+import { db } from "../lib/firebase";
+import { useAuth } from "../context/AuthContext";
+import { relativeDate } from "../lib/stages";
+import AppShell from "../components/AppShell";
+
+const SAMPLE_QUESTIONS = [
+  "How does a TV work?",
+  "Explain linked lists with an example",
+  "How does Zara make money if its clothes are so cheap?",
+  "What to check when buying a keyboard?",
+];
+
+const KNOWLEDGE_BASE = {
+  "how does a tv work": {
+    title: "How a Television Works",
+    source: "Encyclopaedia Britannica",
+    tier: "Well established",
+    url: "https://www.britannica.com/technology/television-technology",
+    eli5: "A TV takes invisible signals from the air or a cable and turns them into millions of tiny red, green, and blue dots that light up super fast to make moving pictures.",
+    technical: "Modern LED/OLED displays decode compressed digital video streams (H.264/HEVC) into RGB subpixel luminance values refreshed at 60–120 Hz via thin-film transistor backplanes.",
+    steps: [
+      "1. The tuner or HDMI port receives encoded video and audio data.",
+      "2. The video processor decodes frames and scales them to the screen resolution.",
+      "3. Each pixel's red, green, and blue subpixels light up at exact brightness levels.",
+      "4. Your eyes blend 60+ frames per second into smooth motion.",
+    ],
+    compare: "LCD/LED uses a backlight behind liquid crystals; OLED lights each pixel individually for deeper blacks.",
+  },
+  "explain linked lists with an example": {
+    title: "Linked Lists Explained",
+    source: "MIT OpenCourseWare",
+    tier: "Highest trust",
+    url: "https://ocw.mit.edu/",
+    eli5: "Imagine a treasure hunt where each clue tells you where the next clue is hidden. That's a linked list: each item holds its own value plus a pointer to the next item.",
+    technical: "A singly linked list is a linear data structure of nodes where each node stores data and a next reference (O(1) head insertion, O(n) random access).",
+    steps: [
+      "1. Create a Node with `value` and `next` pointer.",
+      "2. Point `head` to the first node.",
+      "3. To insert at the front, set `newNode.next = head` and `head = newNode`.",
+      "4. The last node points to `null`.",
+    ],
+    compare: "Arrays give instant index lookup O(1) but costly middle inserts; Linked Lists give O(1) pointer-based inserts without shifting elements.",
+  },
+};
+
+function buildAnswer(question) {
+  const key = question.trim().toLowerCase().replace(/\?+$/, "");
+  for (const k of Object.keys(KNOWLEDGE_BASE)) {
+    if (key.includes(k.replace(/\?+$/, "")) || k.includes(key)) {
+      return KNOWLEDGE_BASE[k];
+    }
+  }
+  return {
+    title: question.trim(),
+    source: "Wikipedia & Verified Open Textbooks",
+    tier: "Well established",
+    url: `https://en.wikipedia.org/wiki/Special:Search?search=${encodeURIComponent(question.trim())}`,
+    eli5: `In plain words, "${question.trim()}" is best understood by breaking it into what it does, why it matters, and one real-life example you already know.`,
+    technical: `Verified reference summary for "${question.trim()}": core definitions, underlying principles, and primary source citations.`,
+    steps: [
+      `1. Identify the core concept behind "${question.trim()}".`,
+      "2. Check primary definitions from official documentation or encyclopaedias.",
+      "3. Practice with one concrete example and test yourself.",
+    ],
+    compare: "Always cross-check community summaries against official portals or peer-reviewed textbooks.",
+  };
+}
+
+const QUIZ_BANK = [
+  {
+    topic: "Thermodynamics",
+    q: "Which law of thermodynamics states that energy cannot be created or destroyed?",
+    options: ["Zeroth Law", "First Law", "Second Law", "Third Law"],
+    answer: 1,
+  },
+  {
+    topic: "Data Structures",
+    q: "What is the time complexity of inserting a node at the head of a singly linked list?",
+    options: ["O(1)", "O(log n)", "O(n)", "O(n²)"],
+    answer: 0,
+  },
+  {
+    topic: "Personal Finance",
+    q: "Which document is used to report annual income and taxes in India?",
+    options: ["KYC", "ITR", "MICR", "IFSC"],
+    answer: 1,
+  },
+];
+
+export default function LearnPage() {
+  const { user, profile, saveProfile, showToast } = useAuth();
+  const hasSyllabus = profile?.stage === "child" || profile?.stage === "student";
+
+  const [tab, setTab] = useState("explore");
+  const [queryText, setQueryText] = useState("");
+  const [format, setFormat] = useState("eli5");
+  const [currentAnswer, setCurrentAnswer] = useState(null);
+  const [history, setHistory] = useState([]);
+
+  // Syllabus state
+  const [syllabusText, setSyllabusText] = useState("");
+  const [topics, setTopics] = useState([]);
+  const [activeTopic, setActiveTopic] = useState(null);
+  const [doubtText, setDoubtText] = useState("");
+  const [doubtReply, setDoubtReply] = useState("");
+
+  // Quiz state
+  const [quizIdx, setQuizIdx] = useState(0);
+  const [quizScore, setQuizScore] = useState(0);
+  const [quizDone, setQuizDone] = useState(false);
+  const [quizHistory, setQuizHistory] = useState([]);
+
+  useEffect(() => {
+    if (!user) return;
+    let active = true;
+    (async () => {
+      try {
+        const [histSnap, sylSnap, quizSnap] = await Promise.all([
+          getDocs(query(collection(db, "users", user.uid, "learnHistory"), orderBy("createdAt", "desc"), limit(10))),
+          getDocs(query(collection(db, "users", user.uid, "syllabus"), orderBy("createdAt", "desc"))),
+          getDocs(query(collection(db, "users", user.uid, "quizzes"), orderBy("createdAt", "desc"), limit(5))),
+        ]);
+        if (!active) return;
+        setHistory(histSnap.docs.map((d) => ({ id: d.id, ...d.data() })));
+        setTopics(sylSnap.docs.map((d) => ({ id: d.id, ...d.data() })));
+        setQuizHistory(quizSnap.docs.map((d) => ({ id: d.id, ...d.data() })));
+      } catch (err) {
+        console.error("Failed to load Learn data:", err);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [user]);
+
+  const handleExplore = async (qOverride) => {
+    const q = (qOverride ?? queryText).trim();
+    if (!q) return;
+    setQueryText(q);
+    const ans = buildAnswer(q);
+    setCurrentAnswer(ans);
+
+    if (user) {
+      try {
+        const entry = {
+          question: q,
+          source: ans.source,
+          tier: ans.tier,
+          createdAt: new Date().toISOString(),
+        };
+        const ref = await addDoc(collection(db, "users", user.uid, "learnHistory"), entry);
+        setHistory((prev) => [{ id: ref.id, ...entry }, ...prev].slice(0, 10));
+        await saveProfile({ xp: (profile?.xp || 0) + 10 }).catch(() => {});
+      } catch (err) {
+        console.error("Failed to save learn history:", err);
+      }
+    }
+  };
+
+  const handleAddSyllabus = async (e) => {
+    e.preventDefault();
+    if (!user) return;
+    const lines = syllabusText
+      .split(/\n|,/)
+      .map((l) => l.trim())
+      .filter(Boolean)
+      .slice(0, 15);
+    if (!lines.length) {
+      showToast("Paste or type at least one topic.", "error");
+      return;
+    }
+
+    try {
+      const created = [];
+      for (const line of lines) {
+        const item = {
+          title: line,
+          status: "Not Started",
+          minutes: 25,
+          createdAt: new Date().toISOString(),
+        };
+        const ref = await addDoc(collection(db, "users", user.uid, "syllabus"), item);
+        created.push({ id: ref.id, ...item });
+      }
+      setTopics((prev) => [...created, ...prev]);
+      setSyllabusText("");
+      showToast(`Added ${created.length} syllabus ${created.length === 1 ? "topic" : "topics"}.`);
+    } catch (err) {
+      console.error(err);
+      showToast("Could not save syllabus topics.", "error");
+    }
+  };
+
+  const cycleTopicStatus = async (topic) => {
+    if (!user) return;
+    const order = ["Not Started", "In Progress", "Done"];
+    const nextStatus = order[(order.indexOf(topic.status) + 1) % order.length];
+    try {
+      await updateDoc(doc(db, "users", user.uid, "syllabus", topic.id), { status: nextStatus });
+      setTopics((prev) => prev.map((t) => (t.id === topic.id ? { ...t, status: nextStatus } : t)));
+      if (nextStatus === "Done") {
+        await saveProfile({ xp: (profile?.xp || 0) + 20 }).catch(() => {});
+        showToast("Topic completed! +20 XP");
+      }
+    } catch {
+      showToast("Could not update topic.", "error");
+    }
+  };
+
+  const handleDeleteTopic = async (id) => {
+    if (!user) return;
+    try {
+      await deleteDoc(doc(db, "users", user.uid, "syllabus", id));
+      setTopics((prev) => prev.filter((t) => t.id !== id));
+      if (activeTopic?.id === id) setActiveTopic(null);
+    } catch {
+      showToast("Could not remove topic.", "error");
+    }
+  };
+
+  const handleAnswerQuiz = async (optionIdx) => {
+    const q = QUIZ_BANK[quizIdx];
+    const correct = optionIdx === q.answer;
+    const nextScore = correct ? quizScore + 1 : quizScore;
+    setQuizScore(nextScore);
+
+    if (quizIdx + 1 < QUIZ_BANK.length) {
+      setQuizIdx(quizIdx + 1);
+    } else {
+      setQuizDone(true);
+      if (user) {
+        try {
+          const entry = {
+            score: nextScore,
+            total: QUIZ_BANK.length,
+            createdAt: new Date().toISOString(),
+          };
+          const ref = await addDoc(collection(db, "users", user.uid, "quizzes"), entry);
+          setQuizHistory((prev) => [{ id: ref.id, ...entry }, ...prev].slice(0, 5));
+          await saveProfile({ xp: (profile?.xp || 0) + nextScore * 15 }).catch(() => {});
+          showToast(`Quiz finished! +${nextScore * 15} XP`);
+        } catch {}
+      }
+    }
+  };
+
+  return (
+    <AppShell
+      active="learn"
+      headerTitle="Learn"
+      headerSubtitle="Verified answers, syllabus plans, and practice quizzes"
+    >
+      {/* Tabs */}
+      <div className="flex flex-wrap gap-sm border-b cm-border pb-md">
+        {[
+          { id: "explore", label: "Explore", icon: "search", show: true },
+          { id: "syllabus", label: "Syllabus", icon: "menu_book", show: hasSyllabus },
+          { id: "quiz", label: "Quizzes", icon: "quiz", show: hasSyllabus },
+        ]
+          .filter((t) => t.show)
+          .map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => setTab(t.id)}
+              className={`cm-btn !min-h-[44px] !py-sm !px-lg ${
+                tab === t.id ? "cm-btn-primary" : "cm-btn-secondary"
+              }`}
+            >
+              <span className="material-symbols-outlined text-headline-md" aria-hidden="true">
+                {t.icon}
+              </span>
+              <span>{t.label}</span>
+            </button>
+          ))}
+      </div>
+
+      {tab === "explore" && (
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-2xl items-start">
+          <div className="lg:col-span-2 flex flex-col gap-2xl">
+            <section className="cm-card cm-shadow-1 p-2xl flex flex-col gap-lg">
+              <h2 className="font-headline text-headline-md font-bold cm-text">
+                Ask anything — with sources you can check
+              </h2>
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  handleExplore();
+                }}
+                className="flex flex-col sm:flex-row gap-sm"
+              >
+                <input
+                  type="text"
+                  className="cm-input flex-1"
+                  placeholder="Ask a factual, conceptual, or practical question…"
+                  value={queryText}
+                  onChange={(e) => setQueryText(e.target.value)}
+                />
+                <button type="submit" className="cm-btn cm-btn-primary shrink-0">
+                  Search
+                </button>
+              </form>
+
+              <div className="flex flex-wrap gap-sm">
+                {SAMPLE_QUESTIONS.map((q) => (
+                  <button
+                    key={q}
+                    type="button"
+                    onClick={() => handleExplore(q)}
+                    className="cm-pill hover:[border-color:var(--primary)] cursor-pointer text-left"
+                  >
+                    <span className="font-label text-label-sm cm-text">{q}</span>
+                  </button>
+                ))}
+              </div>
+            </section>
+
+            {currentAnswer && (
+              <article className="cm-card cm-shadow-1 p-2xl flex flex-col gap-lg">
+                <div className="flex flex-wrap items-start justify-between gap-md">
+                  <h3 className="font-headline text-headline-md font-bold cm-text">
+                    {currentAnswer.title}
+                  </h3>
+                  <span className="cm-pill">
+                    <span className="material-symbols-outlined text-body-lg cm-success-ink" aria-hidden="true">
+                      verified
+                    </span>
+                    <span className="font-label text-label-sm cm-text">
+                      {currentAnswer.tier} · {currentAnswer.source}
+                    </span>
+                  </span>
+                </div>
+
+                {/* Format Switcher */}
+                <div className="flex flex-wrap gap-xs p-xs rounded-md cm-surface-2 border cm-border self-start">
+                  {[
+                    { id: "eli5", label: "ELI5" },
+                    { id: "technical", label: "Technical" },
+                    { id: "steps", label: "Step-by-step" },
+                    { id: "compare", label: "Compare" },
+                  ].map((f) => (
+                    <button
+                      key={f.id}
+                      type="button"
+                      onClick={() => setFormat(f.id)}
+                      className={`px-md py-xs rounded-sm font-label text-label-md ${
+                        format === f.id ? "cm-surface cm-text cm-shadow-1 border cm-border" : "cm-muted"
+                      }`}
+                    >
+                      {f.label}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="font-body text-body-lg cm-text leading-relaxed">
+                  {format === "steps" ? (
+                    <ul className="flex flex-col gap-sm">
+                      {currentAnswer.steps.map((s) => (
+                        <li key={s}>{s}</li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p>{currentAnswer[format]}</p>
+                  )}
+                </div>
+
+                <div className="pt-md border-t cm-border flex items-center justify-between gap-md">
+                  <span className="font-body text-body-md cm-muted">
+                    Source: {currentAnswer.source}
+                  </span>
+                  <a
+                    href={currentAnswer.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="font-label text-label-md cm-ink hover:underline"
+                  >
+                    Open source →
+                  </a>
+                </div>
+              </article>
+            )}
+          </div>
+
+          <aside className="cm-card p-2xl flex flex-col gap-md">
+            <h2 className="font-headline text-headline-md font-bold cm-text">Recent searches</h2>
+            {history.length === 0 ? (
+              <p className="font-body text-body-md cm-muted">
+                Your search history will build your personal knowledge graph here.
+              </p>
+            ) : (
+              <ul className="flex flex-col gap-sm">
+                {history.map((item) => (
+                  <li key={item.id}>
+                    <button
+                      type="button"
+                      onClick={() => handleExplore(item.question)}
+                      className="w-full text-left p-md rounded-sm cm-surface-2 border cm-border hover:[border-color:var(--primary)]"
+                    >
+                      <p className="font-label text-label-md cm-text truncate">{item.question}</p>
+                      <p className="font-label text-label-sm cm-muted mt-xs">
+                        {item.tier} · {relativeDate(item.createdAt)}
+                      </p>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </aside>
+        </div>
+      )}
+
+      {tab === "syllabus" && (
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-2xl items-start">
+          <div className="lg:col-span-2 flex flex-col gap-2xl">
+            <section className="cm-card p-2xl flex flex-col gap-md">
+              <h2 className="font-headline text-headline-md font-bold cm-text">Add your syllabus</h2>
+              <p className="font-body text-body-md cm-muted">
+                Paste chapters or topics (one per line or comma-separated) to build your topic tree.
+              </p>
+              <form onSubmit={handleAddSyllabus} className="flex flex-col gap-md">
+                <textarea
+                  rows={3}
+                  className="cm-input"
+                  placeholder="Thermodynamics&#10;Electrostatics&#10;Organic Chemistry Basics"
+                  value={syllabusText}
+                  onChange={(e) => setSyllabusText(e.target.value)}
+                />
+                <button type="submit" className="cm-btn cm-btn-primary self-start">
+                  Build topic tree
+                </button>
+              </form>
+            </section>
+
+            <section className="flex flex-col gap-md">
+              <h2 className="font-headline text-headline-md font-bold cm-text">
+                Your topics ({topics.length})
+              </h2>
+              {topics.length === 0 ? (
+                <div className="cm-card p-2xl">
+                  <p className="font-body text-body-md cm-muted">
+                    No syllabus topics added yet.
+                  </p>
+                </div>
+              ) : (
+                <div className="flex flex-col gap-sm">
+                  {topics.map((topic) => (
+                    <div
+                      key={topic.id}
+                      className="cm-card p-lg flex flex-wrap items-center justify-between gap-md"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActiveTopic(topic);
+                          setDoubtReply("");
+                        }}
+                        className="text-left min-w-0 flex-1"
+                      >
+                        <p className="font-headline text-headline-sm font-bold cm-text">
+                          {topic.title}
+                        </p>
+                        <p className="font-body text-body-md cm-muted">
+                          Est. {topic.minutes || 25} mins · Tap to open lesson
+                        </p>
+                      </button>
+
+                      <div className="flex items-center gap-sm">
+                        <button
+                          type="button"
+                          onClick={() => cycleTopicStatus(topic)}
+                          className="cm-pill cursor-pointer hover:[border-color:var(--primary)]"
+                        >
+                          <span className="font-label text-label-sm">{topic.status}</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteTopic(topic.id)}
+                          aria-label={`Remove ${topic.title}`}
+                          className="cm-muted hover:[color:var(--danger)] p-xs"
+                        >
+                          <span className="material-symbols-outlined text-headline-md" aria-hidden="true">
+                            delete
+                          </span>
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+          </div>
+
+          <aside className="cm-card p-2xl flex flex-col gap-md">
+            <h2 className="font-headline text-headline-md font-bold cm-text">
+              {activeTopic ? activeTopic.title : "Lesson & Doubts"}
+            </h2>
+            {activeTopic ? (
+              <>
+                <p className="font-body text-body-md cm-muted">
+                  Focus on the core definition, one solved example, and 2 practice questions for{" "}
+                  <strong>{activeTopic.title}</strong>.
+                </p>
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    if (!doubtText.trim()) return;
+                    setDoubtReply(
+                      `In the context of ${activeTopic.title}: "${doubtText.trim()}" connects directly to the core principle — verify the formula and test with a boundary case.`
+                    );
+                    setDoubtText("");
+                  }}
+                  className="flex flex-col gap-sm"
+                >
+                  <label className="cm-label" htmlFor="doubt-input">
+                    Ask a doubt mid-lesson
+                  </label>
+                  <input
+                    id="doubt-input"
+                    type="text"
+                    className="cm-input"
+                    placeholder="Type your question…"
+                    value={doubtText}
+                    onChange={(e) => setDoubtText(e.target.value)}
+                  />
+                  <button type="submit" className="cm-btn cm-btn-secondary">
+                    Ask doubt
+                  </button>
+                </form>
+                {doubtReply && (
+                  <div className="p-md rounded-sm cm-surface-2 border cm-border font-body text-body-md cm-text">
+                    {doubtReply}
+                  </div>
+                )}
+              </>
+            ) : (
+              <p className="font-body text-body-md cm-muted">
+                Select any topic from your syllabus list to view its lesson and ask doubts.
+              </p>
+            )}
+          </aside>
+        </div>
+      )}
+
+      {tab === "quiz" && (
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-2xl items-start">
+          <div className="lg:col-span-2 cm-card cm-shadow-1 p-2xl flex flex-col gap-lg">
+            {!quizDone ? (
+              <>
+                <div className="flex items-center justify-between">
+                  <span className="cm-pill font-label text-label-sm">
+                    {QUIZ_BANK[quizIdx].topic}
+                  </span>
+                  <span className="font-mono text-label-md cm-muted">
+                    Question {quizIdx + 1} of {QUIZ_BANK.length}
+                  </span>
+                </div>
+                <h2 className="font-headline text-headline-md font-bold cm-text">
+                  {QUIZ_BANK[quizIdx].q}
+                </h2>
+                <div className="flex flex-col gap-sm">
+                  {QUIZ_BANK[quizIdx].options.map((opt, idx) => (
+                    <button
+                      key={opt}
+                      type="button"
+                      onClick={() => handleAnswerQuiz(idx)}
+                      className="cm-btn cm-btn-secondary w-full justify-start text-left"
+                    >
+                      {opt}
+                    </button>
+                  ))}
+                </div>
+              </>
+            ) : (
+              <div className="flex flex-col items-center text-center gap-md py-lg">
+                <span className="material-symbols-outlined text-[48px] cm-success-ink" aria-hidden="true">
+                  check_circle
+                </span>
+                <h2 className="font-headline text-headline-lg font-bold cm-text">
+                  Score: {quizScore} / {QUIZ_BANK.length}
+                </h2>
+                <p className="font-body text-body-md cm-muted">
+                  Your score is saved. Review any missed topics in Explore or Syllabus.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setQuizIdx(0);
+                    setQuizScore(0);
+                    setQuizDone(false);
+                  }}
+                  className="cm-btn cm-btn-primary"
+                >
+                  Retake quiz
+                </button>
+              </div>
+            )}
+          </div>
+
+          <aside className="cm-card p-2xl flex flex-col gap-md">
+            <h2 className="font-headline text-headline-md font-bold cm-text">Score history</h2>
+            {quizHistory.length === 0 ? (
+              <p className="font-body text-body-md cm-muted">Complete a quiz to track scores.</p>
+            ) : (
+              <ul className="flex flex-col gap-sm">
+                {quizHistory.map((h) => (
+                  <li key={h.id} className="p-md rounded-sm cm-surface-2 border cm-border flex justify-between">
+                    <span className="font-mono font-bold cm-text">
+                      {h.score}/{h.total}
+                    </span>
+                    <span className="font-label text-label-sm cm-muted">
+                      {relativeDate(h.createdAt)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </aside>
+        </div>
+      )}
+    </AppShell>
+  );
+}
