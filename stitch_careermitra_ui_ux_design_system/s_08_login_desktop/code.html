@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Sign In — CareerMitra</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "surface-container-low": "#f2f3f6",
+            "on-surface-variant": "#464554",
+            "on-primary-container": "#c1beff",
+            "on-error": "#ffffff",
+            "surface-tint": "#5148d7",
+            "on-secondary-fixed-variant": "#434652",
+            "secondary-fixed": "#e0e2f0",
+            "surface-container": "#edeef1",
+            "error-container": "#ffdad6",
+            "tertiary-container": "#744800",
+            "on-tertiary-fixed": "#2a1700",
+            "on-surface": "#191c1e",
+            "surface-container-lowest": "#ffffff",
+            "primary-fixed": "#e3dfff",
+            "surface-variant": "#e1e2e5",
+            "inverse-on-surface": "#f0f1f4",
+            "primary-fixed-dim": "#c3c0ff",
+            "primary-container": "#4338ca",
+            "on-background": "#191c1e",
+            "surface-bright": "#f8f9fc",
+            "on-error-container": "#93000a",
+            "surface-container-highest": "#e1e2e5",
+            "on-secondary-container": "#5f626f",
+            "tertiary-fixed": "#ffddb8",
+            "outline-variant": "#c7c4d7",
+            "on-tertiary-container": "#ffb759",
+            "background": "#f8f9fc",
+            "secondary-fixed-dim": "#c3c6d4",
+            "secondary": "#5b5e6a",
+            "surface-dim": "#d9dadd",
+            "on-primary-fixed": "#100069",
+            "secondary-container": "#dddfee",
+            "on-tertiary": "#ffffff",
+            "primary": "#2a14b4",
+            "tertiary": "#553300",
+            "outline": "#777586",
+            "on-secondary-fixed": "#181b26",
+            "surface-container-high": "#e7e8eb",
+            "on-primary": "#ffffff",
+            "inverse-primary": "#c3c0ff",
+            "on-tertiary-fixed-variant": "#653e00",
+            "inverse-surface": "#2e3133",
+            "surface": "#f8f9fc",
+            "tertiary-fixed-dim": "#ffb95f",
+            "error": "#ba1a1a",
+            "on-secondary": "#ffffff",
+            "on-primary-fixed-variant": "#372abf"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {},
+          "fontFamily": {
+            "headline": ["Manrope"],
+            "display": ["Manrope"],
+            "body": ["Manrope"],
+            "label": ["Manrope"]
+          },
+          "fontSize": {}
+        }
+      }
+    }
+  </script>
+<style>
+    body {
+      font-family: 'Manrope', sans-serif;
+    }
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+    }
+  </style>
+</head>
+<body class="bg-background text-on-surface min-h-screen flex flex-col antialiased">
+<!-- Minimal Top Header -->
+<header class="sticky top-0 z-50 w-full h-16 bg-surface-container-lowest border-b border-outline-variant">
+<div class="max-w-7xl mx-auto h-full px-4 md:px-8 flex items-center justify-between">
+<a class="flex items-center gap-2.5 text-on-surface hover:text-primary transition-colors" href="#">
+<span class="material-symbols-outlined text-primary-container text-2xl" data-icon="explore">explore</span>
+<span class="text-xl font-headline font-bold tracking-tight text-on-surface">CareerMitra</span>
+</a>
+<a class="inline-flex items-center gap-1.5 min-h-[48px] px-3 rounded-lg text-sm font-medium text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low transition-colors" href="#">
+<span class="material-symbols-outlined text-lg" data-icon="arrow_back">arrow_back</span>
+<span>Back home</span>
+</a>
+</div>
+</header>
+<!-- Centered Calm Sign-In Area -->
+<main class="flex-1 flex flex-col items-center justify-center px-4 py-12">
+<div class="w-full max-w-[440px] flex flex-col items-center">
+<!-- Heading & Subtitle -->
+<div class="text-center mb-8">
+<h1 class="text-2xl md:text-3xl font-headline font-bold text-on-surface tracking-tight mb-2">
+          Welcome to CareerMitra
+        </h1>
+<p class="text-base font-body text-on-surface-variant">
+          Sign in to pick up where you left off.
+        </p>
+</div>
+<!-- Sign-In Card -->
+<div class="w-full bg-surface-container-lowest border border-outline-variant rounded-xl shadow-sm p-6">
+<!-- Google OAuth Button -->
+<button class="w-full min-h-[48px] px-4 py-3 rounded-lg border border-outline-variant bg-surface-container-lowest hover:bg-surface-container-low active:scale-[0.98] transition-all duration-150 flex items-center justify-center gap-3 text-base font-semibold text-on-surface" type="button">
+<svg aria-hidden="true" class="w-5 h-5 shrink-0" viewbox="0 0 24 24">
+<path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"></path>
+<path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"></path>
+<path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05"></path>
+<path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335"></path>
+</svg>
+<span>Continue with Google</span>
+</button>
+<!-- Clean Horizontal 'or' Divider -->
+<div class="relative flex items-center my-5">
+<div class="flex-grow border-t border-outline-variant"></div>
+<span class="shrink mx-4 text-sm font-medium text-on-surface-variant">or</span>
+<div class="flex-grow border-t border-outline-variant"></div>
+</div>
+<!-- Ghost Button -->
+<button class="w-full min-h-[48px] px-4 py-3 rounded-lg bg-transparent hover:bg-surface-container-low active:scale-[0.98] transition-all duration-150 flex items-center justify-center text-base font-medium text-on-surface-variant hover:text-on-surface" type="button">
+          Look around first
+        </button>
+</div>
+<!-- 4-Stage Pill Strip -->
+<div class="mt-6 inline-flex items-center gap-2.5 px-4 py-2 rounded-full bg-surface-container-low border border-outline-variant">
+<div aria-hidden="true" class="flex items-center gap-1.5">
+<span class="w-2.5 h-2.5 rounded-full" style="background-color: #EC4899;" title="Child"></span>
+<span class="w-2.5 h-2.5 rounded-full" style="background-color: #3B82F6;" title="Student"></span>
+<span class="w-2.5 h-2.5 rounded-full" style="background-color: #8B5CF6;" title="Young Pro"></span>
+<span class="w-2.5 h-2.5 rounded-full" style="background-color: #0D9488;" title="Adult"></span>
+</div>
+<span class="text-sm font-medium text-on-surface-variant">One account for every stage of life</span>
+</div>
+<!-- Privacy Reassurance Note -->
+<p class="mt-5 text-center text-sm font-body text-on-surface-variant leading-relaxed max-w-[380px]">
+        By continuing you agree to let CareerMitra store your profile so it can remember your stage, goals and progress.
+      </p>
+</div>
+</main>
+<!-- Quiet Footer -->
+<footer class="w-full py-6 px-4 text-center">
+<p class="text-sm font-body text-on-surface-variant">
+      Your data is never sold or shown to other members.
+    </p>
+</footer>
+</body></html>

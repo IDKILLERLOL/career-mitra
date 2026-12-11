@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Profile &amp; settings — CareerMitra</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&amp;family=Manrope:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "tertiary-container": "#744800",
+            "tertiary-fixed-dim": "#ffb95f",
+            "on-tertiary": "#ffffff",
+            "primary-fixed-dim": "#c3c0ff",
+            "on-primary": "#ffffff",
+            "outline": "#777586",
+            "secondary": "#5b5e6a",
+            "surface-container-lowest": "#ffffff",
+            "on-tertiary-fixed": "#2a1700",
+            "inverse-primary": "#c3c0ff",
+            "on-secondary": "#ffffff",
+            "surface-bright": "#f8f9fc",
+            "on-primary-fixed-variant": "#372abf",
+            "surface-container-high": "#e7e8eb",
+            "primary-fixed": "#e3dfff",
+            "outline-variant": "#c7c4d7",
+            "surface-tint": "#5148d7",
+            "on-secondary-container": "#5f626f",
+            "surface-container": "#edeef1",
+            "inverse-on-surface": "#f0f1f4",
+            "secondary-fixed-dim": "#c3c6d4",
+            "background": "#f8f9fc",
+            "tertiary": "#553300",
+            "on-primary-fixed": "#100069",
+            "error-container": "#ffdad6",
+            "on-secondary-fixed": "#181b26",
+            "on-surface-variant": "#464554",
+            "on-primary-container": "#c1beff",
+            "surface-dim": "#d9dadd",
+            "secondary-fixed": "#e0e2f0",
+            "primary-container": "#4338ca",
+            "tertiary-fixed": "#ffddb8",
+            "on-background": "#191c1e",
+            "primary": "#2a14b4",
+            "error": "#ba1a1a",
+            "surface-container-low": "#f2f3f6",
+            "on-error-container": "#93000a",
+            "surface-variant": "#e1e2e5",
+            "on-tertiary-fixed-variant": "#653e00",
+            "on-tertiary-container": "#ffb759",
+            "on-error": "#ffffff",
+            "on-secondary-fixed-variant": "#434652",
+            "on-surface": "#191c1e",
+            "surface-container-highest": "#e1e2e5",
+            "secondary-container": "#dddfee",
+            "inverse-surface": "#2e3133",
+            "surface": "#f8f9fc"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {},
+          "fontFamily": {
+            "headline": ["Manrope"],
+            "display": ["Manrope"],
+            "body": ["Manrope"],
+            "label": ["Manrope"],
+            "mono": ["JetBrains Mono", "monospace"]
+          },
+          "fontSize": {}
+        },
+      },
+    }
+  </script>
+<style>
+    body {
+      font-family: 'Manrope', sans-serif;
+    }
+    .font-mono-tabular {
+      font-family: 'JetBrains Mono', monospace;
+      font-variant-numeric: tabular-nums;
+    }
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+      user-select: none;
+    }
+  </style>
+</head>
+<body class="bg-surface text-on-surface antialiased min-h-screen flex flex-col lg:flex-row">
+<!-- Mobile Drawer Backdrop -->
+<div class="fixed inset-0 bg-on-surface/30 z-40 hidden lg:hidden" id="mobile-backdrop" onclick="toggleMobileNav()"></div>
+<!-- 240px Left Navigation Rail -->
+<aside class="fixed lg:sticky top-0 left-0 z-50 h-screen w-[240px] shrink-0 bg-surface-container-lowest border-r border-outline-variant flex flex-col justify-between p-4 -translate-x-full lg:translate-x-0 transition-transform duration-200" id="left-nav-rail">
+<div class="space-y-6">
+<!-- Top Brand & Stage Pill -->
+<div class="space-y-3 px-1 pt-1">
+<div class="flex items-center justify-between">
+<a class="flex items-center gap-2.5 text-on-surface" href="#">
+<span class="material-symbols-outlined text-primary-container text-[26px]" data-icon="explore">explore</span>
+<span class="font-headline font-bold text-xl tracking-tight">CareerMitra</span>
+</a>
+<button aria-label="Close navigation" class="lg:hidden p-1.5 rounded-lg text-on-surface-variant hover:bg-surface-container-low" onclick="toggleMobileNav()" type="button">
+<span class="material-symbols-outlined text-[20px]">close</span>
+</button>
+</div>
+<div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-surface-container-low border border-outline-variant">
+<span class="w-2.5 h-2.5 rounded-full shrink-0" id="rail-stage-dot" style="background-color: #3B82F6;"></span>
+<span class="text-xs font-semibold text-on-surface" id="rail-stage-label">Student</span>
+</div>
+</div>
+<!-- Primary Nav Items -->
+<nav aria-label="Main navigation" class="space-y-1.5">
+<a class="h-12 px-3 rounded-lg flex items-center gap-3 text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface transition-colors font-medium text-base" href="#">
+<span class="material-symbols-outlined text-[22px]" data-icon="home">home</span>
+<span>Home</span>
+</a>
+<a class="h-12 px-3 rounded-lg flex items-center gap-3 text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface transition-colors font-medium text-base" href="#">
+<span class="material-symbols-outlined text-[22px]" data-icon="menu_book">menu_book</span>
+<span>Learn</span>
+</a>
+<a class="h-12 px-3 rounded-lg flex items-center gap-3 text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface transition-colors font-medium text-base" href="#">
+<span class="material-symbols-outlined text-[22px]" data-icon="flag">flag</span>
+<span>Goals</span>
+</a>
+<a class="h-12 px-3 rounded-lg flex items-center gap-3 text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface transition-colors font-medium text-base" href="#">
+<span class="material-symbols-outlined text-[22px]" data-icon="public">public</span>
+<span>World</span>
+</a>
+</nav>
+</div>
+<!-- Bottom Active Profile Card -->
+<a aria-current="page" class="p-3 rounded-xl bg-primary-fixed/60 border-2 border-primary-container flex items-center gap-3 transition-colors" href="#">
+<div class="w-10 h-10 rounded-full bg-primary-container text-on-primary flex items-center justify-center font-bold text-sm shrink-0">
+        RS
+      </div>
+<div class="min-w-0">
+<p class="text-sm font-bold text-on-surface truncate" id="rail-user-name">Riya Sharma</p>
+<p class="text-xs font-mono-tabular font-medium text-primary-container">1,240 XP</p>
+</div>
+</a>
+</aside>
+<!-- Main Workspace -->
+<div class="flex-1 min-w-0 flex flex-col">
+<!-- Main Header -->
+<header class="bg-surface-container-lowest border-b border-outline-variant sticky top-0 z-30">
+<div class="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-wrap items-center justify-between gap-4">
+<div class="flex items-center gap-3">
+<button aria-label="Open navigation" class="lg:hidden h-12 w-12 rounded-lg border border-outline-variant flex items-center justify-center text-on-surface hover:bg-surface-container-low" onclick="toggleMobileNav()" type="button">
+<span class="material-symbols-outlined text-[22px]">menu</span>
+</button>
+<div>
+<h1 class="text-xl sm:text-2xl font-bold text-on-surface tracking-tight">Profile &amp; settings</h1>
+<p class="text-sm sm:text-base text-on-surface-variant">Your stage, skills and how the app looks</p>
+</div>
+</div>
+<button class="h-12 px-5 rounded-lg bg-primary-container hover:bg-primary text-on-primary font-semibold text-base inline-flex items-center gap-2 transition-colors" id="header-action-btn" onclick="handleSaveProfile()" type="button">
+<span class="material-symbols-outlined text-[20px]">edit</span>
+<span id="header-action-label">Save changes</span>
+</button>
+</div>
+</header>
+<!-- Main Content -->
+<main class="flex-1 w-full max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+<!-- Save Toast Feedback -->
+<div class="hidden mb-6 p-4 rounded-xl bg-surface-container-lowest border border-outline-variant flex items-center justify-between gap-3" id="save-toast">
+<div class="flex items-center gap-3">
+<span class="material-symbols-outlined text-[22px]" style="color: #059669;">check_circle</span>
+<p class="text-base font-medium text-on-surface">Your profile changes have been saved.</p>
+</div>
+<button class="text-on-surface-variant hover:text-on-surface p-1" onclick="document.getElementById('save-toast').classList.add('hidden')" type="button">
+<span class="material-symbols-outlined text-[20px]">close</span>
+</button>
+</div>
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
+<!-- Left Column (2 cols) -->
+<div class="lg:col-span-2 space-y-6">
+<!-- Identity Card -->
+<section class="bg-surface-container-lowest border border-outline-variant rounded-xl p-6">
+<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+<div class="flex items-center gap-4">
+<div class="w-16 h-16 rounded-full bg-primary-container text-on-primary flex items-center justify-center font-bold text-xl shrink-0">
+                  RS
+                </div>
+<div>
+<h2 class="text-xl font-bold text-on-surface" id="identity-name">Riya Sharma</h2>
+<p class="text-base text-on-surface-variant mt-0.5" id="identity-subtitle">Class 12 · PCB · Lucknow</p>
+</div>
+</div>
+<div class="flex flex-wrap items-center gap-3">
+<div class="px-3.5 py-2 rounded-lg bg-surface-container-low border border-outline-variant flex items-center gap-2">
+<span class="material-symbols-outlined text-[20px] text-primary-container">bolt</span>
+<span class="font-mono-tabular text-sm font-semibold text-on-surface">1,240 XP</span>
+</div>
+<div class="px-3.5 py-2 rounded-lg bg-surface-container-low border border-outline-variant flex items-center gap-2">
+<span class="material-symbols-outlined text-[20px]" style="color: #F59E0B;">local_fire_department</span>
+<span class="font-mono-tabular text-sm font-semibold text-on-surface">12-day streak</span>
+</div>
+</div>
+</div>
+</section>
+<!-- Editable 'About you' Form Card -->
+<section class="bg-surface-container-lowest border border-outline-variant rounded-xl p-6">
+<h2 class="text-lg font-bold text-on-surface mb-5">About you</h2>
+<form class="space-y-5" id="about-form" onsubmit="event.preventDefault(); handleSaveProfile();">
+<div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+<div>
+<label class="block text-sm font-semibold text-on-surface mb-1.5" for="input-name">Your name</label>
+<input class="w-full h-12 px-3.5 rounded-lg bg-surface-container-lowest border border-outline-variant text-base text-on-surface focus:outline-none focus:border-primary-container focus:ring-1 focus:ring-primary-container" id="input-name" type="text" value="Riya Sharma"/>
+</div>
+<div>
+<label class="block text-sm font-semibold text-on-surface mb-1.5" for="input-city">City</label>
+<input class="w-full h-12 px-3.5 rounded-lg bg-surface-container-lowest border border-outline-variant text-base text-on-surface focus:outline-none focus:border-primary-container focus:ring-1 focus:ring-primary-container" id="input-city" type="text" value="Lucknow"/>
+</div>
+</div>
+<div>
+<label class="block text-sm font-semibold text-on-surface mb-1.5" for="input-studying">Studying or working on</label>
+<input class="w-full h-12 px-3.5 rounded-lg bg-surface-container-lowest border border-outline-variant text-base text-on-surface focus:outline-none focus:border-primary-container focus:ring-1 focus:ring-primary-container" id="input-studying" type="text" value="Class 12 · PCB"/>
+</div>
+<div>
+<div class="flex items-center justify-between mb-1.5">
+<label class="block text-sm font-semibold text-on-surface" for="input-bio">A line about you</label>
+<span class="text-xs font-mono-tabular text-on-surface-variant" id="bio-counter">72/280 characters</span>
+</div>
+<textarea class="w-full p-3.5 rounded-lg bg-surface-container-lowest border border-outline-variant text-base text-on-surface focus:outline-none focus:border-primary-container focus:ring-1 focus:ring-primary-container resize-none" id="input-bio" maxlength="280" oninput="updateBioCounter()" rows="3">Preparing for NEET and exploring biotech careers in Lucknow. Love lab work.</textarea>
+</div>
+<div>
+<label class="block text-sm font-semibold text-on-surface mb-1.5" for="input-skill">Skills</label>
+<div class="flex gap-2">
+<input class="flex-1 h-12 px-3.5 rounded-lg bg-surface-container-lowest border border-outline-variant text-base text-on-surface placeholder:text-on-surface-variant focus:outline-none focus:border-primary-container focus:ring-1 focus:ring-primary-container" id="input-skill" onkeydown="if(event.key==='Enter'){event.preventDefault(); addSkill();}" placeholder="Add a skill and press Enter" type="text"/>
+<button class="h-12 px-4 rounded-lg border border-outline-variant bg-surface-container-low hover:bg-surface-container text-on-surface font-semibold text-sm transition-colors" onclick="addSkill()" type="button">
+                    Add
+                  </button>
+</div>
+<div class="flex flex-wrap gap-2 mt-3" id="skills-container">
+<span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-surface-container-low border border-outline-variant text-sm font-medium text-on-surface">
+<span>Physics</span>
+<button aria-label="Remove Physics" class="text-on-surface-variant hover:text-on-surface flex items-center" onclick="removeSkill(this)" type="button">
+<span class="material-symbols-outlined text-[16px]">close</span>
+</button>
+</span>
+<span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-surface-container-low border border-outline-variant text-sm font-medium text-on-surface">
+<span>Organic Chemistry</span>
+<button aria-label="Remove Organic Chemistry" class="text-on-surface-variant hover:text-on-surface flex items-center" onclick="removeSkill(this)" type="button">
+<span class="material-symbols-outlined text-[16px]">close</span>
+</button>
+</span>
+<span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-surface-container-low border border-outline-variant text-sm font-medium text-on-surface">
+<span>Biology</span>
+<button aria-label="Remove Biology" class="text-on-surface-variant hover:text-on-surface flex items-center" onclick="removeSkill(this)" type="button">
+<span class="material-symbols-outlined text-[16px]">close</span>
+</button>
+</span>
+</div>
+</div>
+<div class="pt-2 flex flex-wrap items-center gap-3">
+<button class="h-12 px-6 rounded-lg bg-primary-container hover:bg-primary text-on-primary font-semibold text-base transition-colors" type="submit">
+                  Save changes
+                </button>
+<button class="h-12 px-5 rounded-lg border border-outline-variant bg-surface-container-lowest hover:bg-surface-container-low text-on-surface font-semibold text-base transition-colors" onclick="resetForm()" type="button">
+                  Cancel
+                </button>
+</div>
+</form>
+</section>
+<!-- Appearance Card -->
+<section class="bg-surface-container-lowest border border-outline-variant rounded-xl p-6">
+<h2 class="text-lg font-bold text-on-surface mb-4">Appearance</h2>
+<div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+<button class="p-4 rounded-xl border-2 border-primary-container bg-primary-fixed/40 text-left flex items-start gap-3.5 transition-colors" id="theme-light-btn" onclick="selectTheme('light')" type="button">
+<div class="w-10 h-10 rounded-lg bg-surface-container-lowest border border-outline-variant flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-[22px] text-primary-container">light_mode</span>
+</div>
+<div>
+<p class="text-base font-bold text-on-surface">Light</p>
+<p class="text-sm text-on-surface-variant">Calm daytime</p>
+</div>
+</button>
+<button class="p-4 rounded-xl border border-outline-variant bg-surface-container-lowest hover:bg-surface-container-low text-left flex items-start gap-3.5 transition-colors" id="theme-dark-btn" onclick="selectTheme('dark')" type="button">
+<div class="w-10 h-10 rounded-lg bg-surface-container-low border border-outline-variant flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-[22px] text-on-surface-variant">dark_mode</span>
+</div>
+<div>
+<p class="text-base font-bold text-on-surface">Dark</p>
+<p class="text-sm text-on-surface-variant">Low-light reading</p>
+</div>
+</button>
+</div>
+</section>
+</div>
+<!-- Right Column (aside) -->
+<aside class="space-y-6">
+<!-- Life Stage Selector & Preview Card -->
+<section class="bg-surface-container-lowest border border-outline-variant rounded-xl p-6 space-y-5">
+<div>
+<h2 class="text-lg font-bold text-on-surface">Life stage</h2>
+<p class="text-sm text-on-surface-variant mt-0.5">Switch anytime as you grow</p>
+</div>
+<div aria-label="Life stage" class="space-y-2.5" role="radiogroup">
+<button class="stage-radio w-full p-3.5 rounded-xl border border-outline-variant bg-surface-container-lowest hover:bg-surface-container-low flex items-center justify-between text-left transition-colors" data-stage="Child" onclick="selectStage('Child')" type="button">
+<div class="flex items-center gap-3">
+<span class="w-3 h-3 rounded-full shrink-0" style="background-color: #EC4899;"></span>
+<div>
+<p class="text-base font-semibold text-on-surface">Child</p>
+<p class="text-xs text-on-surface-variant">Ages 8–13 · Curiosity &amp; play</p>
+</div>
+</div>
+<span class="material-symbols-outlined text-[20px] text-on-surface-variant stage-check">radio_button_unchecked</span>
+</button>
+<button class="stage-radio w-full p-3.5 rounded-xl border-2 border-primary-container bg-primary-fixed/40 flex items-center justify-between text-left transition-colors" data-stage="Student" onclick="selectStage('Student')" type="button">
+<div class="flex items-center gap-3">
+<span class="w-3 h-3 rounded-full shrink-0" style="background-color: #3B82F6;"></span>
+<div>
+<p class="text-base font-semibold text-on-surface">Student</p>
+<p class="text-xs text-on-surface-variant">Class 9–12 &amp; college</p>
+</div>
+</div>
+<span class="material-symbols-outlined text-[20px] text-primary-container stage-check">radio_button_checked</span>
+</button>
+<button class="stage-radio w-full p-3.5 rounded-xl border border-outline-variant bg-surface-container-lowest hover:bg-surface-container-low flex items-center justify-between text-left transition-colors" data-stage="Young Pro" onclick="selectStage('Young Pro')" type="button">
+<div class="flex items-center gap-3">
+<span class="w-3 h-3 rounded-full shrink-0" style="background-color: #8B5CF6;"></span>
+<div>
+<p class="text-base font-semibold text-on-surface">Young Pro</p>
+<p class="text-xs text-on-surface-variant">First job &amp; early career</p>
+</div>
+</div>
+<span class="material-symbols-outlined text-[20px] text-on-surface-variant stage-check">radio_button_unchecked</span>
+</button>
+<button class="stage-radio w-full p-3.5 rounded-xl border border-outline-variant bg-surface-container-lowest hover:bg-surface-container-low flex items-center justify-between text-left transition-colors" data-stage="Adult" onclick="selectStage('Adult')" type="button">
+<div class="flex items-center gap-3">
+<span class="w-3 h-3 rounded-full shrink-0" style="background-color: #0D9488;"></span>
+<div>
+<p class="text-base font-semibold text-on-surface">Adult</p>
+<p class="text-xs text-on-surface-variant">Career pivot &amp; family</p>
+</div>
+</div>
+<span class="material-symbols-outlined text-[20px] text-on-surface-variant stage-check">radio_button_unchecked</span>
+</button>
+</div>
+<!-- Transparent Stage Switcher Preview Box -->
+<div class="p-4 rounded-xl bg-surface-container-low border border-outline-variant space-y-3">
+<p class="text-xs font-bold uppercase tracking-wider text-on-surface-variant">Stage Switcher Preview</p>
+<div class="space-y-2 text-sm">
+<div class="flex items-start gap-2">
+<span class="material-symbols-outlined text-[18px] shrink-0 mt-0.5" style="color: #059669;">add_circle</span>
+<p class="text-on-surface"><span class="font-semibold">You will gain:</span> <span id="preview-gain">Subject roadmaps, NEET &amp; CUET prep tracks</span></p>
+</div>
+<div class="flex items-start gap-2">
+<span class="material-symbols-outlined text-[18px] shrink-0 mt-0.5 text-primary-container">verified</span>
+<p class="text-on-surface"><span class="font-semibold">You will keep:</span> <span id="preview-keep">1,240 XP, 12-day streak &amp; saved skills</span></p>
+</div>
+<div class="flex items-start gap-2">
+<span class="material-symbols-outlined text-[18px] shrink-0 mt-0.5 text-on-surface-variant">pause_circle</span>
+<p class="text-on-surface"><span class="font-semibold">You will pause:</span> <span id="preview-pause">Earlier stage badges (safely archived)</span></p>
+</div>
+</div>
+</div>
+</section>
+<!-- Account Card -->
+<section class="bg-surface-container-lowest border border-outline-variant rounded-xl p-6 space-y-4">
+<h2 class="text-lg font-bold text-on-surface">Account</h2>
+<div class="flex items-start gap-3 p-3.5 rounded-lg bg-surface-container-low border border-outline-variant">
+<span class="material-symbols-outlined text-[20px] text-primary-container mt-0.5">verified_user</span>
+<div>
+<p class="text-sm font-semibold text-on-surface">Signed in with Google</p>
+<p class="text-xs text-on-surface-variant mt-0.5">Your profile and progress are saved to Firestore.</p>
+</div>
+</div>
+<button class="w-full h-12 px-4 rounded-lg border border-error text-error hover:bg-error-container/30 font-semibold text-base inline-flex items-center justify-center gap-2 transition-colors" type="button">
+<span class="material-symbols-outlined text-[20px]">logout</span>
+<span>Sign out</span>
+</button>
+</section>
+</aside>
+</div>
+</main>
+</div>
+<script>
+    function toggleMobileNav() {
+      const rail = document.getElementById('left-nav-rail');
+      const backdrop = document.getElementById('mobile-backdrop');
+      rail.classList.toggle('-translate-x-full');
+      backdrop.classList.toggle('hidden');
+    }
+
+    function updateBioCounter() {
+      const bio = document.getElementById('input-bio');
+      const counter = document.getElementById('bio-counter');
+      counter.textContent = bio.value.length + '/280 characters';
+    }
+
+    function removeSkill(btn) {
+      btn.closest('span').remove();
+    }
+
+    function addSkill() {
+      const input = document.getElementById('input-skill');
+      const value = input.value.trim();
+      if (!value) return;
+      const container = document.getElementById('skills-container');
+      const chip = document.createElement('span');
+      chip.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-surface-container-low border border-outline-variant text-sm font-medium text-on-surface';
+      chip.innerHTML = '<span></span><button type="button" onclick="removeSkill(this)" class="text-on-surface-variant hover:text-on-surface flex items-center" aria-label="Remove skill"><span class="material-symbols-outlined text-[16px]">close</span></button>';
+      chip.querySelector('span').textContent = value;
+      container.appendChild(chip);
+      input.value = '';
+    }
+
+    function handleSaveProfile() {
+      const name = document.getElementById('input-name').value.trim() || 'Riya Sharma';
+      const studying = document.getElementById('input-studying').value.trim() || 'Class 12 · PCB';
+      const city = document.getElementById('input-city').value.trim() || 'Lucknow';
+
+      document.getElementById('identity-name').textContent = name;
+      document.getElementById('rail-user-name').textContent = name;
+      document.getElementById('identity-subtitle').textContent = studying + ' · ' + city;
+
+      const toast = document.getElementById('save-toast');
+      toast.classList.remove('hidden');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function resetForm() {
+      document.getElementById('input-name').value = 'Riya Sharma';
+      document.getElementById('input-city').value = 'Lucknow';
+      document.getElementById('input-studying').value = 'Class 12 · PCB';
+      document.getElementById('input-bio').value = 'Preparing for NEET and exploring biotech careers in Lucknow. Love lab work.';
+      updateBioCounter();
+    }
+
+    function selectTheme(mode) {
+      const lightBtn = document.getElementById('theme-light-btn');
+      const darkBtn = document.getElementById('theme-dark-btn');
+      if (mode === 'light') {
+        lightBtn.className = 'p-4 rounded-xl border-2 border-primary-container bg-primary-fixed/40 text-left flex items-start gap-3.5 transition-colors';
+        darkBtn.className = 'p-4 rounded-xl border border-outline-variant bg-surface-container-lowest hover:bg-surface-container-low text-left flex items-start gap-3.5 transition-colors';
+      } else {
+        darkBtn.className = 'p-4 rounded-xl border-2 border-primary-container bg-primary-fixed/40 text-left flex items-start gap-3.5 transition-colors';
+        lightBtn.className = 'p-4 rounded-xl border border-outline-variant bg-surface-container-lowest hover:bg-surface-container-low text-left flex items-start gap-3.5 transition-colors';
+      }
+    }
+
+    const stageData = {
+      'Child': {
+        color: '#EC4899',
+        gain: 'Fun career stories, curiosity quests & visual badges',
+        keep: '1,240 XP, 12-day streak & saved skills',
+        pause: 'Exam prep & college trackers'
+      },
+      'Student': {
+        color: '#3B82F6',
+        gain: 'Subject roadmaps, NEET & CUET prep tracks',
+        keep: '1,240 XP, 12-day streak & saved skills',
+        pause: 'Earlier stage badges (safely archived)'
+      },
+      'Young Pro': {
+        color: '#8B5CF6',
+        gain: 'Salary benchmarks in ₹, interview prep & portfolio tips',
+        keep: '1,240 XP, 12-day streak & saved skills',
+        pause: 'School & entrance exam checklists'
+      },
+      'Adult': {
+        color: '#0D9488',
+        gain: 'Career pivot plans, upskilling ROI & family budgeting',
+        keep: '1,240 XP, 12-day streak & saved skills',
+        pause: 'Campus & early-career tracks'
+      }
+    };
+
+    function selectStage(stage) {
+      const radios = document.querySelectorAll('.stage-radio');
+      radios.forEach((btn) => {
+        const isSelected = btn.getAttribute('data-stage') === stage;
+        const icon = btn.querySelector('.stage-check');
+        if (isSelected) {
+          btn.className = 'stage-radio w-full p-3.5 rounded-xl border-2 border-primary-container bg-primary-fixed/40 flex items-center justify-between text-left transition-colors';
+          icon.textContent = 'radio_button_checked';
+          icon.classList.remove('text-on-surface-variant');
+          icon.classList.add('text-primary-container');
+        } else {
+          btn.className = 'stage-radio w-full p-3.5 rounded-xl border border-outline-variant bg-surface-container-lowest hover:bg-surface-container-low flex items-center justify-between text-left transition-colors';
+          icon.textContent = 'radio_button_unchecked';
+          icon.classList.remove('text-primary-container');
+          icon.classList.add('text-on-surface-variant');
+        }
+      });
+
+      const info = stageData[stage];
+      document.getElementById('rail-stage-dot').style.backgroundColor = info.color;
+      document.getElementById('rail-stage-label').textContent = stage;
+      document.getElementById('preview-gain').textContent = info.gain;
+      document.getElementById('preview-keep').textContent = info.keep;
+      document.getElementById('preview-pause').textContent = info.pause;
+    }
+
+    updateBioCounter();
+  </script>
+</body></html>

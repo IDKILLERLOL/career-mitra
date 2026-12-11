@@ -1,0 +1,240 @@
+import { createContext, useContext, useEffect, useState, useCallback } from "react";
+import { doc, getDoc, setDoc } from "firebase/firestore";
+import {
+  db,
+  signInWithGoogle,
+  signUpWithEmail,
+  signInWithEmail,
+  signOutUser,
+  subscribeAuth,
+  completeRedirectIfAny,
+} from "../lib/firebase";
+import { emptyProfile } from "../lib/stages";
+
+const THEME_KEY = "careermitra:theme";
+const AuthContext = createContext(null);
+
+function applyThemeToDom(theme) {
+  const next = theme === "dark" ? "dark" : "light";
+  document.documentElement.setAttribute("data-theme", next);
+  document.documentElement.classList.toggle("dark", next === "dark");
+}
+
+function readStoredTheme() {
+  try {
+    const saved = localStorage.getItem(THEME_KEY);
+    if (saved === "light" || saved === "dark") return saved;
+  } catch {}
+  return "light";
+}
+
+function withTimeout(promise, ms) {
+  return Promise.race([
+    promise,
+    new Promise((_, reject) => setTimeout(() => reject(new Error("Firestore request timed out")), ms)),
+  ]);
+}
+
+async function getFirestoreProfile(uid) {
+  const ref = doc(db, "users", uid);
+  const snap = await getDoc(ref);
+  if (!snap.exists()) return null;
+  return { ...emptyProfile(), ...snap.data() };
+}
+
+async function ensureFirestoreProfile(user) {
+  const existing = await getFirestoreProfile(user.uid);
+  if (existing) return existing;
+
+  const now = new Date().toISOString();
+  const fresh = {
+    ...emptyProfile(),
+    displayName: user.displayName || "",
+    email: user.email || "",
+    photoURL: user.photoURL || "",
+    onboardingComplete: false,
+    createdAt: now,
+    updatedAt: now,
+  };
+  await setDoc(doc(db, "users", user.uid), fresh);
+  return fresh;
+}
+
+async function saveFirestoreProfile(uid, patch) {
+  const ref = doc(db, "users", uid);
+  await withTimeout(
+    setDoc(ref, { ...patch, updatedAt: new Date().toISOString() }, { merge: true }),
+    10000
+  );
+  return withTimeout(getFirestoreProfile(uid), 10000);
+}
+
+export function AuthProvider({ children }) {
+  const [user, setUser] = useState(null);
+  const [profile, setProfile] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [theme, setThemeState] = useState(() => {
+    const initial = readStoredTheme();
+    applyThemeToDom(initial);
+    return initial;
+  });
+  const [toast, setToastState] = useState(null);
+
+  const showToast = useCallback((message, tone = "info") => {
+    setToastState({ message, tone, id: Date.now() });
+  }, []);
+
+  useEffect(() => {
+    if (!toast) return;
+    const timer = setTimeout(() => setToastState(null), 3200);
+    return () => clearTimeout(timer);
+  }, [toast]);
+
+  const setTheme = useCallback((nextTheme) => {
+    const normalized = nextTheme === "dark" ? "dark" : "light";
+    setThemeState(normalized);
+    applyThemeToDom(normalized);
+    try {
+      localStorage.setItem(THEME_KEY, normalized);
+    } catch {}
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    completeRedirectIfAny();
+
+    const unsub = subscribeAuth(async (fbUser) => {
+      if (!active) return;
+      if (fbUser) {
+        setUser(fbUser);
+
+        const fallback = {
+          ...emptyProfile(),
+          displayName: fbUser.displayName || "",
+          email: fbUser.email || "",
+          photoURL: fbUser.photoURL || "",
+        };
+
+        try {
+          const p = await withTimeout(ensureFirestoreProfile(fbUser), 6000);
+          if (!active) return;
+          setProfile(p);
+          if (p.theme === "light" || p.theme === "dark") {
+            setTheme(p.theme);
+          }
+        } catch (err) {
+          console.error("Failed to load Firestore profile:", err);
+          if (!active) return;
+          setProfile(fallback);
+        }
+        setLoading(false);
+        return;
+      }
+
+      setUser(null);
+      setProfile(null);
+      setLoading(false);
+    });
+
+    return () => {
+      active = false;
+      unsub();
+    };
+  }, [setTheme]);
+
+  const signIn = useCallback(async () => {
+    const fbUser = await signInWithGoogle();
+    if (fbUser) {
+      setUser(fbUser);
+      const p = await withTimeout(ensureFirestoreProfile(fbUser), 6000);
+      setProfile(p);
+      if (p.theme === "light" || p.theme === "dark") {
+        setTheme(p.theme);
+      }
+    }
+    return fbUser;
+  }, [setTheme]);
+
+  const signUpEmail = useCallback(
+    async (email, password, displayName) => {
+      const fbUser = await signUpWithEmail(email, password, displayName);
+      setUser(fbUser);
+      const p = await withTimeout(ensureFirestoreProfile(fbUser), 6000);
+      setProfile(p);
+      return fbUser;
+    },
+    []
+  );
+
+  const signInEmail = useCallback(
+    async (email, password) => {
+      const fbUser = await signInWithEmail(email, password);
+      setUser(fbUser);
+      const p = await withTimeout(ensureFirestoreProfile(fbUser), 6000);
+      setProfile(p);
+      if (p.theme === "light" || p.theme === "dark") {
+        setTheme(p.theme);
+      }
+      return fbUser;
+    },
+    [setTheme]
+  );
+
+  const signOut = useCallback(async () => {
+    setUser(null);
+    setProfile(null);
+    await signOutUser();
+  }, []);
+
+  const saveProfile = useCallback(
+    async (patch) => {
+      if (!user) throw new Error("Not signed in");
+      const next = await saveFirestoreProfile(user.uid, patch);
+      setProfile(next);
+      return next;
+    },
+    [user]
+  );
+
+  const needsOnboarding = Boolean(user && profile && profile.onboardingComplete === false);
+
+  return (
+    <AuthContext.Provider
+      value={{
+        user,
+        profile,
+        loading,
+        needsOnboarding,
+        theme,
+        setTheme,
+        signIn,
+        signUpEmail,
+        signInEmail,
+        signOut,
+        saveProfile,
+        showToast,
+      }}
+    >
+      {children}
+      {toast && (
+        <div
+          id="cm-toast"
+          role="status"
+          aria-live="polite"
+          className={`fixed left-1/2 -translate-x-1/2 bottom-24 md:bottom-8 z-50 cm-surface border cm-shadow-2 rounded-md px-lg py-md max-w-[90vw] text-center font-body text-body-md ${
+            toast.tone === "error" ? "cm-danger-ink" : "cm-text"
+          }`}
+          style={toast.tone === "error" ? { borderColor: "var(--danger)" } : undefined}
+        >
+          {toast.message}
+        </div>
+      )}
+    </AuthContext.Provider>
+  );
+}
+
+export function useAuth() {
+  const ctx = useContext(AuthContext);
+  if (!ctx) throw new Error("useAuth must be used within AuthProvider");
+  return ctx;
+}

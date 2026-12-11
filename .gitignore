@@ -12,3 +12,7 @@ Thumbs.db
 .vscode/
 *.swp
 *.swo
+
+# Node / Vite
+node_modules/
+dist/

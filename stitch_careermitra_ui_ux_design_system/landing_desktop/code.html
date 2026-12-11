@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+
+<html class="scroll-smooth" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>CareerMitra — One companion that grows with you</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&amp;family=Manrope:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "background": "#f8f9fc",
+            "surface-bright": "#f8f9fc",
+            "inverse-surface": "#2e3133",
+            "secondary-fixed-dim": "#c3c6d4",
+            "secondary": "#5b5e6a",
+            "outline": "#777586",
+            "on-error": "#ffffff",
+            "inverse-primary": "#c3c0ff",
+            "surface-tint": "#5148d7",
+            "on-tertiary-fixed": "#2a1700",
+            "surface-container-highest": "#e1e2e5",
+            "primary-fixed-dim": "#c3c0ff",
+            "on-error-container": "#93000a",
+            "tertiary-fixed": "#ffddb8",
+            "on-secondary-fixed": "#181b26",
+            "on-secondary": "#ffffff",
+            "primary": "#2a14b4",
+            "surface-variant": "#e1e2e5",
+            "primary-container": "#4338ca",
+            "tertiary-container": "#744800",
+            "surface-container-high": "#e7e8eb",
+            "surface-container": "#edeef1",
+            "on-surface-variant": "#464554",
+            "outline-variant": "#c7c4d7",
+            "surface-container-low": "#f2f3f6",
+            "error": "#ba1a1a",
+            "on-primary-fixed": "#100069",
+            "on-secondary-fixed-variant": "#434652",
+            "on-tertiary-container": "#ffb759",
+            "on-surface": "#191c1e",
+            "surface": "#f8f9fc",
+            "on-primary-container": "#c1beff",
+            "secondary-fixed": "#e0e2f0",
+            "on-tertiary-fixed-variant": "#653e00",
+            "surface-container-lowest": "#ffffff",
+            "inverse-on-surface": "#f0f1f4",
+            "secondary-container": "#dddfee",
+            "on-primary-fixed-variant": "#372abf",
+            "on-tertiary": "#ffffff",
+            "surface-dim": "#d9dadd",
+            "primary-fixed": "#e3dfff",
+            "error-container": "#ffdad6",
+            "on-background": "#191c1e",
+            "tertiary-fixed-dim": "#ffb95f",
+            "on-secondary-container": "#5f626f",
+            "on-primary": "#ffffff",
+            "tertiary": "#553300"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {},
+          "fontFamily": {
+            "headline": ["Manrope", "sans-serif"],
+            "display": ["Manrope", "sans-serif"],
+            "body": ["Manrope", "sans-serif"],
+            "label": ["Manrope", "sans-serif"]
+          },
+          "fontSize": {}
+        }
+      }
+    }
+  </script>
+<style>
+    body {
+      font-family: 'Manrope', sans-serif;
+      background-color: #f8f9fc;
+      color: #191c1e;
+    }
+    .font-mono-tabular {
+      font-family: 'JetBrains Mono', monospace;
+      font-variant-numeric: tabular-nums;
+    }
+    .stage-child { border-top: 3px solid #EC4899; }
+    .stage-student { border-top: 3px solid #3B82F6; }
+    .stage-young-pro { border-top: 3px solid #8B5CF6; }
+    .stage-adult { border-top: 3px solid #0D9488; }
+    .dot-student { background-color: #3B82F6; }
+    .icon-child { color: #EC4899; }
+    .icon-student { color: #3B82F6; }
+    .icon-young-pro { color: #8B5CF6; }
+    .icon-adult { color: #0D9488; }
+    .icon-success { color: #059669; }
+    .icon-amber { color: #F59E0B; }
+    .progress-student { background-color: #3B82F6; }
+  </style>
+</head>
+<body class="bg-background text-on-surface antialiased selection:bg-primary-fixed selection:text-on-primary-fixed">
+<!-- 1. Sticky Top Header -->
+<header class="sticky top-0 z-50 w-full bg-surface-container-lowest border-b border-outline-variant">
+<div class="w-full max-w-7xl mx-auto px-4 md:px-8 h-16 flex items-center justify-between">
+<!-- Left: Brand -->
+<a class="flex items-center gap-2.5 text-xl font-headline font-bold text-on-surface tracking-tight" href="#">
+<span class="material-symbols-outlined text-primary-container text-2xl">explore</span>
+<span>CareerMitra</span>
+</a>
+<!-- Center: Navigation Links (Desktop) -->
+<nav class="hidden md:flex items-center gap-8">
+<a class="font-headline text-base font-medium text-on-surface-variant hover:text-primary transition-colors" href="#life-stages">Life stages</a>
+<a class="font-headline text-base font-medium text-on-surface-variant hover:text-primary transition-colors" href="#how-it-works">How it works</a>
+<a class="font-headline text-base font-medium text-on-surface-variant hover:text-primary transition-colors" href="#sources">Sources</a>
+</nav>
+<!-- Right: Actions -->
+<div class="flex items-center gap-3">
+<a class="hidden sm:inline-flex items-center justify-center h-12 px-4 rounded-lg font-headline text-base font-semibold text-on-surface-variant hover:text-primary hover:bg-surface-container-low transition-colors" href="#cta">
+          Sign in
+        </a>
+<a class="inline-flex items-center justify-center h-12 px-5 rounded-lg bg-primary-container hover:bg-primary text-on-primary font-headline text-base font-semibold transition-colors active:scale-[0.98]" href="#cta">
+          Get started
+        </a>
+</div>
+</div>
+</header>
+<main>
+<!-- 2. Split Hero Section -->
+<section class="bg-surface-container-lowest border-b border-outline-variant">
+<div class="w-full max-w-7xl mx-auto px-4 md:px-8 py-12 md:py-20">
+<div class="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+<!-- Left Column -->
+<div class="lg:col-span-6 space-y-6">
+<div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-surface-container-low border border-outline-variant">
+<span class="w-2 h-2 rounded-full dot-student"></span>
+<span class="text-sm font-semibold text-on-surface">Built for every stage of life</span>
+</div>
+<h1 class="text-4xl sm:text-5xl font-headline font-extrabold text-on-surface tracking-tight leading-[1.15]">
+              One companion that grows with you.
+            </h1>
+<p class="text-lg text-on-surface-variant leading-relaxed max-w-xl">
+              From picking your first stream in school to planning your retirement, CareerMitra gives you clear steps, honest facts, and zero noise.
+            </p>
+<div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-2">
+<a class="inline-flex items-center justify-center gap-2 h-12 px-6 rounded-lg bg-primary-container hover:bg-primary text-on-primary font-headline text-base font-semibold transition-colors active:scale-[0.98]" href="#cta">
+<span>Get started free</span>
+<span class="material-symbols-outlined text-xl">arrow_forward</span>
+</a>
+<a class="inline-flex items-center justify-center h-12 px-6 rounded-lg bg-surface-container-lowest border border-outline-variant hover:bg-surface-container-low text-on-surface font-headline text-base font-semibold transition-colors" href="#how-it-works">
+                See how it works
+              </a>
+</div>
+<p class="text-sm text-on-surface-variant flex items-center gap-2 pt-1">
+<span class="material-symbols-outlined text-lg icon-success">verified_user</span>
+<span>Sign in with Google. No card, no ads, nothing to install.</span>
+</p>
+</div>
+<!-- Right Column: Dashboard Preview Card -->
+<div class="lg:col-span-6">
+<div class="bg-surface-container-lowest border border-outline-variant rounded-xl p-5 sm:p-6">
+<!-- Card Header -->
+<div class="flex items-center justify-between pb-5 border-b border-outline-variant">
+<div class="flex items-center gap-3">
+<div class="w-11 h-11 rounded-full bg-primary-fixed text-on-primary-fixed font-headline font-bold flex items-center justify-center text-sm">
+                    RS
+                  </div>
+<div>
+<div class="flex items-center gap-2">
+<span class="font-headline font-bold text-on-surface text-base">Riya Sharma</span>
+<span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-surface-container-low text-on-surface border border-outline-variant">
+                        Student
+                      </span>
+</div>
+<p class="text-sm text-on-surface-variant">Good morning, Riya</p>
+</div>
+</div>
+<span class="material-symbols-outlined text-on-surface-variant">notifications</span>
+</div>
+<!-- Today's Task -->
+<div class="py-5">
+<p class="text-xs font-semibold uppercase tracking-wider text-on-surface-variant mb-2.5">Up next for you</p>
+<div class="flex items-center justify-between gap-4 p-4 rounded-lg bg-surface-container-low border border-outline-variant">
+<div class="flex items-center gap-3">
+<div class="w-10 h-10 rounded-lg bg-surface-container-lowest border border-outline-variant flex items-center justify-center">
+<span class="material-symbols-outlined icon-student">science</span>
+</div>
+<div>
+<p class="font-headline font-bold text-on-surface text-base">Physics — Thermodynamics</p>
+<p class="text-sm text-on-surface-variant">25 min practice set</p>
+</div>
+</div>
+<button class="h-10 px-4 rounded-lg bg-primary-container hover:bg-primary text-on-primary font-headline text-sm font-semibold transition-colors shrink-0" type="button">
+                    Start
+                  </button>
+</div>
+</div>
+<!-- 3 Stat Tiles -->
+<div class="grid grid-cols-3 gap-3 pb-5">
+<div class="p-3.5 rounded-lg bg-surface-container-low border border-outline-variant">
+<div class="flex items-center gap-1.5 text-on-surface-variant text-xs font-medium mb-1">
+<span class="material-symbols-outlined text-base icon-amber">local_fire_department</span>
+<span>Day streak</span>
+</div>
+<p class="font-mono-tabular text-xl font-bold text-on-surface">12</p>
+</div>
+<div class="p-3.5 rounded-lg bg-surface-container-low border border-outline-variant">
+<div class="flex items-center gap-1.5 text-on-surface-variant text-xs font-medium mb-1">
+<span class="material-symbols-outlined text-base icon-student">flag</span>
+<span>Goals</span>
+</div>
+<p class="font-mono-tabular text-xl font-bold text-on-surface">4</p>
+</div>
+<div class="p-3.5 rounded-lg bg-surface-container-low border border-outline-variant">
+<div class="flex items-center gap-1.5 text-on-surface-variant text-xs font-medium mb-1">
+<span class="material-symbols-outlined text-base icon-success">bolt</span>
+<span>XP</span>
+</div>
+<p class="font-mono-tabular text-xl font-bold text-on-surface">1,240</p>
+</div>
+</div>
+<!-- NEET 2027 Progress Bar -->
+<div class="p-4 rounded-lg bg-surface-container-low border border-outline-variant">
+<div class="flex items-center justify-between text-sm mb-2">
+<span class="font-headline font-semibold text-on-surface">NEET 2027</span>
+<span class="font-mono-tabular font-bold text-on-surface">48%</span>
+</div>
+<div class="w-full h-2.5 rounded-full bg-surface-container-highest overflow-hidden">
+<div class="h-full rounded-full progress-student" style="width: 48%;"></div>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+</section>
+<!-- 3. Four Life Stages Section -->
+<section class="py-16 md:py-20" id="life-stages">
+<div class="w-full max-w-7xl mx-auto px-4 md:px-8">
+<div class="max-w-2xl mb-10">
+<h2 class="text-3xl font-headline font-bold text-on-surface tracking-tight mb-3">
+            It changes as you change.
+          </h2>
+<p class="text-base text-on-surface-variant">
+            Your needs at 10 are not your needs at 30. CareerMitra shifts its tools, tone, and goals to match where you are right now.
+          </p>
+</div>
+<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+<!-- Child -->
+<div class="bg-surface-container-lowest border border-outline-variant rounded-xl p-6 stage-child flex flex-col justify-between">
+<div>
+<div class="w-10 h-10 rounded-lg bg-surface-container-low flex items-center justify-center mb-4">
+<span class="material-symbols-outlined icon-child">child_care</span>
+</div>
+<h3 class="text-xl font-headline font-bold text-on-surface mb-2">Child</h3>
+<p class="text-base text-on-surface-variant mb-5">
+                Build curiosity through simple daily habits and fun discovery.
+              </p>
+</div>
+<ul class="space-y-2.5 text-sm text-on-surface">
+<li class="flex items-start gap-2">
+<span class="material-symbols-outlined text-lg icon-success shrink-0">check_circle</span>
+<span>Safe, ad-free learning space</span>
+</li>
+<li class="flex items-start gap-2">
+<span class="material-symbols-outlined text-lg icon-success shrink-0">check_circle</span>
+<span>Parent-friendly progress view</span>
+</li>
+</ul>
+</div>
+<!-- Student -->
+<div class="bg-surface-container-lowest border border-outline-variant rounded-xl p-6 stage-student flex flex-col justify-between">
+<div>
+<div class="w-10 h-10 rounded-lg bg-surface-container-low flex items-center justify-center mb-4">
+<span class="material-symbols-outlined icon-student">school</span>
+</div>
+<h3 class="text-xl font-headline font-bold text-on-surface mb-2">Student</h3>
+<p class="text-base text-on-surface-variant mb-5">
+                Stay on top of board exams, entrance tests, and stream choices.
+              </p>
+</div>
+<ul class="space-y-2.5 text-sm text-on-surface">
+<li class="flex items-start gap-2">
+<span class="material-symbols-outlined text-lg icon-success shrink-0">check_circle</span>
+<span>Daily study &amp; revision streaks</span>
+</li>
+<li class="flex items-start gap-2">
+<span class="material-symbols-outlined text-lg icon-success shrink-0">check_circle</span>
+<span>Clear college &amp; exam roadmaps</span>
+</li>
+</ul>
+</div>
+<!-- Young Pro -->
+<div class="bg-surface-container-lowest border border-outline-variant rounded-xl p-6 stage-young-pro flex flex-col justify-between">
+<div>
+<div class="w-10 h-10 rounded-lg bg-surface-container-low flex items-center justify-center mb-4">
+<span class="material-symbols-outlined icon-young-pro">work</span>
+</div>
+<h3 class="text-xl font-headline font-bold text-on-surface mb-2">Young Pro</h3>
+<p class="text-base text-on-surface-variant mb-5">
+                Land your first job, grow your skills, and manage your first salary.
+              </p>
+</div>
+<ul class="space-y-2.5 text-sm text-on-surface">
+<li class="flex items-start gap-2">
+<span class="material-symbols-outlined text-lg icon-success shrink-0">check_circle</span>
+<span>Skill gaps &amp; role transitions</span>
+</li>
+<li class="flex items-start gap-2">
+<span class="material-symbols-outlined text-lg icon-success shrink-0">check_circle</span>
+<span>Simple ₹ budgeting &amp; tax basics</span>
+</li>
+</ul>
+</div>
+<!-- Adult -->
+<div class="bg-surface-container-lowest border border-outline-variant rounded-xl p-6 stage-adult flex flex-col justify-between">
+<div>
+<div class="w-10 h-10 rounded-lg bg-surface-container-low flex items-center justify-center mb-4">
+<span class="material-symbols-outlined icon-adult">account_balance</span>
+</div>
+<h3 class="text-xl font-headline font-bold text-on-surface mb-2">Adult</h3>
+<p class="text-base text-on-surface-variant mb-5">
+                Plan career pivots, family goals, and long-term financial security.
+              </p>
+</div>
+<ul class="space-y-2.5 text-sm text-on-surface">
+<li class="flex items-start gap-2">
+<span class="material-symbols-outlined text-lg icon-success shrink-0">check_circle</span>
+<span>Calm, jargon-free money tracking</span>
+</li>
+<li class="flex items-start gap-2">
+<span class="material-symbols-outlined text-lg icon-success shrink-0">check_circle</span>
+<span>Mid-career upskilling paths</span>
+</li>
+</ul>
+</div>
+</div>
+</div>
+</section>
+<!-- 4. Four Places. That is the whole app. -->
+<section class="py-16 md:py-20 bg-surface-container-low border-y border-outline-variant" id="how-it-works">
+<div class="w-full max-w-7xl mx-auto px-4 md:px-8">
+<div class="max-w-2xl mb-10">
+<h2 class="text-3xl font-headline font-bold text-on-surface tracking-tight mb-3">
+            Four places. That is the whole app.
+          </h2>
+<p class="text-base text-on-surface-variant">
+            No cluttered menus or hidden tabs. Everything you need lives in four simple rooms.
+          </p>
+</div>
+<div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+<!-- Learn -->
+<div class="bg-surface-container-lowest border border-outline-variant rounded-xl p-6 flex items-start gap-4">
+<div class="w-12 h-12 rounded-lg bg-primary-fixed flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-primary-container text-2xl">school</span>
+</div>
+<div>
+<h3 class="text-xl font-headline font-bold text-on-surface mb-1.5">Learn</h3>
+<p class="text-base text-on-surface-variant leading-relaxed">
+                Short daily lessons, practice sets, and plain-English guides tailored to your current stage.
+              </p>
+</div>
+</div>
+<!-- Goals -->
+<div class="bg-surface-container-lowest border border-outline-variant rounded-xl p-6 flex items-start gap-4">
+<div class="w-12 h-12 rounded-lg bg-primary-fixed flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-primary-container text-2xl">flag</span>
+</div>
+<div>
+<h3 class="text-xl font-headline font-bold text-on-surface mb-1.5">Goals</h3>
+<p class="text-base text-on-surface-variant leading-relaxed">
+                Break big milestones like NEET 2027 or a job switch into small, calm weekly steps.
+              </p>
+</div>
+</div>
+<!-- World -->
+<div class="bg-surface-container-lowest border border-outline-variant rounded-xl p-6 flex items-start gap-4">
+<div class="w-12 h-12 rounded-lg bg-primary-fixed flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-primary-container text-2xl">public</span>
+</div>
+<div>
+<h3 class="text-xl font-headline font-bold text-on-surface mb-1.5">World</h3>
+<p class="text-base text-on-surface-variant leading-relaxed">
+                Explore real careers, college cutoffs, and industry trends without clickbait or rumours.
+              </p>
+</div>
+</div>
+<!-- Money -->
+<div class="bg-surface-container-lowest border border-outline-variant rounded-xl p-6 flex items-start gap-4">
+<div class="w-12 h-12 rounded-lg bg-primary-fixed flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-primary-container text-2xl">payments</span>
+</div>
+<div>
+<h3 class="text-xl font-headline font-bold text-on-surface mb-1.5">Money</h3>
+<p class="text-base text-on-surface-variant leading-relaxed">
+                Track pocket money, education loans, or monthly <span class="font-mono-tabular font-semibold text-on-surface">₹</span> savings with clear numbers.
+              </p>
+</div>
+</div>
+</div>
+</div>
+</section>
+<!-- 5. Answers you can check. -->
+<section class="py-16 md:py-20" id="sources">
+<div class="w-full max-w-7xl mx-auto px-4 md:px-8">
+<div class="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
+<!-- Left Explanation -->
+<div class="lg:col-span-5 space-y-4">
+<h2 class="text-3xl font-headline font-bold text-on-surface tracking-tight">
+              Answers you can check.
+            </h2>
+<p class="text-base text-on-surface-variant leading-relaxed">
+              We never guess when it comes to your future. Every exam date, salary range, and rule shows where it came from, ranked by how reliable it is.
+            </p>
+<p class="text-base text-on-surface-variant leading-relaxed">
+              You can tap any fact to see the original source before you make a decision.
+            </p>
+</div>
+<!-- Right 3 Source Tier Cards -->
+<div class="lg:col-span-7 space-y-4">
+<div class="bg-surface-container-lowest border border-outline-variant rounded-xl p-5 flex items-start gap-4">
+<span class="material-symbols-outlined text-2xl icon-success shrink-0 mt-0.5">verified</span>
+<div>
+<h3 class="text-lg font-headline font-bold text-on-surface">Highest trust</h3>
+<p class="text-base text-on-surface-variant">
+                  Official government portals, NCERT, NTA, RBI, and university notifications.
+                </p>
+</div>
+</div>
+<div class="bg-surface-container-lowest border border-outline-variant rounded-xl p-5 flex items-start gap-4">
+<span class="material-symbols-outlined text-2xl icon-student shrink-0 mt-0.5">fact_check</span>
+<div>
+<h3 class="text-lg font-headline font-bold text-on-surface">Well established</h3>
+<p class="text-base text-on-surface-variant">
+                  Peer-reviewed research, verified industry reports, and audited placement data.
+                </p>
+</div>
+</div>
+<div class="bg-surface-container-lowest border border-outline-variant rounded-xl p-5 flex items-start gap-4">
+<span class="material-symbols-outlined text-2xl icon-amber shrink-0 mt-0.5">info</span>
+<div>
+<h3 class="text-lg font-headline font-bold text-on-surface">Useful, but check it</h3>
+<p class="text-base text-on-surface-variant">
+                  Community experiences and mentor notes, clearly labelled so you know it is personal advice.
+                </p>
+</div>
+</div>
+</div>
+</div>
+</div>
+</section>
+<!-- 6. 4-Column Values Strip -->
+<section class="bg-surface-container-lowest border-y border-outline-variant py-12">
+<div class="w-full max-w-7xl mx-auto px-4 md:px-8">
+<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
+<div class="flex items-start gap-3.5">
+<span class="material-symbols-outlined text-primary-container text-2xl shrink-0">lock</span>
+<div>
+<h3 class="font-headline font-bold text-on-surface text-base mb-1">Your data stays yours</h3>
+<p class="text-sm text-on-surface-variant">We never sell your profile or show you ads.</p>
+</div>
+</div>
+<div class="flex items-start gap-3.5">
+<span class="material-symbols-outlined text-primary-container text-2xl shrink-0">cloud_off</span>
+<div>
+<h3 class="font-headline font-bold text-on-surface text-base mb-1">Works offline</h3>
+<p class="text-sm text-on-surface-variant">Keep studying and checking goals even on slow networks.</p>
+</div>
+</div>
+<div class="flex items-start gap-3.5">
+<span class="material-symbols-outlined text-primary-container text-2xl shrink-0">translate</span>
+<div>
+<h3 class="font-headline font-bold text-on-surface text-base mb-1">In your language</h3>
+<p class="text-sm text-on-surface-variant">Switch between English and Indian languages anytime.</p>
+</div>
+</div>
+<div class="flex items-start gap-3.5">
+<span class="material-symbols-outlined text-primary-container text-2xl shrink-0">chat_bubble_outline</span>
+<div>
+<h3 class="font-headline font-bold text-on-surface text-base mb-1">Plain words only</h3>
+<p class="text-sm text-on-surface-variant">No confusing jargon. Clear steps anyone can follow.</p>
+</div>
+</div>
+</div>
+</div>
+</section>
+<!-- 7. Centered Final CTA Card -->
+<section class="py-16 md:py-24" id="cta">
+<div class="w-full max-w-3xl mx-auto px-4 md:px-8">
+<div class="bg-surface-container-lowest border border-outline-variant rounded-xl p-8 md:p-12 text-center space-y-5">
+<h2 class="text-3xl font-headline font-bold text-on-surface tracking-tight">
+            Start where you are today.
+          </h2>
+<p class="text-base text-on-surface-variant max-w-lg mx-auto">
+            Pick your current stage in under a minute. Free to use, with zero ads and nothing to install.
+          </p>
+<div class="pt-2">
+<a class="inline-flex items-center justify-center gap-2 h-12 px-7 rounded-lg bg-primary-container hover:bg-primary text-on-primary font-headline text-base font-semibold transition-colors active:scale-[0.98]" href="#">
+<span>Continue with Google</span>
+<span class="material-symbols-outlined text-xl">arrow_forward</span>
+</a>
+</div>
+</div>
+</div>
+</section>
+</main>
+<!-- Simple Footer -->
+<footer class="bg-surface-container-low border-t border-outline-variant">
+<div class="w-full max-w-7xl mx-auto px-4 md:px-8 py-8 flex flex-col md:flex-row items-center justify-between gap-4">
+<div class="flex items-center gap-3">
+<span class="text-lg font-headline font-bold text-on-surface">CareerMitra</span>
+<span class="font-body text-sm text-on-surface-variant">© 2025 CareerMitra. All rights reserved.</span>
+</div>
+<nav class="flex flex-wrap items-center justify-center gap-6">
+<a class="font-body text-sm text-on-surface-variant hover:text-on-surface transition-colors" href="#life-stages">Life stages</a>
+<a class="font-body text-sm text-on-surface-variant hover:text-on-surface transition-colors" href="#how-it-works">How it works</a>
+<a class="font-body text-sm text-on-surface-variant hover:text-on-surface transition-colors" href="#sources">Sources</a>
+<a class="font-body text-sm text-on-surface-variant hover:text-on-surface transition-colors" href="#">Privacy</a>
+<a class="font-body text-sm text-on-surface-variant hover:text-on-surface transition-colors" href="#">Terms</a>
+</nav>
+</div>
+</footer>
+</body></html>
