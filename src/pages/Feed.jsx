@@ -1,323 +1,127 @@
-import React, { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { useApp } from "../context/AppContext";
+import { useAuth } from "../context/AuthContext";
+import { relativeDate } from "../lib/stages";
 import AppShell from "../components/AppShell";
 
-const FILTERS = [
-  { id: "all", label: "All" },
-  { id: "article", label: "Verified Article" },
-  { id: "opportunity", label: "Opportunity Alert" },
-  { id: "quiz", label: "Quick Quiz" },
-  { id: "goal_nudge", label: "Goal Nudge" },
-  { id: "saved", label: "Saved" },
-];
-
-const TYPE_LABELS = {
-  article: "Verified Article",
-  opportunity: "Opportunity Alert",
-  quiz: "Quick Quiz",
-  goal_nudge: "Goal Nudge",
-};
-
-function findMatchingGoal(item, stageGoals) {
-  const text = `${item.title} ${item.summary} ${(item.tags || []).join(" ")}`.toLowerCase();
-  return stageGoals.find((g) => {
-    const words = g.title
-      .toLowerCase()
-      .split(/\s+/)
-      .filter((w) => w.length > 3);
-    return words.some((w) => text.includes(w));
-  });
-}
-
 export default function Feed() {
-  const { state, toggleSaveItem, upvoteFeedItem, dismissFeedItem } = useApp();
-  const [activeFilter, setActiveFilter] = useState("all");
-  const [explainItem, setExplainItem] = useState(null);
-  const [isDigestOpen, setIsDigestOpen] = useState(false);
+  const { profile } = useAuth();
+  const [articles, setArticles] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
-  const stageGoals = state.goals.filter((g) => g.stage === state.lifeStage && !g.archived);
-  const stageItems = state.feedItems
-    .filter((item) => (!item.stages || item.stages.includes(state.lifeStage)) && !state.dismissedFeedIds.includes(item.id))
-    .sort((a, b) => (findMatchingGoal(b, stageGoals) ? 1 : 0) - (findMatchingGoal(a, stageGoals) ? 1 : 0));
+  const interests =
+    profile?.interests && profile.interests.length > 0
+      ? profile.interests
+      : ["Technology", "Career", "Finance"];
 
-  const filtered = stageItems.filter((item) => {
-    if (activeFilter === "all") return true;
-    if (activeFilter === "saved") return state.savedItems.includes(item.id);
-    return item.type === activeFilter;
-  });
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    setError("");
 
-  const savedFeed = state.feedItems.filter((i) => state.savedItems.includes(i.id));
-  const upvotedFeed = state.feedItems.filter((i) => state.upvotedIds.includes(i.id));
-  const matchedGoalForExplain = explainItem ? findMatchingGoal(explainItem, stageGoals) : null;
+    (async () => {
+      try {
+        const results = await Promise.all(
+          interests.slice(0, 6).map(async (interest) => {
+            const res = await fetch(`/api/news?q=${encodeURIComponent(interest)}`);
+            if (!res.ok) return [];
+            const data = await res.json();
+            return (data.items || []).slice(0, 3).map((item) => ({ ...item, interest }));
+          })
+        );
+
+        if (!active) return;
+
+        // Interleave (round-robin) so interests are spread out rather than grouped
+        const interleaved = [];
+        const maxLen = Math.max(0, ...results.map((r) => r.length));
+        for (let i = 0; i < maxLen; i++) {
+          for (const bucket of results) {
+            if (bucket[i]) {
+              interleaved.push(bucket[i]);
+            }
+          }
+        }
+        setArticles(interleaved);
+      } catch (err) {
+        console.error("Failed to load news feed:", err);
+        if (active) setError("Could not load latest news right now.");
+      } finally {
+        if (active) setLoading(false);
+      }
+    })();
+
+    return () => {
+      active = false;
+    };
+  }, [JSON.stringify(interests)]);
 
   return (
     <AppShell
       active="feed"
-      headerTitle="Daily Feed"
-      headerSubtitle={`${stageItems.length} verified cards for ${state.lifeStage} · tailored to your active goals`}
+      headerTitle="Feed"
+      headerSubtitle="Latest news across your interests"
       headerRight={
-        <div className="flex items-center gap-sm">
-          <button
-            type="button"
-            onClick={() => setIsDigestOpen(true)}
-            className="min-h-5xl px-xl rounded-full cm-primary cm-on-primary font-label text-label-md inline-flex items-center gap-sm shadow-sm hover:scale-[1.02] transition-transform"
-          >
-            <span className="material-symbols-outlined text-headline-md" aria-hidden="true">
-              summarize
-            </span>
-            <span>Weekly Digest</span>
-          </button>
-        </div>
+        <Link to="/app/profile?edit=1" className="cm-btn cm-btn-secondary">
+          Edit interests
+        </Link>
       }
     >
-      <main id="main" className="flex-1 max-w-6xl w-full mx-auto px-lg md:px-3xl py-2xl flex flex-col gap-2xl">
-        <div className="flex flex-wrap items-center gap-sm" role="group" aria-label="Filter feed">
-          {FILTERS.map((f) => (
-            <button
-              key={f.id}
-              type="button"
-              onClick={() => setActiveFilter(f.id)}
-              className={`min-h-5xl px-md rounded-sm font-label text-label-sm ${
-                activeFilter === f.id
-                  ? "cm-primary cm-on-primary border-2 cm-border font-semibold"
-                  : "cm-surface border cm-border cm-text hover:cm-primary-soft"
-              }`}
+      {loading ? (
+        <div className="cm-card p-2xl">
+          <p className="font-body text-body-md cm-muted">Loading latest articles…</p>
+        </div>
+      ) : error ? (
+        <div className="cm-card p-2xl">
+          <p className="font-body text-body-md cm-danger-ink">{error}</p>
+        </div>
+      ) : articles.length === 0 ? (
+        <div className="cm-card p-2xl">
+          <p className="font-body text-body-md cm-muted">
+            No articles found. Try adding more interests in your{" "}
+            <Link to="/app/profile?edit=1" className="cm-ink underline">
+              Profile
+            </Link>
+            .
+          </p>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-lg">
+          {articles.map((article, idx) => (
+            <article
+              key={`${article.link}-${idx}`}
+              className="cm-card cm-shadow-1 p-xl flex flex-col justify-between gap-md"
             >
-              {f.label}
-            </button>
+              <div className="flex flex-col gap-sm">
+                <div className="flex items-center justify-between gap-sm">
+                  <span className="cm-pill cm-primary-soft cm-on-primary-soft font-label text-label-sm">
+                    {article.interest}
+                  </span>
+                  <span className="font-label text-label-sm cm-muted shrink-0">
+                    {article.pubDate ? relativeDate(article.pubDate) : "Recent"}
+                  </span>
+                </div>
+                <h2 className="font-headline text-headline-sm font-bold cm-text leading-snug">
+                  {article.title}
+                </h2>
+              </div>
+
+              <div className="pt-md border-t cm-border flex items-center justify-between gap-sm">
+                <span className="font-label text-label-sm cm-muted truncate">
+                  {article.source}
+                </span>
+                <a
+                  href={article.link}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="font-label text-label-md cm-ink hover:underline shrink-0"
+                >
+                  Read article →
+                </a>
+              </div>
+            </article>
           ))}
-        </div>
-
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-2xl items-start">
-          {/* Feed Stream */}
-          <div className="lg:col-span-2 flex flex-col gap-lg">
-            {filtered.length === 0 ? (
-              <div className="bg-light-surface border border-light-border rounded-md p-3xl text-center flex flex-col items-center gap-md">
-                <span className="material-symbols-outlined text-headline-lg text-light-text-muted" aria-hidden="true">
-                  dynamic_feed
-                </span>
-                <p className="font-headline text-headline-md text-light-text">No feed items loaded yet</p>
-                <p className="font-body text-body-md text-light-text-muted">
-                  Your personalised stream will appear here as new verified opportunities and learning cards arrive.
-                </p>
-              </div>
-            ) : (
-              filtered.map((item) => {
-                const isSaved = state.savedItems.includes(item.id);
-                const isUpvoted = state.upvotedIds.includes(item.id);
-                const matchedGoal = findMatchingGoal(item, stageGoals);
-                const canExplain = item.type === "article";
-
-                return (
-                  <article
-                    key={item.id}
-                    className="bg-light-surface border border-light-border rounded-md p-2xl flex flex-col gap-md shadow-sm"
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-sm">
-                      <span className="inline-flex items-center gap-xs px-md py-xs rounded-full bg-light-surface-2 border border-light-border font-label text-label-sm text-light-text">
-                        <span className="w-sm h-sm rounded-full bg-success" aria-hidden="true" />
-                        <span>
-                          {item.credibilityTier} · {item.source}
-                        </span>
-                      </span>
-                      <div className="flex items-center gap-xs">
-                        {matchedGoal && (
-                          <span className="px-md py-xs rounded-full bg-light-primary-soft text-light-on-primary-soft font-label text-label-sm">
-                            Matches goal: {matchedGoal.title}
-                          </span>
-                        )}
-                        <span className="px-md py-xs rounded-full bg-light-surface-2 border border-light-border font-label text-label-sm text-light-text">
-                          {TYPE_LABELS[item.type] || item.type}
-                        </span>
-                      </div>
-                    </div>
-
-                    <h2 className="font-headline text-headline-md text-light-text">{item.title}</h2>
-                    <p className="font-body text-body-lg text-light-text-muted">{item.summary}</p>
-
-                    <div className="flex flex-wrap items-center justify-between gap-sm pt-md border-t border-light-border">
-                      <div className="flex flex-wrap items-center gap-sm">
-                        <button
-                          type="button"
-                          onClick={() => upvoteFeedItem(item.id)}
-                          className={`min-h-5xl px-md rounded-sm border font-label text-label-sm inline-flex items-center gap-xs ${
-                            isUpvoted
-                              ? "bg-light-primary-soft border-light-primary text-light-on-primary-soft"
-                              : "bg-light-surface border-light-border text-light-text hover:border-light-primary"
-                          }`}
-                        >
-                          <span className="material-symbols-outlined text-label-md" aria-hidden="true">
-                            thumb_up
-                          </span>
-                          <span>{isUpvoted ? "Upvoted" : "Upvote (+5 XP)"}</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => toggleSaveItem(item.id)}
-                          className={`min-h-5xl px-md rounded-sm border font-label text-label-sm inline-flex items-center gap-xs ${
-                            isSaved
-                              ? "bg-light-primary-soft border-light-primary text-light-on-primary-soft"
-                              : "bg-light-surface border-light-border text-light-text hover:border-light-primary"
-                          }`}
-                        >
-                          <span className="material-symbols-outlined text-label-md" aria-hidden="true">
-                            bookmark
-                          </span>
-                          <span>{isSaved ? "Saved" : "Save"}</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => dismissFeedItem(item.id)}
-                          className="min-h-5xl px-md rounded-sm border border-light-border bg-light-surface text-light-text-muted hover:text-danger font-label text-label-sm"
-                        >
-                          Dismiss
-                        </button>
-                      </div>
-                      {canExplain ? (
-                        <button
-                          type="button"
-                          onClick={() => setExplainItem(item)}
-                          className="min-h-5xl px-lg rounded-sm bg-light-primary text-light-on-primary hover:bg-light-primary-hover font-label text-label-md"
-                        >
-                          Explain This
-                        </button>
-                      ) : item.type === "quiz" ? (
-                        <Link
-                          to="/app/learn"
-                          className="min-h-5xl px-lg rounded-sm cm-primary font-label text-label-md inline-flex items-center"
-                        >
-                          Take Quiz →
-                        </Link>
-                      ) : (
-                        <Link to="/app/goals" className="font-label text-label-md cm-ink hover:underline">
-                          Open Goals →
-                        </Link>
-                      )}
-                    </div>
-                  </article>
-                );
-              })
-            )}
-          </div>
-
-        </div>
-      </main>
-
-      {/* Explain This Modal */}
-      {explainItem && (
-        <div className="fixed inset-0 z-50 bg-light-text/40 flex items-center justify-center p-lg">
-          <div className="bg-light-surface border border-light-border rounded-md p-2xl max-w-lg w-full shadow-lg flex flex-col gap-lg">
-            <div className="flex items-start justify-between gap-md">
-              <div>
-                <span className="inline-flex items-center gap-xs px-md py-xs rounded-full bg-success text-on-success font-label text-label-sm">
-                  {explainItem.credibilityTier}
-                </span>
-                <h2 className="font-headline text-headline-md text-light-text mt-xs">{explainItem.title}</h2>
-              </div>
-              <button
-                type="button"
-                onClick={() => setExplainItem(null)}
-                className="min-h-5xl min-w-5xl rounded-full hover:bg-light-surface-2 inline-flex items-center justify-center"
-              >
-                <span className="material-symbols-outlined text-headline-md" aria-hidden="true">
-                  close
-                </span>
-              </button>
-            </div>
-            <div>
-              <p className="font-label text-label-md text-light-text mb-xs">3-Bullet Summary</p>
-              <ul className="flex flex-col gap-xs font-body text-body-md text-light-text-muted">
-                {(
-                  explainItem.explainBullets || [
-                    explainItem.summary,
-                    `Published by ${explainItem.source} (${explainItem.credibilityTier}).`,
-                    explainItem.explainSummary || "Verified summary.",
-                  ]
-                )
-                  .slice(0, 3)
-                  .map((b, i) => (
-                    <li key={i}>• {b}</li>
-                  ))}
-              </ul>
-            </div>
-            <div className="p-md rounded-md bg-light-primary-soft border border-light-primary">
-              <p className="font-label text-label-sm text-light-on-primary-soft mb-xs">
-                Why it matters for your Life Stage &amp; Goals
-              </p>
-              <p className="font-body text-body-md text-light-text">
-                {matchedGoalForExplain
-                  ? `As a ${state.lifeStage}, this directly supports your active goal "${matchedGoalForExplain.title}" (${matchedGoalForExplain.progress}% complete).`
-                  : `Tailored for your ${state.lifeStage} stage: ${explainItem.explainSummary || explainItem.summary}`}
-              </p>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Weekly Digest Modal */}
-      {isDigestOpen && (
-        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-lg overflow-y-auto" role="dialog" aria-modal="true" aria-labelledby="weekly-digest-title">
-          <div className="cm-surface cm-text border cm-border rounded-xl p-2xl max-w-xl w-full max-h-[min(720px,calc(100vh-32px))] overflow-y-auto shadow-xl flex flex-col gap-lg my-auto">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="font-label text-label-sm uppercase tracking-wider cm-ink">Your week at a glance</p>
-                <h2 id="weekly-digest-title" className="font-headline text-headline-lg cm-text">Weekly Digest</h2>
-                <p className="font-body text-body-md cm-muted">
-                  {state.lifeStage} stage · {savedFeed.length} saved · {upvotedFeed.length} upvoted
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsDigestOpen(false)}
-                className="min-h-5xl min-w-5xl rounded-full hover:cm-surface-2 inline-flex items-center justify-center cm-text"
-              >
-                <span className="material-symbols-outlined text-headline-md" aria-hidden="true">
-                  close
-                </span>
-              </button>
-            </div>
-            <div>
-              <h3 className="font-headline text-headline-sm cm-text mb-xs">
-                Top Saved Items ({savedFeed.length})
-              </h3>
-              {savedFeed.length > 0 ? (
-                <div className="flex flex-col gap-xs">
-                  {savedFeed.map((i) => (
-                    <div key={i.id} className="p-md rounded-sm cm-surface-2 border cm-border">
-                      <p className="font-label text-label-sm cm-ink">
-                        {i.credibilityTier} · {i.source}
-                      </p>
-                      <p className="font-body text-body-md cm-text">{i.title}</p>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <p className="font-body text-body-md cm-muted">No saved feed articles yet.</p>
-              )}
-            </div>
-            <div className="pt-md border-t border-light-border">
-              <h3 className="font-headline text-headline-sm cm-text mb-xs">
-                Top Upvoted Items ({upvotedFeed.length})
-              </h3>
-              {upvotedFeed.length > 0 ? (
-                <div className="flex flex-col gap-xs">
-                  {upvotedFeed.map((i) => (
-                    <div key={i.id} className="p-md rounded-sm cm-surface-2 border cm-border">
-                      <p className="font-label text-label-sm cm-ink">
-                        {i.credibilityTier} · {i.source}
-                      </p>
-                      <p className="font-body text-body-md cm-text">{i.title}</p>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <p className="font-body text-body-md cm-muted">
-                  Upvote cards to train your weekly digest.
-                </p>
-              )}
-            </div>
-          </div>
         </div>
       )}
     </AppShell>

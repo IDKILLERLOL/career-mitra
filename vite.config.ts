@@ -18,6 +18,7 @@ function localApiMiddleware(): Plugin {
         if (route === '/api/discover-opportunities') handlerPath = './api/discover-opportunities.ts';
         if (route === '/api/discover-people') handlerPath = './api/discover-people.ts';
         if (route === '/api/financial-products') handlerPath = './api/financial-products.ts';
+        if (route === '/api/news') handlerPath = './api/news.ts';
         if (!handlerPath) return next();
 
         let rawBody = '';
@@ -48,7 +49,7 @@ function localApiMiddleware(): Plugin {
                 res.end(JSON.stringify(payload));
               },
             };
-            await mod.default({ method: req.method, body: parsedBody }, apiRes);
+            await mod.default({ method: req.method, url: req.url, body: parsedBody }, apiRes);
           } catch (err) {
             res.statusCode = 500;
             res.setHeader('Content-Type', 'application/json');
