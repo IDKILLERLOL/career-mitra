@@ -1,0 +1,8 @@
+{
+  "rewrites": [
+    {
+      "source": "/",
+      "destination": "/stitch_careermitra_ui_ux_design_system/h_01_dashboard_today_desktop/code.html"
+    }
+  ]
+}
