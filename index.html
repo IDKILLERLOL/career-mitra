@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CareerMitra — one companion that grows with you</title>
+  <meta name="description" content="CareerMitra is one calm companion for every stage of your life. Learn anything with sources you can check, set goals, find opportunities and manage money — from school to your first job and beyond.">
+
+  <script src="https://cdn.tailwindcss.com?plugins=forms"></script>
+  <script src="assets/js/theme.js"></script>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
+  <link href="assets/css/app.css" rel="stylesheet">
+</head>
+
+<body class="cm-bg cm-text font-body antialiased">
+
+  <a class="cm-skip" href="#main">Skip to content</a>
+
+  <!-- ── Header ─────────────────────────────────────────────────────────── -->
+  <header class="sticky top-0 z-40 cm-surface border-b cm-border">
+    <div class="max-w-[1200px] mx-auto px-lg md:px-2xl">
+      <div class="h-16 flex items-center justify-between gap-lg">
+
+        <a href="index.html" class="flex items-center gap-sm shrink-0">
+          <span class="material-symbols-outlined text-headline-md cm-ink" aria-hidden="true">explore</span>
+          <span class="font-headline text-headline-md cm-text">CareerMitra</span>
+        </a>
+
+        <nav aria-label="Main" class="hidden md:block">
+          <ul class="flex items-center gap-xl">
+            <li><a href="#stages" class="font-label text-label-md cm-muted hover:[color:var(--text)] py-sm">Life stages</a></li>
+            <li><a href="#how" class="font-label text-label-md cm-muted hover:[color:var(--text)] py-sm">How it works</a></li>
+            <li><a href="#trust" class="font-label text-label-md cm-muted hover:[color:var(--text)] py-sm">Sources</a></li>
+          </ul>
+        </nav>
+
+        <div class="flex items-center gap-sm">
+          <a href="login.html" class="hidden sm:inline-flex cm-btn cm-btn-ghost">Sign in</a>
+          <a href="login.html" class="cm-btn cm-btn-primary">Get started</a>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+
+    <!-- ── Hero ─────────────────────────────────────────────────────────── -->
+    <section class="cm-surface border-b cm-border">
+      <div class="max-w-[1200px] mx-auto px-lg md:px-2xl py-4xl md:py-6xl">
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-3xl lg:gap-5xl items-center">
+
+          <div class="flex flex-col gap-xl">
+            <span class="cm-pill self-start">
+              <span class="cm-dot cm-stage-student" aria-hidden="true"></span>
+              <span>Built for every stage of life</span>
+            </span>
+
+            <h1 class="font-headline text-display-lg-mobile md:text-display-lg cm-text">
+              One companion that grows with you.
+            </h1>
+
+            <p class="font-body text-body-lg cm-muted max-w-[52ch]">
+              Most apps are built for one moment in your life. CareerMitra stays with you
+              from school to your first job to buying a home — and changes what it offers
+              as you change.
+            </p>
+
+            <div class="flex flex-col sm:flex-row gap-md">
+              <a href="login.html" class="cm-btn cm-btn-primary">
+                Get started free
+                <span class="material-symbols-outlined text-headline-md" aria-hidden="true">arrow_forward</span>
+              </a>
+              <a href="#how" class="cm-btn cm-btn-secondary">See how it works</a>
+            </div>
+
+            <p class="font-body text-body-md cm-muted flex items-center gap-sm">
+              <span class="material-symbols-outlined text-headline-md cm-success-ink" aria-hidden="true">verified_user</span>
+              Sign in with Google. No card, no ads, nothing to install.
+            </p>
+          </div>
+
+          <!-- Product preview, built in markup so it stays crisp at any size -->
+          <div class="cm-card cm-shadow-1 p-lg md:p-2xl flex flex-col gap-lg" aria-label="Preview of the CareerMitra home screen">
+
+            <div class="flex items-center justify-between gap-md">
+              <div class="flex items-center gap-md">
+                <span class="cm-pill">
+                  <span class="cm-dot cm-stage-student" aria-hidden="true"></span>
+                  <span class="font-label text-label-md">Student</span>
+                </span>
+              </div>
+              <span class="w-9 h-9 rounded-full cm-primary-soft cm-on-primary-soft border cm-border flex items-center justify-center font-semibold text-label-md" aria-hidden="true">RS</span>
+            </div>
+
+            <div>
+              <h2 class="font-headline text-headline-md cm-text">Good morning, Riya</h2>
+              <p class="font-body text-body-md cm-muted">2 things due today · about 35 minutes</p>
+            </div>
+
+            <div class="cm-card p-lg flex items-center justify-between gap-md">
+              <div class="flex items-center gap-md min-w-0">
+                <span class="material-symbols-outlined text-headline-md cm-ink" aria-hidden="true">menu_book</span>
+                <div class="min-w-0">
+                  <p class="font-body text-body-lg cm-text truncate">Physics — Thermodynamics</p>
+                  <p class="font-label text-label-sm cm-muted">Chapter 3 of 8</p>
+                </div>
+              </div>
+              <span class="cm-btn cm-btn-primary !min-h-0 !py-sm !px-md font-label text-label-md">Start</span>
+            </div>
+
+            <div class="grid grid-cols-3 gap-md">
+              <div class="cm-card p-md flex flex-col gap-xs">
+                <span class="material-symbols-outlined text-headline-md cm-accent-ink" data-fill="1" aria-hidden="true">local_fire_department</span>
+                <p class="font-headline text-headline-md cm-text cm-num">12</p>
+                <p class="font-label text-label-sm cm-muted">Day streak</p>
+              </div>
+              <div class="cm-card p-md flex flex-col gap-xs">
+                <span class="material-symbols-outlined text-headline-md cm-ink" aria-hidden="true">flag</span>
+                <p class="font-headline text-headline-md cm-text cm-num">4</p>
+                <p class="font-label text-label-sm cm-muted">Goals</p>
+              </div>
+              <div class="cm-card p-md flex flex-col gap-xs">
+                <span class="material-symbols-outlined text-headline-md cm-ink" aria-hidden="true">star</span>
+                <p class="font-headline text-headline-md cm-text cm-num">1,240</p>
+                <p class="font-label text-label-sm cm-muted">XP</p>
+              </div>
+            </div>
+
+            <div class="flex flex-col gap-sm">
+              <div class="flex items-center justify-between">
+                <p class="font-label text-label-md cm-text">NEET 2027</p>
+                <p class="font-label text-label-md cm-ink cm-num">48%</p>
+              </div>
+              <div class="w-full h-2 rounded-full cm-surface-2 overflow-hidden" role="progressbar"
+                   aria-valuenow="48" aria-valuemin="0" aria-valuemax="100" aria-label="NEET 2027 progress">
+                <div class="h-full rounded-full cm-primary" style="width:48%"></div>
+              </div>
+              <p class="font-body text-body-md cm-muted">18 of 38 chapters done</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ── Life stages ──────────────────────────────────────────────────── -->
+    <section id="stages" class="max-w-[1200px] mx-auto px-lg md:px-2xl py-4xl md:py-6xl">
+      <div class="max-w-[60ch] flex flex-col gap-md mb-3xl">
+        <h2 class="font-headline text-headline-lg md:text-display-lg-mobile cm-text">
+          It changes as you change.
+        </h2>
+        <p class="font-body text-body-lg cm-muted">
+          Pick the stage you are in today. CareerMitra shows what helps you now, and keeps
+          everything you have already done. You can switch any time — nothing is ever lost.
+        </p>
+      </div>
+
+      <ul class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-lg">
+        <li class="cm-card p-xl flex flex-col gap-md border-t-[3px] cm-stage-border-child">
+          <div class="flex items-center gap-sm">
+            <span class="material-symbols-outlined text-headline-md cm-stage-child !rounded-full !p-xs" aria-hidden="true">child_care</span>
+            <h3 class="font-headline text-headline-sm cm-text">Child</h3>
+          </div>
+          <p class="font-body text-body-md cm-muted">Learn, goals and a friendly feed.</p>
+          <ul class="font-body text-body-md cm-text flex flex-col gap-xs mt-auto pt-md border-t cm-border">
+            <li class="flex items-center gap-sm"><span class="material-symbols-outlined text-headline-md cm-success-ink" aria-hidden="true">check</span> Learn anything</li>
+            <li class="flex items-center gap-sm"><span class="material-symbols-outlined text-headline-md cm-success-ink" aria-hidden="true">check</span> Simple goals</li>
+          </ul>
+        </li>
+
+        <li class="cm-card p-xl flex flex-col gap-md border-t-[3px] cm-stage-border-student">
+          <div class="flex items-center gap-sm">
+            <span class="material-symbols-outlined text-headline-md cm-stage-student !rounded-full !p-xs" aria-hidden="true">school</span>
+            <h3 class="font-headline text-headline-sm cm-text">Student</h3>
+          </div>
+          <p class="font-body text-body-md cm-muted">Syllabus, quizzes and scholarships.</p>
+          <ul class="font-body text-body-md cm-text flex flex-col gap-xs mt-auto pt-md border-t cm-border">
+            <li class="flex items-center gap-sm"><span class="material-symbols-outlined text-headline-md cm-success-ink" aria-hidden="true">check</span> Study plans</li>
+            <li class="flex items-center gap-sm"><span class="material-symbols-outlined text-headline-md cm-success-ink" aria-hidden="true">check</span> Scholarships</li>
+          </ul>
+        </li>
+
+        <li class="cm-card p-xl flex flex-col gap-md border-t-[3px] cm-stage-border-young-pro">
+          <div class="flex items-center gap-sm">
+            <span class="material-symbols-outlined text-headline-md cm-stage-young-pro !rounded-full !p-xs" aria-hidden="true">work</span>
+            <h3 class="font-headline text-headline-sm cm-text">Young Pro</h3>
+          </div>
+          <p class="font-body text-body-md cm-muted">First salary, first big decisions.</p>
+          <ul class="font-body text-body-md cm-text flex flex-col gap-xs mt-auto pt-md border-t cm-border">
+            <li class="flex items-center gap-sm"><span class="material-symbols-outlined text-headline-md cm-success-ink" aria-hidden="true">check</span> Money tracker</li>
+            <li class="flex items-center gap-sm"><span class="material-symbols-outlined text-headline-md cm-success-ink" aria-hidden="true">check</span> Mentors</li>
+          </ul>
+        </li>
+
+        <li class="cm-card p-xl flex flex-col gap-md border-t-[3px] cm-stage-border-adult">
+          <div class="flex items-center gap-sm">
+            <span class="material-symbols-outlined text-headline-md cm-stage-adult !rounded-full !p-xs" aria-hidden="true">savings</span>
+            <h3 class="font-headline text-headline-sm cm-text">Adult</h3>
+          </div>
+          <p class="font-body text-body-md cm-muted">Long goals, money and people.</p>
+          <ul class="font-body text-body-md cm-text flex flex-col gap-xs mt-auto pt-md border-t cm-border">
+            <li class="flex items-center gap-sm"><span class="material-symbols-outlined text-headline-md cm-success-ink" aria-hidden="true">check</span> Net worth</li>
+            <li class="flex items-center gap-sm"><span class="material-symbols-outlined text-headline-md cm-success-ink" aria-hidden="true">check</span> Better products</li>
+          </ul>
+        </li>
+      </ul>
+    </section>
+
+    <!-- ── How it works ─────────────────────────────────────────────────── -->
+    <section id="how" class="cm-surface border-y cm-border">
+      <div class="max-w-[1200px] mx-auto px-lg md:px-2xl py-4xl md:py-6xl">
+        <div class="max-w-[60ch] flex flex-col gap-md mb-3xl">
+          <h2 class="font-headline text-headline-lg md:text-display-lg-mobile cm-text">
+            Four places. That is the whole app.
+          </h2>
+          <p class="font-body text-body-lg cm-muted">
+            No menus inside menus. Everything you do lives in one of four places, and the
+            ones you do not need yet stay out of your way.
+          </p>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-lg">
+
+          <article class="cm-card p-2xl flex flex-col gap-md">
+            <span class="w-12 h-12 rounded-md cm-primary-soft cm-on-primary-soft flex items-center justify-center" aria-hidden="true">
+              <span class="material-symbols-outlined text-headline-md">school</span>
+            </span>
+            <h3 class="font-headline text-headline-md cm-text">Learn</h3>
+            <p class="font-body text-body-lg cm-muted">
+              Ask any question and get a clear answer — simple, detailed, or step by step.
+              Upload your syllabus and it builds a study plan, then quizzes you on what you
+              are about to forget.
+            </p>
+            <p class="font-body text-body-md cm-muted mt-auto pt-md border-t cm-border">
+              Every answer shows where it came from.
+            </p>
+          </article>
+
+          <article class="cm-card p-2xl flex flex-col gap-md">
+            <span class="w-12 h-12 rounded-md cm-primary-soft cm-on-primary-soft flex items-center justify-center" aria-hidden="true">
+              <span class="material-symbols-outlined text-headline-md">flag</span>
+            </span>
+            <h3 class="font-headline text-headline-md cm-text">Goals</h3>
+            <p class="font-body text-body-lg cm-muted">
+              Name a goal and a deadline. CareerMitra breaks it into steps you can actually
+              do this week, tracks your progress, and checks in without nagging.
+            </p>
+            <p class="font-body text-body-md cm-muted mt-auto pt-md border-t cm-border">
+              A money goal connects straight to your spending.
+            </p>
+          </article>
+
+          <article class="cm-card p-2xl flex flex-col gap-md">
+            <span class="w-12 h-12 rounded-md cm-primary-soft cm-on-primary-soft flex items-center justify-center" aria-hidden="true">
+              <span class="material-symbols-outlined text-headline-md">public</span>
+            </span>
+            <h3 class="font-headline text-headline-md cm-text">World</h3>
+            <p class="font-body text-body-lg cm-muted">
+              Scholarships, internships, courses and events that fit your stage and your
+              field. Plus the people working on what you care about — not just the ones you
+              already know.
+            </p>
+            <p class="font-body text-body-md cm-muted mt-auto pt-md border-t cm-border">
+              Every listing says why it matched you.
+            </p>
+          </article>
+
+          <article class="cm-card p-2xl flex flex-col gap-md">
+            <span class="w-12 h-12 rounded-md cm-primary-soft cm-on-primary-soft flex items-center justify-center" aria-hidden="true">
+              <span class="material-symbols-outlined text-headline-md">payments</span>
+            </span>
+            <h3 class="font-headline text-headline-md cm-text">Money</h3>
+            <p class="font-body text-body-lg cm-muted">
+              Add expenses by hand or import your bank statement. See where the month went,
+              get reminded before a bill is due, and know how your savings pace maps to the
+              things you are saving for.
+            </p>
+            <p class="font-body text-body-md cm-muted mt-auto pt-md border-t cm-border">
+              Works without connecting your bank.
+            </p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ── Trust ────────────────────────────────────────────────────────── -->
+    <section id="trust" class="max-w-[1200px] mx-auto px-lg md:px-2xl py-4xl md:py-6xl">
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-3xl lg:gap-5xl items-start">
+
+        <div class="flex flex-col gap-md">
+          <h2 class="font-headline text-headline-lg md:text-display-lg-mobile cm-text">
+            Answers you can check.
+          </h2>
+          <p class="font-body text-body-lg cm-muted">
+            Most tools answer confidently and hope you do not ask where it came from.
+            CareerMitra shows the source on every answer, and tells you how trustworthy
+            that source is.
+          </p>
+          <p class="font-body text-body-md cm-muted">
+            If it cannot find a good source, it says so instead of guessing.
+          </p>
+        </div>
+
+        <ul class="flex flex-col gap-md">
+          <li class="cm-card p-lg flex items-start gap-md">
+            <span class="material-symbols-outlined text-headline-md cm-success-ink shrink-0" aria-hidden="true">verified</span>
+            <div>
+              <p class="font-label text-label-lg cm-text">Highest trust</p>
+              <p class="font-body text-body-md cm-muted">Government portals, peer-reviewed research, official documentation.</p>
+            </div>
+          </li>
+          <li class="cm-card p-lg flex items-start gap-md">
+            <span class="material-symbols-outlined text-headline-md cm-ink shrink-0" aria-hidden="true">menu_book</span>
+            <div>
+              <p class="font-label text-label-lg cm-text">Well established</p>
+              <p class="font-body text-body-md cm-muted">Encyclopaedias and major newsrooms with a correction policy.</p>
+            </div>
+          </li>
+          <li class="cm-card p-lg flex items-start gap-md">
+            <span class="material-symbols-outlined text-headline-md cm-warning-ink shrink-0" aria-hidden="true">info</span>
+            <div>
+              <p class="font-label text-label-lg cm-text">Useful, but check it</p>
+              <p class="font-body text-body-md cm-muted">Specialist blogs and industry write-ups. Shown, clearly labelled, never alone.</p>
+            </div>
+          </li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- ── Values strip ─────────────────────────────────────────────────── -->
+    <section class="cm-surface border-y cm-border">
+      <div class="max-w-[1200px] mx-auto px-lg md:px-2xl py-3xl">
+        <ul class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-lg">
+          <li class="flex items-start gap-md">
+            <span class="material-symbols-outlined text-headline-md cm-ink shrink-0" aria-hidden="true">lock</span>
+            <div>
+              <p class="font-label text-label-lg cm-text">Your data stays yours</p>
+              <p class="font-body text-body-md cm-muted">We never sell it and never show it to other members.</p>
+            </div>
+          </li>
+          <li class="flex items-start gap-md">
+            <span class="material-symbols-outlined text-headline-md cm-ink shrink-0" aria-hidden="true">cloud_off</span>
+            <div>
+              <p class="font-label text-label-lg cm-text">Works offline</p>
+              <p class="font-body text-body-md cm-muted">Learning, goals and money keep working without signal.</p>
+            </div>
+          </li>
+          <li class="flex items-start gap-md">
+            <span class="material-symbols-outlined text-headline-md cm-ink shrink-0" aria-hidden="true">translate</span>
+            <div>
+              <p class="font-label text-label-lg cm-text">In your language</p>
+              <p class="font-body text-body-md cm-muted">English and Hindi first, more Indian languages next.</p>
+            </div>
+          </li>
+          <li class="flex items-start gap-md">
+            <span class="material-symbols-outlined text-headline-md cm-ink shrink-0" aria-hidden="true">accessibility_new</span>
+            <div>
+              <p class="font-label text-label-lg cm-text">Plain words only</p>
+              <p class="font-body text-body-md cm-muted">No jargon. Written so anyone can follow it.</p>
+            </div>
+          </li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- ── Final call to action ─────────────────────────────────────────── -->
+    <section class="max-w-[1200px] mx-auto px-lg md:px-2xl py-4xl md:py-6xl">
+      <div class="cm-card p-2xl md:p-5xl flex flex-col items-start gap-xl max-w-[720px] mx-auto text-center items-center">
+        <h2 class="font-headline text-headline-lg md:text-display-lg-mobile cm-text">
+          Start where you are today.
+        </h2>
+        <p class="font-body text-body-lg cm-muted max-w-[48ch]">
+          Tell CareerMitra what stage you are in and it will show you what to do next.
+          You can change your mind later — everything you do is kept.
+        </p>
+        <a href="login.html" class="cm-btn cm-btn-primary w-full sm:w-auto">
+          Continue with Google
+          <span class="material-symbols-outlined text-headline-md" aria-hidden="true">arrow_forward</span>
+        </a>
+        <p class="font-body text-body-md cm-muted">Free to start. No card needed.</p>
+      </div>
+    </section>
+  </main>
+
+  <!-- ── Footer ─────────────────────────────────────────────────────────── -->
+  <footer class="cm-surface border-t cm-border">
+    <div class="max-w-[1200px] mx-auto px-lg md:px-2xl py-3xl">
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-lg">
+        <div class="flex items-center gap-sm">
+          <span class="material-symbols-outlined text-headline-md cm-ink" aria-hidden="true">explore</span>
+          <span class="font-headline text-headline-md cm-text">CareerMitra</span>
+        </div>
+        <nav aria-label="Footer">
+          <ul class="flex flex-wrap items-center gap-xl">
+            <li><a href="#stages" class="font-label text-label-md cm-muted hover:[color:var(--text)]">Life stages</a></li>
+            <li><a href="#how" class="font-label text-label-md cm-muted hover:[color:var(--text)]">How it works</a></li>
+            <li><a href="#trust" class="font-label text-label-md cm-muted hover:[color:var(--text)]">Sources</a></li>
+            <li><a href="login.html" class="font-label text-label-md cm-muted hover:[color:var(--text)]">Sign in</a></li>
+          </ul>
+        </nav>
+        <p class="font-body text-body-md cm-muted">Made for India. Built to last a lifetime.</p>
+      </div>
+    </div>
+  </footer>
+
+  <script src="assets/js/ui.js"></script>
+  <script>
+    /* Mobile navigation is intentionally minimal: one primary action. */
+    document.querySelectorAll('a[href^="#"]').forEach(function (link) {
+      link.addEventListener('click', function (event) {
+        var id = link.getAttribute('href').slice(1);
+        var target = id && document.getElementById(id);
+        if (!target) return;
+        event.preventDefault();
+        target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,252 @@
+/* CareerMitra — base layer.
+   Tokens mirror careermitra_design_system.md exactly.
+   Colour is expressed as CSS variables so one class name works in light and dark. */
+
+:root {
+  color-scheme: light;
+
+  --bg: #F7F8FB;
+  --surface: #FFFFFF;
+  --surface-2: #F1F3F9;
+  --border: #E3E7F0;
+  --text: #0F172A;
+  --muted: #5B6577;
+  --primary: #4338CA;
+  --on-primary: #FFFFFF;
+  --primary-hover: #3730A3;
+  --primary-soft: #EEF0FF;
+  --on-primary-soft: #4338CA;
+  --focus: #4338CA;
+
+  --accent: #F59E0B;
+  --on-accent: #0F172A;
+  --success: #059669;
+  --warning: #D97706;
+  --danger: #DC2626;
+
+  --stage-child: #EC4899;
+  --stage-student: #3B82F6;
+  --stage-young-pro: #8B5CF6;
+  --stage-adult: #0D9488;
+
+  --e1: 0 1px 2px rgba(15, 23, 42, 0.06);
+  --e2: 0 8px 24px rgba(15, 23, 42, 0.12);
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  --bg: #0B0F19;
+  --surface: #141A26;
+  --surface-2: #1D2534;
+  --border: #27303F;
+  --text: #F1F5F9;
+  --muted: #94A3B8;
+  --primary: #818CF8;
+  --on-primary: #0B0F19;
+  --primary-hover: #A5B4FC;
+  --primary-soft: #1E2140;
+  --on-primary-soft: #A5B4FC;
+  --focus: #A5B4FC;
+
+  --e1: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --e2: 0 8px 24px rgba(0, 0, 0, 0.55);
+}
+
+/* ---- Semantic colour utilities -------------------------------------------------
+   Prefixed so they can never collide with a Tailwind-generated utility. */
+
+.cm-bg          { background-color: var(--bg); }
+.cm-surface     { background-color: var(--surface); }
+.cm-surface-2   { background-color: var(--surface-2); }
+.cm-primary     { background-color: var(--primary); }
+.cm-primary-soft{ background-color: var(--primary-soft); }
+.cm-accent-soft { background-color: color-mix(in srgb, var(--accent) 14%, var(--surface)); }
+
+.cm-border      { border-color: var(--border); }
+.cm-border-primary { border-color: var(--primary); }
+
+.cm-text        { color: var(--text); }
+.cm-muted       { color: var(--muted); }
+.cm-ink         { color: var(--primary); }
+.cm-on-primary  { color: var(--on-primary); }
+.cm-on-primary-soft { color: var(--on-primary-soft); }
+.cm-success-ink { color: var(--success); }
+.cm-warning-ink { color: var(--warning); }
+.cm-danger-ink  { color: var(--danger); }
+.cm-accent-ink  { color: var(--accent); }
+
+.cm-shadow-1 { box-shadow: var(--e1); }
+.cm-shadow-2 { box-shadow: var(--e2); }
+
+/* Stage accents are thin accents only — never a full-screen theme. */
+.cm-stage-child     { background-color: var(--stage-child); }
+.cm-stage-student   { background-color: var(--stage-student); }
+.cm-stage-young-pro { background-color: var(--stage-young-pro); }
+.cm-stage-adult     { background-color: var(--stage-adult); }
+
+.cm-stage-border-child     { border-color: var(--stage-child); }
+.cm-stage-border-student   { border-color: var(--stage-student); }
+.cm-stage-border-young-pro { border-color: var(--stage-young-pro); }
+.cm-stage-border-adult     { border-color: var(--stage-adult); }
+
+/* ---- Base --------------------------------------------------------------------- */
+
+html { -webkit-text-size-adjust: 100%; }
+
+/* A `display` utility (flex, grid) outranks the UA rule for [hidden], so
+   hidden panels would otherwise stay visible. This keeps `hidden` truthful. */
+[hidden] { display: none !important; }
+
+body {
+  background-color: var(--bg);
+  color: var(--text);
+  font-family: "Manrope", ui-sans-serif, system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Icon font: fix the layout quirks of Material Symbols. */
+.material-symbols-outlined {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  line-height: 1 !important;
+  box-sizing: content-box;
+  overflow: hidden;
+  white-space: nowrap;
+  direction: ltr;
+  vertical-align: middle;
+  font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+}
+.material-symbols-outlined[data-fill="1"] { font-variation-settings: 'FILL' 1, 'wght' 400, 'GRAD' 0, 'opsz' 24; }
+
+/* One visible focus treatment for every interactive element. */
+:where(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+  border-radius: 8px;
+}
+
+/* Numbers in metrics, money and streaks never jitter. */
+.tabular-nums, .cm-num { font-variant-numeric: tabular-nums; }
+
+/* The tab bar must clear the iOS home indicator. */
+.cm-safe-bottom { padding-bottom: env(safe-area-inset-bottom); }
+
+/* Motion: purposeful and short. Everything collapses to an opacity fade. */
+.cm-fade-in { animation: cm-fade 260ms cubic-bezier(0.32, 0.72, 0, 1) both; }
+@keyframes cm-fade { from { opacity: 0; } to { opacity: 1; } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ---- Small components shared by every page ------------------------------------ */
+
+/* Primary action. 48px minimum target everywhere. */
+.cm-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 12px 24px;
+  border-radius: 8px;
+  font-weight: 600;
+  font-size: 16px;
+  line-height: 16px;
+  border: 1px solid transparent;
+  transition: background-color 120ms ease-out, border-color 120ms ease-out, color 120ms ease-out;
+  cursor: pointer;
+}
+.cm-btn-primary { background-color: var(--primary); color: var(--on-primary); }
+.cm-btn-primary:hover { background-color: var(--primary-hover); }
+.cm-btn-secondary { background-color: var(--surface); color: var(--text); border-color: var(--border); }
+.cm-btn-secondary:hover { border-color: var(--primary); }
+.cm-btn-ghost { background-color: transparent; color: var(--text); }
+.cm-btn-ghost:hover { background-color: var(--surface-2); }
+.cm-btn-danger { background-color: transparent; color: var(--danger); border-color: var(--border); }
+.cm-btn-danger:hover { border-color: var(--danger); }
+.cm-btn[disabled] { opacity: 0.55; cursor: not-allowed; }
+
+/* Card: flat + 1px border by default; shadow only where lift is meaningful. */
+.cm-card {
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+/* Status / credibility pill — colour is always paired with a label. */
+.cm-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 12px;
+  border-radius: 9999px;
+  border: 1px solid var(--border);
+  background-color: var(--surface-2);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+}
+
+.cm-dot { width: 8px; height: 8px; border-radius: 9999px; flex-shrink: 0; }
+
+/* Inputs: 16px text stops iOS from zooming on focus. */
+.cm-input {
+  width: 100%;
+  min-height: 48px;
+  padding: 12px 16px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background-color: var(--surface);
+  color: var(--text);
+  font-size: 16px;
+  line-height: 24px;
+  transition: border-color 120ms ease-out;
+}
+.cm-input::placeholder { color: var(--muted); }
+.cm-input:focus { border-color: var(--primary); outline: none; }
+.cm-input:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+.cm-label {
+  display: block;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+  margin-bottom: 8px;
+  color: var(--text);
+}
+
+/* Nav rail item / tab bar item */
+.cm-nav-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 0 12px;
+  border-radius: 8px;
+  color: var(--muted);
+  transition: background-color 120ms ease-out, color 120ms ease-out;
+}
+.cm-nav-item:hover { background-color: var(--surface-2); color: var(--text); }
+.cm-nav-item[aria-current="page"] { background-color: var(--primary-soft); color: var(--on-primary-soft); }
+
+/* Skip link for keyboard users. */
+.cm-skip {
+  position: absolute;
+  left: -9999px;
+  top: 8px;
+  z-index: 60;
+  padding: 12px 20px;
+  background-color: var(--primary);
+  color: var(--on-primary);
+  border-radius: 8px;
+  font-weight: 600;
+}
+.cm-skip:focus { left: 16px; }
