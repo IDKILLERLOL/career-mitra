@@ -68,7 +68,7 @@ export function OpportunityDetailPage() {
         title="Opportunity not found"
         body="This opportunity may have been cleared from local storage. Run a live search to fetch it again."
         action={
-          <Link to="/world/opportunities">
+          <Link to="/opportunities">
             <Button>Back to Opportunities</Button>
           </Link>
         }
@@ -87,7 +87,7 @@ export function OpportunityDetailPage() {
     <div className="flex flex-col gap-6 max-w-4xl">
       <div className="flex items-center justify-between gap-4">
         <Link
-          to="/world/opportunities"
+          to="/opportunities"
           className="cm-focus-ring inline-flex items-center gap-1.5 font-label text-label-md text-cm-muted hover:text-cm-text"
         >
           <Icon name="arrow_back" size="sm" />
@@ -190,7 +190,7 @@ export function OpportunityDetailPage() {
           </div>
           {match.missingSkills.length > 0 && (
             <Link
-              to="/world/opportunities?type=course"
+              to="/opportunities?type=course"
               className="font-label text-label-md text-cm-primary underline mt-1"
             >
               Find courses to close these skill gaps →

@@ -32,7 +32,7 @@ export function OpportunityCard({
           <SourceCredibilityChip source={opportunity.source} showLink />
           <h2 className="font-headline text-headline-md text-cm-text mt-1.5">
             <Link
-              to={`/world/opportunities/${opportunity.id}`}
+              to={`/opportunities/${opportunity.id}`}
               className="cm-focus-ring hover:text-cm-primary transition-colors"
             >
               {opportunity.title}
@@ -98,7 +98,7 @@ export function OpportunityCard({
             <Icon name="bookmark" filled={saved} size="sm" />
             <span>{saved ? t('opp.saved') : t('opp.save')}</span>
           </Button>
-          <Link to={`/world/opportunities/${opportunity.id}`}>
+          <Link to={`/opportunities/${opportunity.id}`}>
             <Button size="sm">
               {opportunity.category === 'scholarship' ? t('opp.viewEligibility') : t('opp.viewDetails')}
             </Button>

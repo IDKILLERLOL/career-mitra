@@ -49,7 +49,7 @@ export async function evaluateDeadlineReminders(
         body: `Saved ${opp.category} · ${opp.org}`,
         kind: 'deadline',
         at: now.toISOString(),
-        href: `/world/opportunities/${opp.id}`,
+        href: `/opportunities/${opp.id}`,
       },
     });
   }

@@ -62,14 +62,22 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const unreadCount = notifications.filter((n) => !n.read).length;
 
   const navItems = [
-    { to: '/home', icon: 'home', label: t('nav.home'), show: true },
-    { to: '/learn', icon: 'school', label: t('nav.learn'), show: true },
-    { to: '/goals', icon: 'flag', label: t('nav.goals'), show: true },
+    { to: '/home', icon: 'home', label: t('nav.home'), show: true, prefix: '/home' },
+    { to: '/learn', icon: 'school', label: t('nav.learn'), show: true, prefix: '/learn' },
+    { to: '/goals', icon: 'flag', label: t('nav.goals'), show: true, prefix: '/goals' },
     {
-      to: '/world/opportunities',
-      icon: 'public',
-      label: t('nav.world'),
+      to: '/opportunities',
+      icon: 'work',
+      label: t('nav.opportunities'),
       show: stageConfig.worldAccess,
+      prefix: '/opportunities',
+    },
+    {
+      to: '/network',
+      icon: 'hub',
+      label: t('nav.network'),
+      show: stageConfig.worldAccess,
+      prefix: '/network',
     },
   ];
 
@@ -89,7 +97,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         {/* Desktop Left Navigation Rail */}
         <aside className="hidden md:flex w-60 shrink-0 min-h-screen bg-cm-surface border-r border-cm-border flex-col justify-between p-4 sticky top-0 h-screen">
           <div className="flex flex-col gap-6">
-            <Link to="/world/opportunities" className="cm-focus-ring flex items-center gap-2 px-2 py-1 rounded-sm">
+            <Link to="/opportunities" className="cm-focus-ring flex items-center gap-2 px-2 py-1 rounded-sm">
               <Icon name="explore" className="text-cm-primary" size="lg" />
               <span className="font-headline text-headline-md text-cm-text">{t('app.name')}</span>
             </Link>
@@ -109,10 +117,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 {navItems
                   .filter((n) => n.show)
                   .map((item) => {
-                    const active =
-                      item.to.startsWith('/world')
-                        ? pathname.startsWith('/world')
-                        : pathname === item.to;
+                    const active = pathname.startsWith(item.prefix);
                     return (
                       <li key={item.to}>
                         <Link
@@ -289,9 +294,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           {navItems
             .filter((n) => n.show)
             .map((item) => {
-              const active = item.to.startsWith('/world')
-                ? pathname.startsWith('/world')
-                : pathname === item.to;
+              const active = pathname.startsWith(item.prefix);
               return (
                 <Link
                   key={item.to}

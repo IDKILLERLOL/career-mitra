@@ -7,7 +7,7 @@ import { useLifeStage, useUserSignals } from '../../_shared/shellAdapter';
 import type { LinkedInConnection, Person, Platform } from '../../_shared/types';
 import { Icon } from '../../_shared/ui/Icon';
 import { Badge, Button, Card, Chip, EmptyState } from '../../_shared/ui/Primitives';
-import { StageGate, WorldTabs } from '../../_shared/ui/WorldTabs';
+import { StageGate } from '../../_shared/ui/StageGate';
 import { discoverGitHubDevelopers } from '../adapters/githubAdapter';
 import { discoverLivePeople, signInWithProvider } from '../adapters/oauthAndPeopleAdapter';
 import { NetworkSubnav } from '../components/NetworkSubnav';
@@ -143,12 +143,8 @@ export function NetworkPage() {
   return (
     <div className="flex flex-col gap-6">
       <div>
-        <h1 className="font-headline text-headline-lg text-cm-text">{t('world.title')}</h1>
-        <p className="font-body text-body-md text-cm-muted">{t('world.subtitle')}</p>
-      </div>
-
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <WorldTabs />
+        <h1 className="font-headline text-headline-lg text-cm-text">{t('net.title')}</h1>
+        <p className="font-body text-body-md text-cm-muted">{t('net.subtitle')}</p>
       </div>
 
       <NetworkSubnav />

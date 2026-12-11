@@ -7,7 +7,6 @@ import { useUserSignals } from '../../_shared/shellAdapter';
 import type { ConnectionEdge, Person } from '../../_shared/types';
 import { Icon } from '../../_shared/ui/Icon';
 import { Badge, Button, Card, EmptyState } from '../../_shared/ui/Primitives';
-import { WorldTabs } from '../../_shared/ui/WorldTabs';
 import { NetworkSubnav } from '../components/NetworkSubnav';
 import {
   findShortestPath,
@@ -57,7 +56,6 @@ export function SmartNetworkingPage() {
         </p>
       </div>
 
-      <WorldTabs />
       <NetworkSubnav />
 
       {people.length === 0 ? (
@@ -66,7 +64,7 @@ export function SmartNetworkingPage() {
           title="Discover people first to run Smart Networking"
           body="Search GitHub developers or public profiles, then connect with people to unlock Warm Intros, Weak Ties, and Path Finder."
           action={
-            <Link to="/world/people">
+            <Link to="/network">
               <Button>Go to Discover People</Button>
             </Link>
           }
@@ -122,7 +120,7 @@ export function SmartNetworkingPage() {
                     </span>
                   ))}
                 </div>
-                <Link to={`/world/map?highlight=${encodeURIComponent(pathResult.nodes.join(','))}`}>
+                <Link to={`/network/map?highlight=${encodeURIComponent(pathResult.nodes.join(','))}`}>
                   <Button size="sm" variant="secondary">
                     <Icon name="3d_rotation" size="sm" />
                     <span>Show on graph ({pathResult.hops} hop{pathResult.hops === 1 ? '' : 's'})</span>

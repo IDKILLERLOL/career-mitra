@@ -70,7 +70,7 @@ export async function connectWithPerson(person: Person): Promise<{
       feature: 'network',
       text: `Connected with ${person.name}`,
       at: new Date().toISOString(),
-      href: '/world/map',
+      href: '/network/map',
     },
   });
 
@@ -112,7 +112,7 @@ export async function publishBoardPost(
       feature: 'network',
       text: `Published availability: "${created.building.slice(0, 50)}"`,
       at: new Date().toISOString(),
-      href: '/world/board',
+      href: '/network/board',
     },
   });
   return next;

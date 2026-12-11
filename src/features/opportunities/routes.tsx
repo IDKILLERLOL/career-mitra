@@ -6,7 +6,7 @@ import { OpportunityDetailPage } from './pages/OpportunityDetailPage';
 import { SavedTrackerPage } from './pages/SavedTrackerPage';
 
 export const opportunityRoutes: RouteObject[] = [
-  { path: '/world/opportunities', element: <OpportunitiesPage /> },
-  { path: '/world/opportunities/saved', element: <SavedTrackerPage /> },
-  { path: '/world/opportunities/:id', element: <OpportunityDetailPage /> },
+  { path: '/opportunities', element: <OpportunitiesPage /> },
+  { path: '/opportunities/saved', element: <SavedTrackerPage /> },
+  { path: '/opportunities/:id', element: <OpportunityDetailPage /> },
 ];

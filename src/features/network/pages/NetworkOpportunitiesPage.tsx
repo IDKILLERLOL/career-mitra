@@ -5,7 +5,6 @@ import { useCopy } from '../../_shared/i18n';
 import { Link } from '../../_shared/router';
 import type { Opportunity, Person } from '../../_shared/types';
 import { Badge, Button, Card, EmptyState } from '../../_shared/ui/Primitives';
-import { WorldTabs } from '../../_shared/ui/WorldTabs';
 import { getDiscoveredOpportunities } from '../../opportunities/services/opportunityStore';
 import { NetworkSubnav } from '../components/NetworkSubnav';
 import { getConnectedIds, getDiscoveredPeople } from '../services/networkStore';
@@ -68,20 +67,19 @@ export function NetworkOpportunitiesPage() {
         </p>
       </div>
 
-      <WorldTabs />
       <NetworkSubnav />
 
       {bridged.length === 0 ? (
         <EmptyState
           icon="hub"
           title="No network-linked opportunities yet"
-          body="Connect with people on Discover and search live opportunities in World to see where your network overlaps."
+          body="Connect with people on Networking and search live opportunities to see where your network overlaps."
           action={
             <div className="flex flex-wrap gap-2 justify-center">
-              <Link to="/world/people">
+              <Link to="/network">
                 <Button>Discover People</Button>
               </Link>
-              <Link to="/world/opportunities">
+              <Link to="/opportunities">
                 <Button variant="secondary">Search Opportunities</Button>
               </Link>
             </div>
@@ -98,7 +96,7 @@ export function NetworkOpportunitiesPage() {
                   {opp.org} · Via {via.name}
                 </p>
               </div>
-              <Link to={`/world/opportunities/${opp.id}`}>
+              <Link to={`/opportunities/${opp.id}`}>
                 <Button>Open Opportunity</Button>
               </Link>
             </Card>

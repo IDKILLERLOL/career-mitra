@@ -47,7 +47,7 @@ import {
 - `<PinnedOpportunitiesRail />` — Renders pinned opportunities (returns `null` when empty).
 - `<OpportunityActivityList />` — Recent saves, applications, course completions, and connections.
 - `useSkillsAutoFill()` — React hook returning user skills merged with completed course skills.
-- `<FinancialProductsPanel />` — Mountable directly in Money → Products as well as World → Opportunities (`?type=financial`).
+- `<FinancialProductsPanel />` — Mountable directly in Money → Products as well as Opportunities (`?type=financial`).
 
 ---
 

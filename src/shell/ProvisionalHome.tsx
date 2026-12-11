@@ -42,12 +42,20 @@ export function ProvisionalHome({ section }: { section: 'home' | 'learn' | 'goal
           </p>
         </div>
         {signals.stage !== 'child' && (
-          <Link to="/world/opportunities">
-            <Button>
-              <Icon name="public" size="sm" />
-              <span>Open World</span>
-            </Button>
-          </Link>
+          <div className="flex flex-wrap gap-2">
+            <Link to="/opportunities">
+              <Button>
+                <Icon name="work" size="sm" />
+                <span>Opportunities</span>
+              </Button>
+            </Link>
+            <Link to="/network">
+              <Button variant="secondary">
+                <Icon name="hub" size="sm" />
+                <span>Networking</span>
+              </Button>
+            </Link>
+          </div>
         )}
       </div>
 
@@ -55,7 +63,7 @@ export function ProvisionalHome({ section }: { section: 'home' | 'learn' | 'goal
         <div>
           <h2 className="font-headline text-headline-md text-cm-text">Your Real Profile Signals</h2>
           <p className="font-body text-body-md text-cm-muted">
-            Add your real name, city, and skills below to personalize live matching across World.
+            Add your real name, city, and skills below to personalize live matching across Opportunities and Networking.
           </p>
         </div>
         <form onSubmit={handleSaveProfile} className="grid grid-cols-1 sm:grid-cols-3 gap-3">

@@ -9,12 +9,12 @@ export function NetworkSubnav() {
   const { pathname } = useLocation();
 
   const items = [
-    { to: '/world/people', label: t('net.sub.discover'), icon: 'person_search' },
-    { to: '/world/board', label: t('net.sub.board'), icon: 'dashboard' },
-    { to: '/world/network-opportunities', label: t('net.sub.networkOpps'), icon: 'work' },
-    { to: '/world/smart', label: t('net.sub.smart'), icon: 'hub' },
-    { to: '/world/map', label: t('net.sub.graph'), icon: '3d_rotation' },
-    { to: '/world/privacy', label: t('net.sub.privacy'), icon: 'shield' },
+    { to: '/network', label: t('net.sub.discover'), icon: 'person_search' },
+    { to: '/network/board', label: t('net.sub.board'), icon: 'dashboard' },
+    { to: '/network/opportunities', label: t('net.sub.networkOpps'), icon: 'work' },
+    { to: '/network/smart', label: t('net.sub.smart'), icon: 'hub' },
+    { to: '/network/map', label: t('net.sub.graph'), icon: '3d_rotation' },
+    { to: '/network/privacy', label: t('net.sub.privacy'), icon: 'shield' },
   ];
 
   return (

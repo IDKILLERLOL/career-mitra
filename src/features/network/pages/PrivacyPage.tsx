@@ -5,7 +5,6 @@ import { useCopy } from '../../_shared/i18n';
 import { localPersistence } from '../../_shared/storage';
 import type { PrivacySettings } from '../../_shared/types';
 import { Card } from '../../_shared/ui/Primitives';
-import { WorldTabs } from '../../_shared/ui/WorldTabs';
 import { NetworkSubnav } from '../components/NetworkSubnav';
 import { getPrivacySettings, savePrivacySettings } from '../services/networkStore';
 
@@ -37,7 +36,6 @@ export function PrivacyPage() {
         </p>
       </div>
 
-      <WorldTabs />
       <NetworkSubnav />
 
       <Card className="flex flex-col gap-4">

@@ -12,13 +12,13 @@ import { ProvisionalHome } from './ProvisionalHome';
 
 function AppRoutes() {
   return useRoutes([
-    { path: '/', element: <Navigate to="/world/opportunities" replace /> },
+    { path: '/', element: <Navigate to="/opportunities" replace /> },
     { path: '/home', element: <ProvisionalHome section="home" /> },
     { path: '/learn', element: <ProvisionalHome section="learn" /> },
     { path: '/goals', element: <ProvisionalHome section="goals" /> },
     ...opportunityRoutes,
     ...networkRoutes,
-    { path: '*', element: <Navigate to="/world/opportunities" replace /> },
+    { path: '*', element: <Navigate to="/opportunities" replace /> },
   ]);
 }
 

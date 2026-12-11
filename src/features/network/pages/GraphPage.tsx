@@ -8,7 +8,6 @@ import { useUserSignals } from '../../_shared/shellAdapter';
 import type { ConnectionEdge, Domain, Person } from '../../_shared/types';
 import { Icon } from '../../_shared/ui/Icon';
 import { Badge, Button, Card, EmptyState, Segmented } from '../../_shared/ui/Primitives';
-import { WorldTabs } from '../../_shared/ui/WorldTabs';
 import { NetworkSubnav } from '../components/NetworkSubnav';
 import { ConnectionGraph } from '../components/graph/ConnectionGraph';
 import { buildGraphModel, type GraphNode } from '../components/graph/graphModel';
@@ -85,7 +84,6 @@ export function GraphPage() {
         />
       </div>
 
-      <WorldTabs />
       <NetworkSubnav />
 
       {/* Filters + Always-Visible Legend */}
@@ -122,7 +120,7 @@ export function GraphPage() {
           title="Connect with people to build your 3D graph"
           body="Your 3D Connection Graph grows live as you connect with developers, mentors, and peers on Discover."
           action={
-            <Link to="/world/people">
+            <Link to="/network">
               <Button>
                 <Icon name="person_search" size="sm" />
                 <span>Discover people</span>

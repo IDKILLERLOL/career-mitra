@@ -10,7 +10,7 @@ import type { Opportunity, OpportunityCategory } from '../../_shared/types';
 import { Icon } from '../../_shared/ui/Icon';
 import { Drawer } from '../../_shared/ui/Overlay';
 import { Button, Card, Chip, EmptyState, Skeleton } from '../../_shared/ui/Primitives';
-import { StageGate, WorldTabs } from '../../_shared/ui/WorldTabs';
+import { StageGate } from '../../_shared/ui/StageGate';
 import { FinancialProductsPanel } from '../components/FinancialProductsPanel';
 import { OpportunityCard } from '../components/OpportunityCard';
 import { computeOpportunityMatch } from '../services/matchEngine';
@@ -134,14 +134,14 @@ export function OpportunitiesPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      {/* Header matching w_01_world_desktop */}
+      {/* Header */}
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="font-headline text-headline-lg text-cm-text">{t('world.title')}</h1>
-          <p className="font-body text-body-md text-cm-muted">{t('world.subtitle')}</p>
+          <h1 className="font-headline text-headline-lg text-cm-text">{t('opp.title')}</h1>
+          <p className="font-body text-body-md text-cm-muted">{t('opp.subtitle')}</p>
         </div>
         <div className="flex items-center gap-2">
-          <Link to="/world/opportunities/saved">
+          <Link to="/opportunities/saved">
             <Button variant="secondary" size="md">
               <Icon name="bookmarks" size="sm" />
               <span>
@@ -156,20 +156,17 @@ export function OpportunitiesPage() {
         </div>
       </div>
 
-      {/* Sub-navigation: Opportunities | People + Stage Category Chips */}
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <WorldTabs />
-        <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Opportunity categories">
-          {allowed.map((cat) => (
-            <Chip
-              key={cat}
-              selected={cat === activeCategory}
-              onClick={() => handleCategoryChange(cat)}
-            >
-              {t(CATEGORY_LABEL_KEY[cat])}
-            </Chip>
-          ))}
-        </div>
+      {/* Stage Category Chips */}
+      <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Opportunity categories">
+        {allowed.map((cat) => (
+          <Chip
+            key={cat}
+            selected={cat === activeCategory}
+            onClick={() => handleCategoryChange(cat)}
+          >
+            {t(CATEGORY_LABEL_KEY[cat])}
+          </Chip>
+        ))}
       </div>
 
       {activeCategory === 'financial' ? (

@@ -6,7 +6,6 @@ import { useUserSignals } from '../../_shared/shellAdapter';
 import type { CollaborationPost, Domain, Openness } from '../../_shared/types';
 import { Icon } from '../../_shared/ui/Icon';
 import { Badge, Button, Card, EmptyState } from '../../_shared/ui/Primitives';
-import { WorldTabs } from '../../_shared/ui/WorldTabs';
 import { NetworkSubnav } from '../components/NetworkSubnav';
 import { getBoardPosts, publishBoardPost } from '../services/networkStore';
 
@@ -67,7 +66,6 @@ export function CollaborationBoardPage() {
         </Button>
       </div>
 
-      <WorldTabs />
       <NetworkSubnav />
 
       {showForm && (

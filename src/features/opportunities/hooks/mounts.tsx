@@ -48,7 +48,7 @@ export function PinnedOpportunitiesRail() {
         {pinned.map((opp) => (
           <Card key={opp.id} padding="md">
             <Link
-              to={`/world/opportunities/${opp.id}`}
+              to={`/opportunities/${opp.id}`}
               className="font-headline text-headline-sm text-cm-text hover:text-cm-primary"
             >
               {opp.title}
@@ -76,7 +76,7 @@ export function OpportunityActivityList() {
 
   return (
     <Card padding="md" className="flex flex-col gap-2">
-      <h3 className="font-headline text-headline-sm text-cm-text">Recent World Activity</h3>
+      <h3 className="font-headline text-headline-sm text-cm-text">Recent Activity</h3>
       <ul className="divide-y divide-cm-border">
         {entries.slice(0, 5).map((entry) => (
           <li key={entry.id} className="py-2 font-body text-body-md text-cm-text">

@@ -138,7 +138,7 @@ export async function toggleSaveOpportunity(opp: Opportunity): Promise<string[]>
         feature: 'opportunities',
         text: `Saved ${opp.title}`,
         at: new Date().toISOString(),
-        href: `/world/opportunities/${opp.id}`,
+        href: `/opportunities/${opp.id}`,
       },
     });
   }
@@ -235,7 +235,7 @@ export async function updateCourseProgress(
         feature: 'opportunities',
         text: `Completed ${course.title} (+${course.skillsTaught.length} skills)`,
         at: new Date().toISOString(),
-        href: `/world/opportunities/${course.id}`,
+        href: `/opportunities/${course.id}`,
       },
     });
   }
@@ -260,7 +260,7 @@ export async function toggleEventInterest(event: EventOpportunity): Promise<stri
         feature: 'opportunities',
         text: `Registered interest in ${event.title}`,
         at: new Date().toISOString(),
-        href: `/world/opportunities/${event.id}`,
+        href: `/opportunities/${event.id}`,
       },
     });
   }

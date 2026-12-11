@@ -9,10 +9,10 @@ import { PrivacyPage } from './pages/PrivacyPage';
 import { SmartNetworkingPage } from './pages/SmartNetworkingPage';
 
 export const networkRoutes: RouteObject[] = [
-  { path: '/world/people', element: <NetworkPage /> },
-  { path: '/world/board', element: <CollaborationBoardPage /> },
-  { path: '/world/network-opportunities', element: <NetworkOpportunitiesPage /> },
-  { path: '/world/smart', element: <SmartNetworkingPage /> },
-  { path: '/world/map', element: <GraphPage /> },
-  { path: '/world/privacy', element: <PrivacyPage /> },
+  { path: '/network', element: <NetworkPage /> },
+  { path: '/network/board', element: <CollaborationBoardPage /> },
+  { path: '/network/opportunities', element: <NetworkOpportunitiesPage /> },
+  { path: '/network/smart', element: <SmartNetworkingPage /> },
+  { path: '/network/map', element: <GraphPage /> },
+  { path: '/network/privacy', element: <PrivacyPage /> },
 ];

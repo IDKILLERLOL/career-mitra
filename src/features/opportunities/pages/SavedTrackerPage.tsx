@@ -46,7 +46,7 @@ export function SavedTrackerPage() {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <Link
-            to="/world/opportunities"
+            to="/opportunities"
             className="cm-focus-ring inline-flex items-center gap-1.5 font-label text-label-md text-cm-muted hover:text-cm-text mb-1"
           >
             <Icon name="arrow_back" size="sm" />
@@ -62,7 +62,7 @@ export function SavedTrackerPage() {
           title="No saved or applied opportunities yet"
           body="Save opportunities from live search or submit an application with your profile to track progress here."
           action={
-            <Link to="/world/opportunities">
+            <Link to="/opportunities">
               <Button>Search live opportunities</Button>
             </Link>
           }
@@ -87,7 +87,7 @@ export function SavedTrackerPage() {
                   colItems.map((opp) => (
                     <Card key={opp.id} padding="md" className="flex flex-col gap-2">
                       <Link
-                        to={`/world/opportunities/${opp.id}`}
+                        to={`/opportunities/${opp.id}`}
                         className="font-headline text-headline-sm text-cm-text hover:text-cm-primary"
                       >
                         {opp.title}
