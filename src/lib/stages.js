@@ -4,7 +4,7 @@ export const STAGES = [
     label: "Student",
     blurb: "Syllabus, quizzes and scholarships in one place.",
     accentVar: "--stage-student",
-    nav: ["home", "learn", "goals", "feed", "opportunities", "network"],
+    nav: ["home", "learn", "goals", "feed", "opportunities", "network", "finance"],
     detail: "Student",
   },
   {
@@ -12,7 +12,7 @@ export const STAGES = [
     label: "Young Pro",
     blurb: "First job, first salary, first big decisions.",
     accentVar: "--stage-young-pro",
-    nav: ["home", "learn", "goals", "feed", "opportunities", "network", "money"],
+    nav: ["home", "learn", "goals", "feed", "opportunities", "network", "finance"],
     detail: "Young Pro",
   },
   {
@@ -20,12 +20,12 @@ export const STAGES = [
     label: "Adult",
     blurb: "Long-term goals, money and people who open doors.",
     accentVar: "--stage-adult",
-    nav: ["home", "learn", "goals", "feed", "opportunities", "network", "money"],
+    nav: ["home", "learn", "goals", "feed", "opportunities", "network", "finance"],
     detail: "Adult",
   },
 ];
 
-export const BUILT = ["home", "learn", "goals", "feed", "world", "opportunities", "network", "money", "profile"];
+export const BUILT = ["home", "learn", "goals", "feed", "world", "opportunities", "network", "finance", "profile"];
 
 export const NAV_META = {
   home: { label: "Home", icon: "home", href: "/app/dashboard" },
@@ -35,7 +35,7 @@ export const NAV_META = {
   world: { label: "World", icon: "public", href: "/app/world" },
   opportunities: { label: "Opportunities", icon: "work", href: "/opportunities" },
   network: { label: "Network", icon: "hub", href: "/network" },
-  money: { label: "Money", icon: "payments", href: "/app/money" },
+  finance: { label: "Finance", icon: "payments", href: "/app/finance" },
   profile: { label: "Profile", icon: "person", href: "/app/profile" },
 };
 

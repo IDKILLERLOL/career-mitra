@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from "react";
-import FinanceHeader from "./FinanceHeader";
+import AppShell from "../AppShell";
 import FinanceSummary from "./FinanceSummary";
 import BudgetOverview from "./BudgetOverview";
 import TransactionList from "./TransactionList";
@@ -134,81 +134,47 @@ export default function FinancePage() {
     setTaxReminders(getTaxReminders(year));
   };
 
+  const headerActions = (
+    <div className="flex items-center gap-sm">
+      <button
+        type="button"
+        onClick={() => setIsCsvModalOpen(true)}
+        className="cm-btn cm-btn-secondary !min-h-10 !px-md !py-sm !text-label-md"
+      >
+        <span className="material-symbols-outlined text-headline-md" aria-hidden="true">
+          upload_file
+        </span>
+        <span className="hidden sm:inline">Import CSV</span>
+      </button>
+      <button
+        type="button"
+        onClick={() => {
+          setEditingTx(null);
+          setIsTxModalOpen(true);
+        }}
+        className="cm-btn cm-btn-primary !min-h-10 !px-lg !py-sm !text-label-md"
+      >
+        <span className="material-symbols-outlined text-headline-md" aria-hidden="true">
+          add
+        </span>
+        <span>Add transaction</span>
+      </button>
+    </div>
+  );
+
   return (
-    <div className="min-h-screen flex bg-light-bg text-light-text">
-      {/* Sidebar Navigation */}
-      <aside className="hidden lg:flex w-64 shrink-0 bg-light-surface border-r border-light-border p-xl flex-col justify-between">
-        <div className="flex flex-col gap-2xl">
-          <div className="flex items-center gap-md px-sm">
-            <div className="w-4xl h-4xl rounded-md bg-light-primary text-light-on-primary flex items-center justify-center font-headline text-headline-sm">
-              CM
-            </div>
-            <div>
-              <p className="font-headline text-headline-sm text-light-text">CareerMitra</p>
-              <p className="font-label text-label-sm text-light-text-muted">Young Pro</p>
-            </div>
-          </div>
-
-          <nav aria-label="Main navigation">
-            <ul className="flex flex-col gap-xs">
-              {[
-                { label: "Home", icon: "home", href: "#home" },
-                { label: "Learn", icon: "school", href: "#learn" },
-                { label: "Goals", icon: "flag", href: "#goals" },
-                { label: "World", icon: "public", href: "#world" },
-                { label: "Money", icon: "account_balance_wallet", href: "#money", active: true },
-              ].map((item) => (
-                <li key={item.label}>
-                  <a
-                    href={item.href}
-                    aria-current={item.active ? "page" : undefined}
-                    className={`min-h-5xl px-md rounded-sm flex items-center gap-md ${
-                      item.active
-                        ? "bg-light-primary-soft text-light-on-primary-soft"
-                        : "text-light-text-muted hover:bg-light-surface-2 hover:text-light-text"
-                    }`}
-                  >
-                    <span className="material-symbols-outlined text-headline-md" aria-hidden="true">
-                      {item.icon}
-                    </span>
-                    <span className="font-label text-label-lg">{item.label}</span>
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </nav>
-        </div>
-
-        <a
-          href="#profile"
-          className="min-h-5xl p-sm rounded-md border border-light-border bg-light-surface hover:border-light-primary flex items-center gap-md"
-        >
-          <div className="w-4xl h-4xl rounded-full bg-light-primary-soft text-light-on-primary-soft flex items-center justify-center font-headline text-headline-sm shrink-0">
-            AM
-          </div>
-          <div className="min-w-0">
-            <p className="font-label text-label-md text-light-text">Arjun Mehta</p>
-            <p className="font-label text-label-sm text-light-text-muted">Young Pro</p>
-          </div>
-        </a>
-      </aside>
-
-      {/* Main Area */}
-      <div className="flex-1 flex flex-col min-w-0">
-        <FinanceHeader
-          onAddTransaction={() => {
-            setEditingTx(null);
-            setIsTxModalOpen(true);
-          }}
-          onImportCsv={() => setIsCsvModalOpen(true)}
-        />
-
-        <main className="flex-1 max-w-6xl w-full mx-auto px-xl lg:px-3xl py-2xl flex flex-col gap-2xl">
+    <AppShell
+      active="finance"
+      headerTitle="Finance"
+      headerSubtitle="Clear numbers, no guesswork"
+      headerRight={headerActions}
+    >
+      <div className="flex flex-col gap-2xl">
           {/* Sub-navigation Tabs */}
           <div
             role="tablist"
-            aria-label="Money sections"
-            className="flex items-center gap-sm border-b border-light-border overflow-x-auto"
+            aria-label="Finance sections"
+            className="flex items-center gap-sm border-b cm-border overflow-x-auto"
           >
             {TABS.map((tab) => {
               const selected = activeTab === tab;
@@ -219,10 +185,10 @@ export default function FinancePage() {
                   role="tab"
                   aria-selected={selected}
                   onClick={() => setActiveTab(tab)}
-                  className={`min-h-5xl px-lg font-label text-label-md whitespace-nowrap ${
+                  className={`min-h-[44px] px-lg font-label text-label-md whitespace-nowrap transition-colors ${
                     selected
-                      ? "border-b-2 border-light-primary text-light-primary"
-                      : "text-light-text-muted hover:text-light-text"
+                      ? "border-b-2 border-[color:var(--primary)] cm-ink font-semibold"
+                      : "cm-muted hover:cm-text"
                   }`}
                 >
                   {tab}
@@ -387,7 +353,6 @@ export default function FinancePage() {
               />
             </div>
           )}
-        </main>
       </div>
 
       <TransactionModal
@@ -406,6 +371,6 @@ export default function FinancePage() {
         onClose={() => setIsCsvModalOpen(false)}
         onImport={handleImportCsv}
       />
-    </div>
+    </AppShell>
   );
 }

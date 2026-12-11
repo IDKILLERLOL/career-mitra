@@ -121,14 +121,6 @@ export default function App() {
             }
           />
           <Route
-            path="/app/money"
-            element={
-              <ProtectedRoute>
-                <FinancePage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
             path="/app/finance"
             element={
               <ProtectedRoute>

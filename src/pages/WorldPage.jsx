@@ -4,75 +4,9 @@ import { db } from "../lib/firebase";
 import { useAuth } from "../context/AuthContext";
 import AppShell from "../components/AppShell";
 
-const OPPORTUNITIES = [
-  {
-    id: "opp-1",
-    type: "Scholarships",
-    title: "National Means-cum-Merit Scholarship",
-    org: "Ministry of Education",
-    deadline: "Rolling",
-    stages: ["student"],
-    match: "Matched to Student stage",
-    url: "https://scholarships.gov.in/",
-  },
-  {
-    id: "opp-2",
-    type: "Internships & Jobs",
-    title: "Frontend & React Engineering Intern",
-    org: "Verified Tech Boards",
-    deadline: "Open",
-    stages: ["student", "young-pro"],
-    match: "Matches web & engineering skills",
-    url: "https://internshala.com/",
-  },
-  {
-    id: "opp-3",
-    type: "Courses",
-    title: "NPTEL & Coursera Free Audit Tracks",
-    org: "IIT / NPTEL",
-    deadline: "Self-paced",
-    stages: ["student", "young-pro", "adult"],
-    match: "Free-first certified learning",
-    url: "https://nptel.ac.in/",
-  },
-  {
-    id: "opp-4",
-    type: "Events",
-    title: "National Student & Builder Hackathons",
-    org: "Devfolio & Unstop",
-    deadline: "Monthly",
-    stages: ["student", "young-pro", "adult"],
-    match: "Build projects & meet teammates",
-    url: "https://devfolio.co/hackathons",
-  },
-];
+const OPPORTUNITIES = [];
 
-const PEOPLE_DIRECTORY = [
-  {
-    id: "p-1",
-    name: "Ananya Verma",
-    role: "Senior Frontend Engineer",
-    openTo: "Mentorship",
-    domain: "React, Design Systems, Career transitions",
-    reason: "Open to 15-min portfolio reviews for students & young pros",
-  },
-  {
-    id: "p-2",
-    name: "Vikram Nair",
-    role: "Product Manager · FinTech",
-    openTo: "Collaboration",
-    domain: "Product, FinTech, Personal Finance",
-    reason: "Looking for builders interested in financial literacy tools",
-  },
-  {
-    id: "p-3",
-    name: "Dr. Kavita Rao",
-    role: "Academic Mentor · STEM",
-    openTo: "Study Groups",
-    domain: "Physics, Entrance Prep, Research",
-    reason: "Hosts weekly doubt-clearing & study planning sessions",
-  },
-];
+const PEOPLE_DIRECTORY = [];
 
 export default function WorldPage() {
   const { user, profile, showToast } = useAuth();
