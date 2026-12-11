@@ -234,7 +234,7 @@ header.sticky.top-0 {
 
 /* Rectangular controls use square corners; circular/pill controls keep theirs. */
 button:not([class*="rounded-full"]):not(.cm-theme-toggle) {
-  border-radius: 0 !important;
+  border-radius: 2px !important;
 }
 
 :where(
@@ -243,12 +243,13 @@ button:not([class*="rounded-full"]):not(.cm-theme-toggle) {
   .rounded-lg,
   .rounded-xl,
   .rounded-2xl,
+  .rounded-none,
   .cm-card,
   .cm-input,
   .cm-btn,
   .cm-nav-item
 ):not([class*="rounded-full"]) {
-  border-radius: 0 !important;
+  border-radius: 2px !important;
 }
 
 :root {
