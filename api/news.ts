@@ -32,7 +32,7 @@ export default async function handler(req: { query?: Record<string, string>; url
 
     const xml = await response.text();
     const itemMatches = xml.match(/<item>[\s\S]*?<\/item>/gi) || [];
-    const items = itemMatches.slice(0, 4).map((itemXml) => ({
+    const items = itemMatches.slice(0, 12).map((itemXml) => ({
       title: extractTag(itemXml, 'title'),
       link: extractTag(itemXml, 'link'),
       pubDate: extractTag(itemXml, 'pubDate'),

@@ -4,6 +4,8 @@ import { useAuth } from "../context/AuthContext";
 import { relativeDate } from "../lib/stages";
 import AppShell from "../components/AppShell";
 
+const PAGE_SIZE = 9;
+
 export default function Feed() {
   const { profile } = useAuth();
   const [articles, setArticles] = useState([]);
@@ -18,10 +20,15 @@ export default function Feed() {
   const [selectedInterests, setSelectedInterests] = useState(interests);
   const [sortBy, setSortBy] = useState("spread"); // "spread" | "newest" | "oldest"
   const [dateFilter, setDateFilter] = useState("all"); // "all" | "24h" | "7d" | "30d"
+  const [page, setPage] = useState(1);
 
   useEffect(() => {
     setSelectedInterests(interests);
   }, [JSON.stringify(interests)]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [selectedInterests, sortBy, dateFilter]);
 
   useEffect(() => {
     let active = true;
@@ -35,7 +42,7 @@ export default function Feed() {
             const res = await fetch(`/api/news?q=${encodeURIComponent(interest)}`);
             if (!res.ok) return [];
             const data = await res.json();
-            return (data.items || []).slice(0, 3).map((item) => ({ ...item, interest }));
+            return (data.items || []).slice(0, 12).map((item) => ({ ...item, interest }));
           })
         );
 
@@ -71,6 +78,11 @@ export default function Feed() {
     );
   };
 
+  const activeInterestsList = interests.slice(0, 6);
+  const allSelected =
+    activeInterestsList.length > 0 &&
+    activeInterestsList.every((item) => selectedInterests.includes(item));
+
   const visibleArticles = useMemo(() => {
     const now = Date.now();
     const maxAgeMs =
@@ -104,6 +116,10 @@ export default function Feed() {
     return filtered;
   }, [articles, selectedInterests, sortBy, dateFilter]);
 
+  const totalPages = Math.max(1, Math.ceil(visibleArticles.length / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const pagedArticles = visibleArticles.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
+
   return (
     <AppShell
       active="feed"
@@ -120,7 +136,14 @@ export default function Feed() {
         <div className="flex flex-wrap items-center justify-between gap-md">
           <div className="flex flex-wrap items-center gap-md">
             <span className="font-label text-label-md cm-muted">Interests:</span>
-            {interests.slice(0, 6).map((item) => (
+            <button
+              type="button"
+              onClick={() => setSelectedInterests(allSelected ? [] : activeInterestsList)}
+              className="font-label text-label-sm cm-ink px-sm py-xs border cm-border cm-surface-2"
+            >
+              {allSelected ? "Deselect all" : "Select all"}
+            </button>
+            {activeInterestsList.map((item) => (
               <label key={item} className="inline-flex items-center gap-xs cursor-pointer">
                 <input
                   type="checkbox"
@@ -136,7 +159,7 @@ export default function Feed() {
           <div className="flex flex-wrap items-center gap-sm">
             <select
               aria-label="Filter by date and time"
-              className="cm-input !w-auto !min-h-[40px] !py-xs"
+              className="min-h-[40px] pl-md pr-3xl py-xs border cm-border cm-surface cm-text font-label text-label-md focus:outline-none focus:ring-0 focus:[border-color:var(--primary)]"
               value={dateFilter}
               onChange={(e) => setDateFilter(e.target.value)}
             >
@@ -148,7 +171,7 @@ export default function Feed() {
 
             <select
               aria-label="Sort articles"
-              className="cm-input !w-auto !min-h-[40px] !py-xs"
+              className="min-h-[40px] pl-md pr-3xl py-xs border cm-border cm-surface cm-text font-label text-label-md focus:outline-none focus:ring-0 focus:[border-color:var(--primary)]"
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value)}
             >
@@ -175,42 +198,74 @@ export default function Feed() {
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-lg">
-          {visibleArticles.map((article, idx) => (
-            <article
-              key={`${article.link}-${idx}`}
-              className="cm-card cm-shadow-1 p-xl flex flex-col justify-between gap-md"
-            >
-              <div className="flex flex-col gap-sm">
-                <div className="flex items-center justify-between gap-sm">
-                  <span className="cm-pill cm-primary-soft cm-on-primary-soft font-label text-label-sm">
-                    {article.interest}
-                  </span>
-                  <span className="font-label text-label-sm cm-muted shrink-0">
-                    {article.pubDate ? relativeDate(article.pubDate) : "Recent"}
-                  </span>
+        <>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-lg">
+            {pagedArticles.map((article, idx) => (
+              <article
+                key={`${article.link}-${idx}`}
+                className="cm-card cm-shadow-1 p-xl flex flex-col justify-between gap-md"
+              >
+                <div className="flex flex-col gap-sm">
+                  <div className="flex items-center justify-between gap-sm">
+                    <span className="cm-pill cm-primary-soft cm-on-primary-soft font-label text-label-sm">
+                      {article.interest}
+                    </span>
+                    <span className="font-label text-label-sm cm-muted shrink-0">
+                      {article.pubDate ? relativeDate(article.pubDate) : "Recent"}
+                    </span>
+                  </div>
+                  <h2 className="font-headline text-headline-sm font-bold cm-text leading-snug">
+                    {article.title}
+                  </h2>
                 </div>
-                <h2 className="font-headline text-headline-sm font-bold cm-text leading-snug">
-                  {article.title}
-                </h2>
-              </div>
 
-              <div className="pt-md border-t cm-border flex items-center justify-between gap-sm">
-                <span className="font-label text-label-sm cm-muted truncate">
-                  {article.source}
-                </span>
-                <a
-                  href={article.link}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="font-label text-label-md cm-ink shrink-0"
-                >
-                  Read article →
-                </a>
-              </div>
-            </article>
-          ))}
-        </div>
+                <div className="pt-md border-t cm-border flex items-center justify-between gap-sm">
+                  <span className="font-label text-label-sm cm-muted truncate">
+                    {article.source}
+                  </span>
+                  <a
+                    href={article.link}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="font-label text-label-md cm-ink shrink-0"
+                  >
+                    Read article →
+                  </a>
+                </div>
+              </article>
+            ))}
+          </div>
+
+          {totalPages > 1 && (
+            <div className="flex items-center justify-between gap-md pt-md">
+              <button
+                type="button"
+                disabled={safePage <= 1}
+                onClick={() => {
+                  setPage((p) => Math.max(1, p - 1));
+                  window.scrollTo({ top: 0, behavior: "smooth" });
+                }}
+                className="cm-btn cm-btn-secondary !min-h-[40px] !py-xs !px-lg"
+              >
+                ← Previous
+              </button>
+              <span className="font-label text-label-md cm-muted cm-num">
+                Page {safePage} of {totalPages}
+              </span>
+              <button
+                type="button"
+                disabled={safePage >= totalPages}
+                onClick={() => {
+                  setPage((p) => Math.min(totalPages, p + 1));
+                  window.scrollTo({ top: 0, behavior: "smooth" });
+                }}
+                className="cm-btn cm-btn-secondary !min-h-[40px] !py-xs !px-lg"
+              >
+                Next →
+              </button>
+            </div>
+          )}
+        </>
       )}
     </AppShell>
   );
