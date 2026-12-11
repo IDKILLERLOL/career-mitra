@@ -389,7 +389,7 @@ html.dark .cm-input::placeholder { color: var(--muted); }
 }
 
 :where(a, button):has(> .material-symbols-outlined:first-child) {
-  --cm-underline-start: 56px;
+  --cm-underline-start: 44px;
 }
 
 :where(a, button):has(> .material-symbols-outlined:last-child) {
