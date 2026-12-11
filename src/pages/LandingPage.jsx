@@ -154,7 +154,7 @@ export default function LandingPage() {
                   "Explore & doubt solver",
                   "Peer & mentor discovery",
                 ],
-                featured: true,
+                featured: false,
               },
               {
                 name: "Young Pro",
