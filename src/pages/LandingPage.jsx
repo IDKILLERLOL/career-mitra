@@ -2,7 +2,7 @@ import { Link } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 
 export default function LandingPage() {
-  const { user } = useAuth();
+  const { user, theme, setTheme } = useAuth();
 
   const scrollTo = (id) => (e) => {
     e.preventDefault();
@@ -42,16 +42,19 @@ export default function LandingPage() {
             >
               How it works
             </a>
-            <a
-              href="#trust"
-              onClick={scrollTo("trust")}
-              className="font-label text-label-lg font-medium cm-muted hover:[color:var(--primary)] py-sm transition-colors"
-            >
-              Sources
-            </a>
           </nav>
 
-          <div className="flex items-center gap-md shrink-0">
+          <div className="flex items-center gap-sm shrink-0">
+            <button
+              type="button"
+              onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
+              aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+              className="inline-flex items-center justify-center min-h-[48px] min-w-[48px] rounded-sm cm-surface border cm-border cm-text hover:[background-color:var(--surface-2)] transition-colors"
+            >
+              <span className="material-symbols-outlined text-headline-md" aria-hidden="true">
+                {theme === "dark" ? "light_mode" : "dark_mode"}
+              </span>
+            </button>
             <Link
               to={user ? "/app/profile" : "/login"}
               className="hidden sm:inline-flex cm-btn cm-btn-ghost"
@@ -122,71 +125,126 @@ export default function LandingPage() {
             </p>
           </div>
 
-          <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-lg">
+          <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-lg items-stretch">
             {[
               {
                 name: "Child",
+                tagline: "Ages 8–13",
                 icon: "child_care",
                 varName: "--stage-child",
                 borderCls: "cm-stage-border-child",
                 blurb: "Build curiosity through simple daily habits and fun discovery.",
-                items: ["Safe, ad-free learning space", "Simple daily goals"],
+                items: [
+                  "Safe, ad-free learning space",
+                  "Simple daily goals",
+                  "Curiosity & reading feed",
+                ],
+                featured: false,
               },
               {
                 name: "Student",
+                tagline: "School & College",
                 icon: "school",
                 varName: "--stage-student",
                 borderCls: "cm-stage-border-student",
                 blurb: "Stay on top of board exams, entrance tests, and stream choices.",
-                items: ["Syllabus & quiz streaks", "Scholarships & roadmaps"],
+                items: [
+                  "Syllabus & quiz streaks",
+                  "Scholarships & roadmaps",
+                  "Explore & doubt solver",
+                  "Peer & mentor discovery",
+                ],
+                featured: true,
               },
               {
                 name: "Young Pro",
+                tagline: "First Job & Early Career",
                 icon: "work",
                 varName: "--stage-young-pro",
                 borderCls: "cm-stage-border-young-pro",
                 blurb: "Land your first job, grow your skills, and manage your first salary.",
-                items: ["Mentors & job matching", "Simple ₹ budgeting"],
+                items: [
+                  "Mentors & job matching",
+                  "Simple ₹ budgeting",
+                  "Career & skill goals",
+                  "Tax & bill reminders",
+                ],
+                featured: false,
               },
               {
                 name: "Adult",
+                tagline: "Long-Term Growth",
                 icon: "account_balance",
                 varName: "--stage-adult",
                 borderCls: "cm-stage-border-adult",
                 blurb: "Plan career pivots, family goals, and long-term financial security.",
-                items: ["Calm net worth tracking", "Better financial products"],
+                items: [
+                  "Calm net worth tracking",
+                  "Better financial products",
+                  "Long-term goal planner",
+                  "Industry network",
+                ],
+                featured: false,
               },
             ].map((s) => (
               <li
                 key={s.name}
-                className={`cm-card p-2xl flex flex-col justify-between gap-lg border-t-[3px] ${s.borderCls}`}
+                className={`cm-card cm-shadow-1 p-2xl flex flex-col justify-between gap-lg border-t-[3px] ${s.borderCls} ${
+                  s.featured ? "ring-2 ring-[color:var(--primary)]" : ""
+                }`}
               >
-                <div>
-                  <div className="w-10 h-10 rounded-sm cm-surface-2 border cm-border flex items-center justify-center mb-lg">
-                    <span
-                      className="material-symbols-outlined text-headline-md"
-                      style={{ color: `var(${s.varName})` }}
-                      aria-hidden="true"
-                    >
-                      {s.icon}
-                    </span>
-                  </div>
-                  <h3 className="font-headline text-headline-md cm-text mb-sm">{s.name}</h3>
-                  <p className="font-body text-body-md cm-muted">{s.blurb}</p>
-                </div>
-                <ul className="font-body text-body-md cm-text flex flex-col gap-sm pt-lg border-t cm-border">
-                  {s.items.map((item) => (
-                    <li key={item} className="flex items-start gap-sm">
+                <div className="flex flex-col gap-md">
+                  <div className="flex items-center justify-between gap-sm">
+                    <div className="w-10 h-10 rounded-sm cm-surface-2 border cm-border flex items-center justify-center">
                       <span
-                        className="material-symbols-outlined text-headline-md cm-success-ink shrink-0"
+                        className="material-symbols-outlined text-headline-md"
+                        style={{ color: `var(${s.varName})` }}
                         aria-hidden="true"
                       >
-                        check_circle
+                        {s.icon}
                       </span>
-                      <span>{item}</span>
-                    </li>
-                  ))}
-                </ul>
+                    </div>
+                    {s.featured && (
+                      <span className="cm-pill cm-primary-soft cm-on-primary-soft font-label text-label-sm">
+                        Popular
+                      </span>
+                    )}
+                  </div>
+
+                  <div>
+                    <p className="font-label text-label-sm uppercase tracking-wider cm-muted">
+                      {s.tagline}
+                    </p>
+                    <h3 className="font-headline text-headline-lg font-bold cm-text mt-xs">
+                      {s.name}
+                    </h3>
+                  </div>
+
+                  <p className="font-body text-body-md cm-muted">{s.blurb}</p>
+
+                  <ul className="font-body text-body-md cm-text flex flex-col gap-sm pt-lg border-t cm-border">
+                    {s.items.map((item) => (
+                      <li key={item} className="flex items-start gap-sm">
+                        <span
+                          className="material-symbols-outlined text-headline-md cm-success-ink shrink-0"
+                          aria-hidden="true"
+                        >
+                          check_circle
+                        </span>
+                        <span>{item}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+
+                <Link
+                  to={user ? "/app/dashboard" : "/login"}
+                  className={`w-full mt-md ${
+                    s.featured ? "cm-btn cm-btn-primary" : "cm-btn cm-btn-secondary"
+                  }`}
+                >
+                  Start as {s.name}
+                </Link>
               </li>
             ))}
           </ul>
@@ -245,70 +303,7 @@ export default function LandingPage() {
           </div>
         </section>
 
-        {/* 5. Answers you can check. */}
-        <section id="trust" className="max-w-[1200px] mx-auto px-lg md:px-2xl py-4xl md:py-6xl">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-3xl items-start">
-            <div className="lg:col-span-5 flex flex-col gap-md">
-              <h2 className="font-headline text-headline-lg md:text-display-lg-mobile cm-text">
-                Answers you can check.
-              </h2>
-              <p className="font-body text-body-lg cm-muted">
-                We never guess when it comes to your future. Every exam date, salary range, and
-                rule shows where it came from, ranked by how reliable it is.
-              </p>
-              <p className="font-body text-body-lg cm-muted">
-                If CareerMitra cannot find a trustworthy source, it tells you plainly instead of
-                making something up.
-              </p>
-            </div>
-
-            <ul className="lg:col-span-7 flex flex-col gap-lg">
-              <li className="cm-card p-xl flex items-start gap-lg">
-                <span className="material-symbols-outlined text-headline-lg cm-success-ink shrink-0" aria-hidden="true">
-                  verified
-                </span>
-                <div>
-                  <h3 className="font-headline text-headline-sm cm-text mb-xs">Highest trust</h3>
-                  <p className="font-body text-body-md cm-muted">
-                    Official government portals, NCERT, NTA, RBI, and university notifications.
-                  </p>
-                </div>
-              </li>
-              <li className="cm-card p-xl flex items-start gap-lg">
-                <span
-                  className="material-symbols-outlined text-headline-lg shrink-0"
-                  style={{ color: "var(--stage-student)" }}
-                  aria-hidden="true"
-                >
-                  fact_check
-                </span>
-                <div>
-                  <h3 className="font-headline text-headline-sm cm-text mb-xs">Well established</h3>
-                  <p className="font-body text-body-md cm-muted">
-                    Peer-reviewed research, encyclopaedias, and major newsrooms with a correction
-                    policy.
-                  </p>
-                </div>
-              </li>
-              <li className="cm-card p-xl flex items-start gap-lg">
-                <span className="material-symbols-outlined text-headline-lg cm-accent-ink shrink-0" aria-hidden="true">
-                  info
-                </span>
-                <div>
-                  <h3 className="font-headline text-headline-sm cm-text mb-xs">
-                    Useful, but check it
-                  </h3>
-                  <p className="font-body text-body-md cm-muted">
-                    Community experiences and specialist write-ups, clearly labelled so you know it is
-                    personal advice.
-                  </p>
-                </div>
-              </li>
-            </ul>
-          </div>
-        </section>
-
-        {/* 6. 4-Column Values Strip */}
+        {/* 5. 4-Column Values Strip */}
         <section className="cm-surface border-y cm-border">
           <div className="max-w-[1200px] mx-auto px-lg md:px-2xl py-4xl">
             <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2xl">
@@ -390,11 +385,6 @@ export default function LandingPage() {
                 <li>
                   <a href="#how" onClick={scrollTo("how")} className="font-label text-label-md cm-muted hover:[color:var(--text)]">
                     How it works
-                  </a>
-                </li>
-                <li>
-                  <a href="#trust" onClick={scrollTo("trust")} className="font-label text-label-md cm-muted hover:[color:var(--text)]">
-                    Sources
                   </a>
                 </li>
                 <li>
