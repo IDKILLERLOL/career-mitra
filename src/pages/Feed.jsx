@@ -139,7 +139,7 @@ export default function Feed() {
             <button
               type="button"
               onClick={() => setSelectedInterests(allSelected ? [] : activeInterestsList)}
-              className="font-label text-label-sm cm-ink px-sm py-xs border cm-border cm-surface-2"
+              className="font-label text-label-sm cm-ink px-sm py-xs border cm-border cm-surface-2 no-underline"
             >
               {allSelected ? "Deselect all" : "Select all"}
             </button>
@@ -159,7 +159,7 @@ export default function Feed() {
           <div className="flex flex-wrap items-center gap-sm">
             <select
               aria-label="Filter by date and time"
-              className="min-h-[40px] pl-md pr-3xl py-xs border cm-border cm-surface cm-text font-label text-label-md focus:outline-none focus:ring-0 focus:[border-color:var(--primary)]"
+              className="min-h-[40px] pl-md pr-3xl py-xs rounded-none border cm-border cm-surface cm-text font-label text-label-md focus:outline-none focus:ring-0 focus:[border-color:var(--primary)]"
               value={dateFilter}
               onChange={(e) => setDateFilter(e.target.value)}
             >
@@ -171,7 +171,7 @@ export default function Feed() {
 
             <select
               aria-label="Sort articles"
-              className="min-h-[40px] pl-md pr-3xl py-xs border cm-border cm-surface cm-text font-label text-label-md focus:outline-none focus:ring-0 focus:[border-color:var(--primary)]"
+              className="min-h-[40px] pl-md pr-3xl py-xs rounded-none border cm-border cm-surface cm-text font-label text-label-md focus:outline-none focus:ring-0 focus:[border-color:var(--primary)]"
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value)}
             >

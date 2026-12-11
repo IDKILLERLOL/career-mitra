@@ -383,6 +383,19 @@ html.dark .cm-input::placeholder { color: var(--muted); }
 }
 
 /* Text-bearing rectangular controls invert on hover; the underline grows from center. */
+:where(a, button) {
+  --cm-underline-start: 24px;
+  --cm-underline-end: 24px;
+}
+
+:where(a, button):has(> .material-symbols-outlined:first-child) {
+  --cm-underline-start: 56px;
+}
+
+:where(a, button):has(> .material-symbols-outlined:last-child) {
+  --cm-underline-end: 56px;
+}
+
 :where(a, button):not([class*="rounded-full"]):not(.cm-theme-toggle):not(.cm-profile-card):not(.cm-logo-link):not(.cm-outline-hover):not(.cm-btn-primary):not(.cm-pill) {
   position: relative;
   overflow: hidden;
@@ -391,7 +404,8 @@ html.dark .cm-input::placeholder { color: var(--muted); }
 :where(a, button):not([class*="rounded-full"]):not(.cm-theme-toggle):not(.cm-profile-card):not(.cm-logo-link):not(.cm-outline-hover):not(.cm-btn-primary):not(.cm-pill)::after {
   content: "";
   position: absolute;
-  left: 50%;
+  left: calc(var(--cm-underline-start) + (100% - var(--cm-underline-start) - var(--cm-underline-end)) / 2);
+  transform: translateX(-50%);
   bottom: 6px;
   width: 0;
   height: 2px;
@@ -405,8 +419,9 @@ html.dark .cm-input::placeholder { color: var(--muted); }
 }
 
 :where(a, button):not([class*="rounded-full"]):not(.cm-theme-toggle):not(.cm-profile-card):not(.cm-logo-link):not(.cm-outline-hover):not(.cm-btn-primary):not(.cm-pill):hover::after {
-  left: 10%;
-  width: 80%;
+  left: var(--cm-underline-start);
+  transform: none;
+  width: calc(100% - var(--cm-underline-start) - var(--cm-underline-end));
 }
 
 .cm-btn-primary {
@@ -416,7 +431,8 @@ html.dark .cm-input::placeholder { color: var(--muted); }
 .cm-btn-primary::after {
   content: "";
   position: absolute;
-  left: 50%;
+  left: calc(var(--cm-underline-start) + (100% - var(--cm-underline-start) - var(--cm-underline-end)) / 2);
+  transform: translateX(-50%);
   bottom: 6px;
   width: 0;
   height: 2px;
@@ -424,8 +440,9 @@ html.dark .cm-input::placeholder { color: var(--muted); }
   transition: width 180ms ease-out, left 180ms ease-out;
 }
 .cm-btn-primary:hover::after {
-  left: 10%;
-  width: 80%;
+  left: var(--cm-underline-start);
+  transform: none;
+  width: calc(100% - var(--cm-underline-start) - var(--cm-underline-end));
 }
 .cm-theme-toggle:hover {
   background-color: var(--surface) !important;
@@ -458,7 +475,8 @@ html.dark .cm-input::placeholder { color: var(--muted); }
 .cm-outline-hover::after {
   content: "";
   position: absolute;
-  left: 50%;
+  left: calc(var(--cm-underline-start) + (100% - var(--cm-underline-start) - var(--cm-underline-end)) / 2);
+  transform: translateX(-50%);
   bottom: 6px;
   width: 0;
   height: 2px;
@@ -466,8 +484,9 @@ html.dark .cm-input::placeholder { color: var(--muted); }
   transition: width 180ms ease-out, left 180ms ease-out;
 }
 .cm-outline-hover:hover::after {
-  left: 10%;
-  width: 80%;
+  left: var(--cm-underline-start);
+  transform: none;
+  width: calc(100% - var(--cm-underline-start) - var(--cm-underline-end));
 }
 
 :where(a, button)[class*="border"]:not([class*="rounded-full"]):not(.cm-theme-toggle):not(.cm-profile-card):not(.cm-logo-link):not(.cm-outline-hover):not(.cm-btn-primary):not(.cm-pill):hover {

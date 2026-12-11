@@ -252,33 +252,6 @@ export default function ProfilePage() {
           </div>
 
           <aside className="flex flex-col gap-2xl">
-            <section className="cm-card cm-shadow-1 p-2xl flex flex-col gap-lg">
-              <div>
-                <span className="font-label text-label-sm cm-ink">Life stage</span>
-                <h2 className="font-headline text-headline-md font-bold cm-text mt-xs">
-                  You are a {currentStage.label}
-                </h2>
-              </div>
-
-              <div className="flex flex-col gap-sm">
-                <p className="font-label text-label-md cm-text">You have now</p>
-                <ul className="flex flex-col gap-xs font-body text-body-md cm-muted">
-                  {currentStage.nav.map((key) => (
-                    <li key={key} className="flex items-center gap-sm">
-                      <span className="material-symbols-outlined text-headline-md cm-success-ink" aria-hidden="true">
-                        check_circle
-                      </span>
-                      <span>{NAV_META[key].label}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-
-              <p className="font-body text-body-md cm-muted">
-                Your stage updates automatically as you grow, keeping all goals, lessons and notes.
-              </p>
-            </section>
-
             <section className="cm-card p-2xl flex flex-col gap-lg">
               <h2 className="font-headline text-headline-md font-bold cm-text">Account</h2>
               <div className="flex items-start gap-md p-md rounded-sm cm-surface-2 border cm-border">
