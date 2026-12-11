@@ -9,18 +9,36 @@
   <script src="https://cdn.tailwindcss.com?plugins=forms"></script>
   <script>
     tailwind.config = {
-      darkMode: "class",
+      darkMode: ["class", '[data-theme="dark"]'],
       theme: {
         extend: {
           colors: {
             accent: "#F59E0B",
+            "on-accent": "#0F172A",
             success: "#059669",
+            "on-success": "#FFFFFF",
             warning: "#D97706",
+            "on-warning": "#0F172A",
             danger: "#DC2626",
+            "on-danger": "#FFFFFF",
             "stage-child": "#EC4899",
             "stage-student": "#3B82F6",
             "stage-young-pro": "#8B5CF6",
             "stage-adult": "#0D9488",
+            cm: {
+              bg: "var(--cm-bg)",
+              surface: "var(--cm-surface)",
+              "surface-2": "var(--cm-surface-2)",
+              border: "var(--cm-border)",
+              text: "var(--cm-text)",
+              muted: "var(--cm-text-muted)",
+              primary: "var(--cm-primary)",
+              "on-primary": "var(--cm-on-primary)",
+              "primary-hover": "var(--cm-primary-hover)",
+              "primary-soft": "var(--cm-primary-soft)",
+              "on-primary-soft": "var(--cm-on-primary-soft)",
+              focus: "var(--cm-focus)",
+            },
           },
           borderRadius: {
             DEFAULT: "8px",

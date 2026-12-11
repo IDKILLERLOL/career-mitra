@@ -1,5 +1,7 @@
+import { useEffect } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { AuthProvider, useAuth } from "./context/AuthContext";
+import AppShell from "./components/AppShell";
 import LandingPage from "./pages/LandingPage";
 import LoginPage from "./pages/LoginPage";
 import OnboardingPage from "./pages/OnboardingPage";
@@ -9,6 +11,9 @@ import GoalsPage from "./pages/GoalsPage";
 import WorldPage from "./pages/WorldPage";
 import MoneyPage from "./pages/MoneyPage";
 import ProfilePage from "./pages/ProfilePage";
+import { opportunityRoutes } from "@/features/opportunities/routes";
+import { networkRoutes } from "@/features/network/routes";
+import { setActiveStage } from "@/features/_shared/shellAdapter";
 
 function ProtectedRoute({ children, allowOnboarding = false }) {
   const { user, loading, needsOnboarding } = useAuth();
@@ -32,9 +37,33 @@ function ProtectedRoute({ children, allowOnboarding = false }) {
   return children;
 }
 
+function ShellBridge() {
+  const { user, profile } = useAuth();
+
+  useEffect(() => {
+    const stage = profile?.stage || "student";
+    void setActiveStage(stage);
+
+    window.__cm = {
+      ...(window.__cm || {}),
+      getUserSignals: async () => ({
+        id: user?.uid || "me",
+        name: profile?.displayName || user?.displayName || "You",
+        email: profile?.email || user?.email || "",
+        stage,
+        city: profile?.city || undefined,
+        skills: Array.isArray(profile?.skills) ? profile.skills : [],
+      }),
+    };
+  }, [user, profile]);
+
+  return null;
+}
+
 export default function App() {
   return (
     <AuthProvider>
+      <ShellBridge />
       <BrowserRouter>
         <Routes>
           <Route path="/" element={<LandingPage />} />
@@ -95,6 +124,40 @@ export default function App() {
               </ProtectedRoute>
             }
           />
+          {opportunityRoutes.map((route) => (
+            <Route
+              key={route.path}
+              path={route.path}
+              element={
+                <ProtectedRoute>
+                  <AppShell
+                    active="opportunities"
+                    headerTitle="Opportunities"
+                    headerSubtitle="Scholarships, internships, jobs, and financial products matched to your stage"
+                  >
+                    {route.element}
+                  </AppShell>
+                </ProtectedRoute>
+              }
+            />
+          ))}
+          {networkRoutes.map((route) => (
+            <Route
+              key={route.path}
+              path={route.path}
+              element={
+                <ProtectedRoute>
+                  <AppShell
+                    active="network"
+                    headerTitle="Network"
+                    headerSubtitle="Mentors, peers, collaborations, and your 3D connection map"
+                  >
+                    {route.element}
+                  </AppShell>
+                </ProtectedRoute>
+              }
+            />
+          ))}
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </BrowserRouter>
