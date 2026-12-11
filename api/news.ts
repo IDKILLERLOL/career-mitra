@@ -20,7 +20,7 @@ export default async function handler(req: { query?: Record<string, string>; url
       const u = new URL(req.url, 'http://localhost');
       q = u.searchParams.get('q') || '';
     }
-    const query = q.trim() || 'Career India';
+    const query = (q.trim() || 'Career India').slice(0, 120);
     const rssUrl = `https://news.google.com/rss/search?q=${encodeURIComponent(query)}&hl=en-IN&gl=IN&ceid=IN:en`;
 
     const response = await fetch(rssUrl, {
@@ -41,7 +41,7 @@ export default async function handler(req: { query?: Record<string, string>; url
     }));
 
     return res.status(200).json({ items });
-  } catch (err: any) {
-    return res.status(500).json({ items: [], error: err?.message || 'Unknown error' });
+  } catch {
+    return res.status(500).json({ items: [], error: 'Unknown error' });
   }
 }

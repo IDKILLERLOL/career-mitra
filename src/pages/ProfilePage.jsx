@@ -2,19 +2,23 @@ import { useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { ACCOUNT_TYPES, NAV_META, getStage } from "../lib/stages";
+import { submitSupportRequest, unblockUser } from "../lib/blocks";
 import AppShell from "../components/AppShell";
 import Avatar from "../components/Avatar";
 import LocationSelect from "../components/LocationSelect";
 import InterestPicker from "../components/InterestPicker";
 
 export default function ProfilePage() {
-  const { profile, saveProfile, signOut, showToast } = useAuth();
+  const { profile, saveProfile, signOut, showToast, user, blockedPeople, refreshBlocks } = useAuth();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
 
   const [editing, setEditing] = useState(searchParams.get("edit") === "1");
   const [saving, setSaving] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
+  const [supportSubject, setSupportSubject] = useState("");
+  const [supportMessage, setSupportMessage] = useState("");
+  const [supportSending, setSupportSending] = useState(false);
 
   const [draft, setDraft] = useState({
     displayName: "",
@@ -101,6 +105,44 @@ export default function ProfilePage() {
       await signOut();
     } finally {
       navigate("/login");
+    }
+  };
+
+  const handleUnblock = async (blockedId) => {
+    if (!user) return;
+    try {
+      await unblockUser(user.uid, blockedId);
+      await refreshBlocks();
+      showToast("Person unblocked.");
+    } catch {
+      showToast("Could not unblock this person.", "error");
+    }
+  };
+
+  const handleSupport = async (e) => {
+    e.preventDefault();
+    if (!user) return;
+    const subject = supportSubject.trim();
+    const message = supportMessage.trim();
+    if (!subject || !message) {
+      showToast("Add a subject and a message.", "error");
+      return;
+    }
+    setSupportSending(true);
+    try {
+      await submitSupportRequest({
+        userId: user.uid,
+        email: profile?.email || user.email || "",
+        subject,
+        message,
+      });
+      setSupportSubject("");
+      setSupportMessage("");
+      showToast("Support request sent. An admin will follow up.");
+    } catch {
+      showToast("Could not send your request.", "error");
+    } finally {
+      setSupportSending(false);
     }
   };
 
@@ -276,6 +318,72 @@ export default function ProfilePage() {
                 </span>
                 <span>{signingOut ? "Signing out…" : "Sign out"}</span>
               </button>
+            </section>
+
+            <section className="cm-card p-2xl flex flex-col gap-lg">
+              <h2 className="font-headline text-headline-md font-bold cm-text">Safety &amp; support</h2>
+
+              <div className="flex flex-col gap-sm">
+                <p className="font-label text-label-md cm-text">Blocked people</p>
+                {blockedPeople.length === 0 ? (
+                  <p className="font-body text-body-md cm-muted">
+                    You have not blocked anyone. Block a person from the Network page to hide
+                    their courses, events, and connections.
+                  </p>
+                ) : (
+                  <ul className="flex flex-col gap-sm">
+                    {blockedPeople.map((person) => (
+                      <li
+                        key={person.id}
+                        className="flex items-center justify-between gap-sm p-sm rounded-sm cm-surface-2 border cm-border"
+                      >
+                        <span className="font-body text-body-md cm-text truncate">
+                          {person.name}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => void handleUnblock(person.id)}
+                          className="cm-btn cm-btn-secondary !min-h-[32px] !py-xs !px-sm shrink-0"
+                        >
+                          Unblock
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+
+              <form onSubmit={handleSupport} className="flex flex-col gap-sm pt-lg border-t cm-border">
+                <p className="font-label text-label-md cm-text">Contact support</p>
+                <input
+                  className="cm-input !min-h-[42px]"
+                  type="text"
+                  maxLength={200}
+                  placeholder="Subject"
+                  aria-label="Support subject"
+                  value={supportSubject}
+                  onChange={(e) => setSupportSubject(e.target.value)}
+                />
+                <textarea
+                  className="cm-input"
+                  rows={4}
+                  maxLength={4000}
+                  placeholder="Describe what you need help with…"
+                  aria-label="Support message"
+                  value={supportMessage}
+                  onChange={(e) => setSupportMessage(e.target.value)}
+                />
+                <button
+                  type="submit"
+                  disabled={supportSending}
+                  className="cm-btn cm-btn-primary w-full"
+                >
+                  <span className="material-symbols-outlined text-headline-md" aria-hidden="true">
+                    support_agent
+                  </span>
+                  <span>{supportSending ? "Sending…" : "Send request"}</span>
+                </button>
+              </form>
             </section>
           </aside>
         </div>

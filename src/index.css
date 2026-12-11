@@ -1,5 +1,8 @@
 @import "./features/_shared/theme/tokens.css";
 
+@tailwind base;
+@tailwind components;
+
 html { overflow-y: scroll; }
 
 html, body, #root {
@@ -12,7 +15,7 @@ html, body, #root {
 body {
   display: block !important;
   position: static !important;
-  overflow-x: hidden;
+  overflow-x: clip;
 }
 
 #root {
@@ -441,6 +444,22 @@ html.dark .cm-input::placeholder { color: var(--muted); }
 .cm-input:focus { border-color: var(--primary); outline: none; }
 .cm-input:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 
+/* The Tailwind Forms plugin adds its own blue focus ring via box-shadow and
+   overrides the outline on form controls. Keep one consistent house outline. */
+input:focus,
+select:focus,
+textarea:focus {
+  border-color: var(--primary);
+  box-shadow: none !important;
+}
+
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--focus) !important;
+  outline-offset: 2px !important;
+}
+
 .cm-label {
   display: block;
   font-size: 14px;
@@ -512,32 +531,31 @@ html.dark .cm-input::placeholder { color: var(--muted); }
   --cm-underline-end: 56px;
 }
 
-:where(a, button):not([class*="rounded-full"]):not(.cm-theme-toggle):not(.cm-profile-card):not(.cm-logo-link):not(.cm-outline-hover):not(.cm-btn-primary):not(.cm-pill) {
+:where(a, button):not([class*="rounded-full"]):not(.cm-theme-toggle):not(.cm-profile-card):not(.cm-logo-link):not(.cm-outline-hover):not(.cm-btn-primary):not(.cm-btn-danger):not(.cm-google-signin):not(.cm-pill) {
   position: relative;
   overflow: hidden;
 }
 
-:where(a, button):not([class*="rounded-full"]):not(.cm-theme-toggle):not(.cm-profile-card):not(.cm-logo-link):not(.cm-outline-hover):not(.cm-btn-primary):not(.cm-pill)::after {
+:where(a, button):not([class*="rounded-full"]):not(.cm-theme-toggle):not(.cm-profile-card):not(.cm-logo-link):not(.cm-outline-hover):not(.cm-btn-primary):not(.cm-btn-danger):not(.cm-google-signin):not(.cm-pill)::after {
   content: "";
   position: absolute;
-  left: calc(var(--cm-underline-start) + (100% - var(--cm-underline-start) - var(--cm-underline-end)) / 2);
-  transform: translateX(-50%);
+  left: var(--cm-underline-start);
+  right: var(--cm-underline-end);
   bottom: 6px;
-  width: 0;
   height: 2px;
   background: currentColor;
-  transition: width 180ms ease-out, left 180ms ease-out;
+  transform: scaleX(0);
+  transform-origin: center;
+  transition: transform 180ms ease-out;
 }
 
-:where(a, button):not([class*="rounded-full"]):not(.cm-theme-toggle):not(.cm-profile-card):not(.cm-logo-link):not(.cm-outline-hover):not(.cm-btn-primary):not(.cm-pill):hover {
+:where(a, button):not([class*="rounded-full"]):not(.cm-theme-toggle):not(.cm-profile-card):not(.cm-logo-link):not(.cm-outline-hover):not(.cm-btn-primary):not(.cm-btn-danger):not(.cm-google-signin):not(.cm-pill):hover {
   background-color: transparent !important;
   color: var(--primary) !important;
 }
 
-:where(a, button):not([class*="rounded-full"]):not(.cm-theme-toggle):not(.cm-profile-card):not(.cm-logo-link):not(.cm-outline-hover):not(.cm-btn-primary):not(.cm-pill):hover::after {
-  left: var(--cm-underline-start);
-  transform: none;
-  width: calc(100% - var(--cm-underline-start) - var(--cm-underline-end));
+:where(a, button):not([class*="rounded-full"]):not(.cm-theme-toggle):not(.cm-profile-card):not(.cm-logo-link):not(.cm-outline-hover):not(.cm-btn-primary):not(.cm-btn-danger):not(.cm-google-signin):not(.cm-pill):hover::after {
+  transform: scaleX(1);
 }
 
 .cm-btn-primary {
@@ -547,18 +565,17 @@ html.dark .cm-input::placeholder { color: var(--muted); }
 .cm-btn-primary::after {
   content: "";
   position: absolute;
-  left: calc(var(--cm-underline-start) + (100% - var(--cm-underline-start) - var(--cm-underline-end)) / 2);
-  transform: translateX(-50%);
+  left: var(--cm-underline-start);
+  right: var(--cm-underline-end);
   bottom: 6px;
-  width: 0;
   height: 2px;
   background: currentColor;
-  transition: width 180ms ease-out, left 180ms ease-out;
+  transform: scaleX(0);
+  transform-origin: center;
+  transition: transform 180ms ease-out;
 }
 .cm-btn-primary:hover::after {
-  left: var(--cm-underline-start);
-  transform: none;
-  width: calc(100% - var(--cm-underline-start) - var(--cm-underline-end));
+  transform: scaleX(1);
 }
 .cm-theme-toggle:hover {
   background-color: var(--surface) !important;
@@ -591,21 +608,24 @@ html.dark .cm-input::placeholder { color: var(--muted); }
 .cm-outline-hover::after {
   content: "";
   position: absolute;
-  left: calc(var(--cm-underline-start) + (100% - var(--cm-underline-start) - var(--cm-underline-end)) / 2);
-  transform: translateX(-50%);
+  left: var(--cm-underline-start);
+  right: var(--cm-underline-end);
   bottom: 6px;
-  width: 0;
   height: 2px;
   background: var(--primary);
-  transition: width 180ms ease-out, left 180ms ease-out;
+  transform: scaleX(0);
+  transform-origin: center;
+  transition: transform 180ms ease-out;
 }
 .cm-outline-hover:hover::after {
-  left: var(--cm-underline-start);
-  transform: none;
-  width: calc(100% - var(--cm-underline-start) - var(--cm-underline-end));
+  transform: scaleX(1);
 }
 
-:where(a, button)[class*="border"]:not([class*="rounded-full"]):not(.cm-theme-toggle):not(.cm-profile-card):not(.cm-logo-link):not(.cm-outline-hover):not(.cm-btn-primary):not(.cm-pill):hover {
+:where(a, button)[class*="border"]:not([class*="rounded-full"]):not(.cm-theme-toggle):not(.cm-profile-card):not(.cm-logo-link):not(.cm-outline-hover):not(.cm-btn-primary):not(.cm-btn-danger):not(.cm-google-signin):not(.cm-pill):hover {
   background-color: var(--primary) !important;
   color: var(--on-primary) !important;
 }
+
+/* Utilities last so they can override component rules, matching the previous
+   CDN-injected ordering. */
+@tailwind utilities;

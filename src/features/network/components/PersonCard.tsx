@@ -17,6 +17,8 @@ export function PersonCard({
   pinned,
   onConnect,
   onPin,
+  onBlock,
+  onReport,
 }: {
   person: Person;
   match: PersonMatchResult;
@@ -24,6 +26,8 @@ export function PersonCard({
   pinned: boolean;
   onConnect: (p: Person) => void;
   onPin: (id: string) => void;
+  onBlock?: (p: Person) => void;
+  onReport?: (p: Person, payload: { reason: string; details: string }) => Promise<void> | void;
 }) {
   const t = useCopy();
   const [reachOpen, setReachOpen] = useState(false);
@@ -31,6 +35,11 @@ export function PersonCard({
     `Hi ${person.name.split(' ')[0]}, I came across your profile on Career Mitra and would love to connect around ${person.skills[0] ?? person.domain}.`,
   );
   const [sentConfirm, setSentConfirm] = useState(false);
+  const [safetyOpen, setSafetyOpen] = useState(false);
+  const [reportReason, setReportReason] = useState('Spam');
+  const [reportDetails, setReportDetails] = useState('');
+  const [reportSent, setReportSent] = useState(false);
+  const [reporting, setReporting] = useState(false);
 
   const primaryPlatform = person.platforms[0];
   const tierMeta = primaryPlatform ? getSourceTierMeta(primaryPlatform.tier) : null;
@@ -47,6 +56,22 @@ export function PersonCard({
       setSentConfirm(false);
       setReachOpen(false);
     }, 1200);
+  };
+
+  const handleReportSubmit = async () => {
+    if (!onReport) return;
+    setReporting(true);
+    try {
+      await onReport(person, { reason: reportReason, details: reportDetails.trim() });
+      setReportSent(true);
+      setTimeout(() => {
+        setReportSent(false);
+        setSafetyOpen(false);
+        setReportDetails('');
+      }, 1200);
+    } finally {
+      setReporting(false);
+    }
   };
 
   return (
@@ -126,6 +151,26 @@ export function PersonCard({
             >
               <Icon name="push_pin" filled={pinned} size="sm" />
             </Button>
+            {onReport && (
+              <Button
+                size="sm"
+                variant="ghost"
+                aria-label={`Report ${person.name}`}
+                onClick={() => setSafetyOpen(true)}
+              >
+                <Icon name="flag" size="sm" />
+              </Button>
+            )}
+            {onBlock && (
+              <Button
+                size="sm"
+                variant="ghost"
+                aria-label={`Block ${person.name}`}
+                onClick={() => onBlock(person)}
+              >
+                <Icon name="block" size="sm" />
+              </Button>
+            )}
             {primaryPlatform?.url && (
               <a
                 href={primaryPlatform.url}
@@ -190,6 +235,60 @@ export function PersonCard({
               </a>
             )}
           </div>
+        </div>
+      </Drawer>
+
+      <Drawer
+        open={safetyOpen}
+        onClose={() => setSafetyOpen(false)}
+        title={`Report ${person.name}`}
+        subtitle="Reports are private and reviewed by admins."
+      >
+        <div className="flex flex-col gap-4">
+          <label className="flex flex-col gap-1.5">
+            <span className="font-label text-label-sm text-cm-text">Reason</span>
+            <select
+              value={reportReason}
+              onChange={(e) => setReportReason(e.target.value)}
+              className="min-h-[44px] px-3 rounded-sm bg-cm-surface-2 border border-cm-border text-cm-text font-label text-label-md"
+            >
+              <option value="Spam">Spam</option>
+              <option value="Harassment">Harassment</option>
+              <option value="Fake profile">Fake profile</option>
+              <option value="Inappropriate content">Inappropriate content</option>
+              <option value="Other">Other</option>
+            </select>
+          </label>
+
+          <label className="flex flex-col gap-1.5">
+            <span className="font-label text-label-sm text-cm-text">What happened?</span>
+            <textarea
+              rows={4}
+              maxLength={2000}
+              value={reportDetails}
+              onChange={(e) => setReportDetails(e.target.value)}
+              placeholder="Share any details that will help an admin assess this report."
+              className="p-3 rounded-sm bg-cm-surface-2 border border-cm-border text-cm-text font-body text-body-md"
+            />
+          </label>
+
+          <Button onClick={() => void handleReportSubmit()} disabled={reporting}>
+            <Icon name="flag" size="sm" />
+            <span>{reportSent ? 'Report submitted' : reporting ? 'Submitting…' : 'Submit report'}</span>
+          </Button>
+
+          {onBlock && (
+            <Button
+              variant="secondary"
+              onClick={() => {
+                onBlock(person);
+                setSafetyOpen(false);
+              }}
+            >
+              <Icon name="block" size="sm" />
+              <span>Block {person.name}</span>
+            </Button>
+          )}
         </div>
       </Drawer>
     </>

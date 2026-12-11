@@ -40,10 +40,27 @@ const INTENT_EXAMPLES = [
   'I want to break into product management',
 ];
 
+type SafetyBridge = {
+  getBlockedIds?: () => string[];
+  blockPerson?: (targetId: string, targetName: string) => Promise<boolean>;
+  reportPerson?: (payload: {
+    targetId: string;
+    targetName: string;
+    reason: string;
+    details: string;
+  }) => Promise<boolean>;
+};
+
+function safetyBridge(): SafetyBridge {
+  if (typeof window === 'undefined') return {};
+  return ((window as unknown as { __cm?: SafetyBridge }).__cm ?? {}) as SafetyBridge;
+}
+
 export function NetworkPage() {
   const t = useCopy();
   const [stage] = useLifeStage();
   const { signals } = useUserSignals();
+  const [blockedIds, setBlockedIds] = useState<string[]>([]);
 
   const [people, setPeople] = useState<Person[]>([]);
   const [connectedIds, setConnectedIds] = useState<string[]>([]);
@@ -67,13 +84,17 @@ export function NetworkPage() {
       setConnectedIds(conn);
       setPinnedIds(pins);
       setOAuthConn(oauth);
+      setBlockedIds(safetyBridge().getBlockedIds?.() ?? []);
     });
   }, []);
 
   const parsedIntent = useMemo(() => (intentText.trim() ? parseIntent(intentText) : undefined), [intentText]);
 
+  const hiddenIds = useMemo(() => new Set<string>(blockedIds), [blockedIds]);
+
   const ranked = useMemo(() => {
     return people
+      .filter((p) => !hiddenIds.has(p.id))
       .filter((p) =>
         platformFilter === 'all' ? true : p.platforms.some((pl) => pl.platform === platformFilter),
       )
@@ -82,7 +103,24 @@ export function NetworkPage() {
         match: scorePersonMatch(person, signals, parsedIntent),
       }))
       .sort((a, b) => b.match.score - a.match.score);
-  }, [people, platformFilter, signals, parsedIntent]);
+  }, [people, platformFilter, signals, parsedIntent, hiddenIds]);
+
+  const handleBlock = async (person: Person) => {
+    const ok = await safetyBridge().blockPerson?.(person.id, person.name);
+    if (ok) setBlockedIds((prev) => Array.from(new Set([...prev, person.id])));
+  };
+
+  const handleReport = async (
+    person: Person,
+    payload: { reason: string; details: string },
+  ) => {
+    await safetyBridge().reportPerson?.({
+      targetId: person.id,
+      targetName: person.name,
+      reason: payload.reason,
+      details: payload.details,
+    });
+  };
 
   if (!canAccessWorld(stage)) {
     return <StageGate />;
@@ -277,6 +315,8 @@ export function NetworkPage() {
                 void connectWithPerson(p).then((res) => setConnectedIds(res.connectedIds))
               }
               onPin={(id) => void togglePinPerson(id).then(setPinnedIds)}
+              onBlock={(p) => void handleBlock(p)}
+              onReport={(p, payload) => handleReport(p, payload)}
             />
           ))}
         </div>

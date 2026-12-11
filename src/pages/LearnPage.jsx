@@ -100,7 +100,7 @@ const QUIZ_BANK = [
 ];
 
 export default function LearnPage() {
-  const { user, profile, saveProfile, showToast } = useAuth();
+  const { user, profile, saveProfile, showToast, blockedIds, blockedByIds } = useAuth();
   const hasSyllabus = profile?.stage === "child" || profile?.stage === "student";
 
   const [tab, setTab] = useState("explore");
@@ -141,13 +141,18 @@ export default function LearnPage() {
           getDocs(collection(db, "courses")),
         ]);
         if (!active) return;
+        const hidden = new Set([...blockedIds, ...blockedByIds]);
         setHistory(histSnap.docs.map((d) => ({ id: d.id, ...d.data() })));
         setTopics(sylSnap.docs.map((d) => ({ id: d.id, ...d.data() })));
         setQuizHistory(quizSnap.docs.map((d) => ({ id: d.id, ...d.data() })));
         setMyCourses(
           courseSnap.docs
             .map((d) => ({ id: d.id, ...d.data() }))
-            .filter((c) => c.creatorId === user.uid || c.status === "verified")
+            .filter(
+              (c) =>
+                c.creatorId === user.uid ||
+                (c.status === "verified" && !hidden.has(c.creatorId)),
+            )
         );
       } catch (err) {
         console.error("Failed to load Learn data:", err);
@@ -156,7 +161,7 @@ export default function LearnPage() {
     return () => {
       active = false;
     };
-  }, [user]);
+  }, [user, blockedIds, blockedByIds]);
 
   const handleExplore = async (qOverride) => {
     const q = (qOverride ?? queryText).trim();

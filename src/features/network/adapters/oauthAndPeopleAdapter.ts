@@ -1,4 +1,5 @@
 import type { Person } from '../../_shared/types';
+import { apiAuthHeaders } from '../../../lib/apiAuth';
 
 export interface FirebaseAuthUser {
   uid: string;
@@ -52,7 +53,7 @@ export async function discoverLivePeople(params: {
   try {
     const res = await fetch('/api/discover-people', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...(await apiAuthHeaders()) },
       body: JSON.stringify(params),
     });
     const payload = (await res.json()) as {

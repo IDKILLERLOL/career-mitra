@@ -7,18 +7,35 @@ function localApiMiddleware(): Plugin {
     name: 'career-mitra-local-api',
     configureServer(server) {
       const env = loadEnv('development', process.cwd(), '');
-      if (env.GEMINI_API_KEY && !process.env.GEMINI_API_KEY) {
-        process.env.GEMINI_API_KEY = env.GEMINI_API_KEY;
+      for (const key of [
+        'GEMINI_API_KEY',
+        'GITHUB_TOKEN',
+        'FIREBASE_SERVICE_ACCOUNT_B64',
+        'UPSTASH_REDIS_REST_URL',
+        'UPSTASH_REDIS_REST_TOKEN',
+        'REQUIRE_APP_CHECK',
+        'GMAIL_CLIENT_ID',
+        'GMAIL_CLIENT_SECRET',
+        'GMAIL_REFRESH_TOKEN',
+        'GMAIL_SENDER',
+      ]) {
+        if (env[key] && !process.env[key]) process.env[key] = env[key];
       }
+
+      const routes: Record<string, string> = {
+        '/api/discover-opportunities': './api/discover-opportunities.ts',
+        '/api/discover-people': './api/discover-people.ts',
+        '/api/financial-products': './api/financial-products.ts',
+        '/api/news': './api/news.ts',
+        '/api/github': './api/github.ts',
+        '/api/admin-set-role': './api/admin-set-role.ts',
+        '/api/send-verification-email': './api/send-verification-email.ts',
+      };
 
       server.middlewares.use(async (req, res, next) => {
         if (!req.url?.startsWith('/api/')) return next();
-        const route = req.url.split('?')[0];
-        let handlerPath: string | null = null;
-        if (route === '/api/discover-opportunities') handlerPath = './api/discover-opportunities.ts';
-        if (route === '/api/discover-people') handlerPath = './api/discover-people.ts';
-        if (route === '/api/financial-products') handlerPath = './api/financial-products.ts';
-        if (route === '/api/news') handlerPath = './api/news.ts';
+        const url = new URL(req.url, 'http://localhost');
+        const handlerPath = routes[url.pathname];
         if (!handlerPath) return next();
 
         let rawBody = '';
@@ -49,7 +66,12 @@ function localApiMiddleware(): Plugin {
                 res.end(JSON.stringify(payload));
               },
             };
-            await mod.default({ method: req.method, url: req.url, body: parsedBody }, apiRes);
+            const query: Record<string, string> = {};
+            for (const [key, value] of url.searchParams) query[key] = value;
+            await mod.default(
+              { method: req.method, url: req.url, query, headers: req.headers, body: parsedBody },
+              apiRes,
+            );
           } catch (err) {
             res.statusCode = 500;
             res.setHeader('Content-Type', 'application/json');

@@ -9,7 +9,7 @@ const OPPORTUNITIES = [];
 const PEOPLE_DIRECTORY = [];
 
 export default function WorldPage() {
-  const { user, profile, showToast } = useAuth();
+  const { user, profile, showToast, blockedIds, blockedByIds } = useAuth();
   const [tab, setTab] = useState("opportunities");
   const [oppFilter, setOppFilter] = useState("All");
   const [savedOpps, setSavedOpps] = useState({});
@@ -41,10 +41,15 @@ export default function WorldPage() {
           if (data.oppId) map[data.oppId] = { docId: d.id, ...data };
         });
         setSavedOpps(map);
+        const hidden = new Set([...blockedIds, ...blockedByIds]);
         setMyEvents(
           evtSnap.docs
             .map((d) => ({ id: d.id, ...d.data() }))
-            .filter((ev) => ev.organizerId === user.uid || ev.status === "verified")
+            .filter(
+              (ev) =>
+                ev.organizerId === user.uid ||
+                (ev.status === "verified" && !hidden.has(ev.organizerId)),
+            )
         );
       } catch (err) {
         console.error(err);
@@ -53,7 +58,7 @@ export default function WorldPage() {
     return () => {
       active = false;
     };
-  }, [user]);
+  }, [user, blockedIds, blockedByIds]);
 
   const handleCreateEvent = async (e) => {
     e.preventDefault();

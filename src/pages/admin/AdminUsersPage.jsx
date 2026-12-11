@@ -1,0 +1,248 @@
+import { useEffect, useMemo, useState } from "react";
+import { collection, doc, getDocs, updateDoc } from "firebase/firestore";
+import { db } from "../../lib/firebase";
+import { useAuth } from "../../context/AuthContext";
+import AdminShell from "../../components/AdminShell";
+import Avatar from "../../components/Avatar";
+import {
+  AdminPanel,
+  EmptyRow,
+  PAGE_SIZE,
+  Pagination,
+  SearchField,
+  SelectField,
+  formatWhen,
+  usePaged,
+} from "./_ui";
+
+const SORTS = [
+  { value: "newest", label: "Newest first" },
+  { value: "name", label: "Name A–Z" },
+  { value: "xp-high", label: "XP high → low" },
+  { value: "xp-low", label: "XP low → high" },
+];
+
+function roleLabel(entry) {
+  if (entry.isSuperAdmin) return "Super admin";
+  if (entry.isAdmin) return "Admin";
+  return "Member";
+}
+
+export default function AdminUsersPage() {
+  const { isSuperAdmin, showToast } = useAuth();
+  const [users, setUsers] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [q, setQ] = useState("");
+  const [role, setRole] = useState("all");
+  const [sort, setSort] = useState("newest");
+  const [amount, setAmount] = useState(25);
+  const [busyId, setBusyId] = useState(null);
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        const snap = await getDocs(collection(db, "users"));
+        if (!active) return;
+        setUsers(
+          snap.docs.map((d) => {
+            const data = d.data();
+            return {
+              id: d.id,
+              name: data.displayName || data.email || "Unnamed member",
+              email: data.email || "",
+              xp: Number(data.xp) || 0,
+              isAdmin: Boolean(data.isAdmin),
+              isSuperAdmin: Boolean(data.isSuperAdmin),
+              createdAt: data.createdAt || "",
+              stage: data.stage || "",
+              photoURL: data.photoURL || "",
+            };
+          }),
+        );
+      } catch {
+        showToast("Could not load users.", "error");
+      } finally {
+        if (active) setLoading(false);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [showToast]);
+
+  const filtered = useMemo(() => {
+    const ql = q.trim().toLowerCase();
+    return users
+      .filter((u) => {
+        if (role === "admin" && !u.isAdmin) return false;
+        if (role === "super" && !u.isSuperAdmin) return false;
+        if (role === "member" && u.isAdmin) return false;
+        if (!ql) return true;
+        return [u.name, u.email].some((v) => v.toLowerCase().includes(ql));
+      })
+      .sort((a, b) => {
+        if (sort === "name") return a.name.localeCompare(b.name);
+        if (sort === "xp-high") return b.xp - a.xp;
+        if (sort === "xp-low") return a.xp - b.xp;
+        return String(b.createdAt).localeCompare(String(a.createdAt));
+      });
+  }, [users, q, role, sort]);
+
+  const { page, setPage, pageCount } = usePaged(filtered.length, PAGE_SIZE);
+  const rows = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+
+  const adjustXp = async (entry, sign) => {
+    const delta = Math.max(1, Math.min(10000, Math.floor(Number(amount) || 0)));
+    const nextXp = Math.max(0, entry.xp + sign * delta);
+    if (nextXp === entry.xp) {
+      showToast("XP is already at zero.", "info");
+      return;
+    }
+    setBusyId(entry.id);
+    try {
+      await updateDoc(doc(db, "users", entry.id), { xp: nextXp });
+      setUsers((prev) => prev.map((u) => (u.id === entry.id ? { ...u, xp: nextXp } : u)));
+      showToast(
+        `${sign > 0 ? "Granted" : "Reduced"} ${Math.abs(nextXp - entry.xp)} XP ${
+          sign > 0 ? "to" : "from"
+        } ${entry.name}.`,
+      );
+    } catch {
+      showToast("Could not update XP.", "error");
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  return (
+    <AdminShell
+      active="users"
+      title="Users"
+      subtitle="Search members, review activity, and adjust XP"
+    >
+      <AdminPanel
+        title={`Users (${filtered.length}${filtered.length !== users.length ? ` of ${users.length}` : ""})`}
+        description="Search by display name or email. XP can never drop below zero."
+        actions={
+          <label className="flex items-center gap-sm font-label text-label-sm cm-muted">
+            <span className="whitespace-nowrap">XP amount</span>
+            <input
+              type="number"
+              min={1}
+              max={10000}
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
+              className="w-[96px] min-h-[42px] px-sm rounded-sm cm-surface border cm-border cm-text font-label text-label-sm"
+            />
+          </label>
+        }
+      >
+        <div className="flex flex-wrap items-center gap-sm">
+          <SearchField
+            value={q}
+            onChange={(value) => {
+              setQ(value);
+              setPage(1);
+            }}
+            placeholder="Search name or email…"
+          />
+          <SelectField
+            label="Role"
+            value={role}
+            onChange={(value) => {
+              setRole(value);
+              setPage(1);
+            }}
+            options={[
+              { value: "all", label: "All" },
+              { value: "member", label: "Members" },
+              { value: "admin", label: "Admins" },
+              { value: "super", label: "Super admins" },
+            ]}
+          />
+          <SelectField label="Sort" value={sort} onChange={setSort} options={SORTS} />
+        </div>
+
+        {loading ? (
+          <EmptyRow>Loading users…</EmptyRow>
+        ) : rows.length === 0 ? (
+          <EmptyRow>
+            {users.length === 0 ? "No users yet." : "No users match these filters."}
+          </EmptyRow>
+        ) : (
+          <div className="flex flex-col gap-sm">
+            {rows.map((entry) => (
+              <div
+                key={entry.id}
+                className="p-lg rounded-sm cm-surface-2 border cm-border flex flex-wrap items-center justify-between gap-md"
+              >
+                <div className="flex items-center gap-md min-w-0">
+                  <Avatar profile={{ displayName: entry.name, photoURL: entry.photoURL }} sizeClass="w-11 h-11" />
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-sm">
+                      <p className="font-headline text-headline-sm font-bold cm-text truncate">
+                        {entry.name}
+                      </p>
+                      <span className="inline-flex items-center rounded-full border cm-border px-sm py-xs font-label text-label-sm cm-muted whitespace-nowrap">
+                        {roleLabel(entry)}
+                      </span>
+                    </div>
+                    <p className="font-body text-body-md cm-muted truncate">
+                      {entry.email || "No email on file"}
+                      {entry.stage ? ` · ${entry.stage}` : ""}
+                    </p>
+                    <p className="font-body text-label-sm cm-muted mt-xs">
+                      Joined {formatWhen(entry.createdAt)}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-md">
+                  <div className="text-right">
+                    <p className="font-label text-label-sm cm-muted">XP</p>
+                    <p className="font-headline text-headline-sm font-bold cm-text tabular-nums">
+                      {entry.xp.toLocaleString("en-IN")}
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap gap-sm">
+                    <button
+                      type="button"
+                      disabled={busyId === entry.id}
+                      onClick={() => void adjustXp(entry, 1)}
+                      className="cm-btn cm-btn-secondary !min-h-[36px] !py-xs !px-md"
+                    >
+                      Grant XP
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busyId === entry.id || entry.xp <= 0}
+                      onClick={() => void adjustXp(entry, -1)}
+                      className="cm-btn cm-btn-danger !min-h-[36px] !py-xs !px-md"
+                    >
+                      Reduce XP
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        <Pagination
+          page={page}
+          setPage={setPage}
+          pageCount={pageCount}
+          total={filtered.length}
+          pageSize={PAGE_SIZE}
+        />
+
+        {!isSuperAdmin && (
+          <p className="font-body text-label-sm cm-muted">
+            Role changes require super admin access and are managed from the role console.
+          </p>
+        )}
+      </AdminPanel>
+    </AdminShell>
+  );
+}

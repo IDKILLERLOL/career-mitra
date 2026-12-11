@@ -25,15 +25,9 @@ interface GitHubRepo {
   stargazers_count: number;
 }
 
-function getHeaders(): HeadersInit {
-  const token = import.meta.env?.VITE_GITHUB_TOKEN as string | undefined;
-  const headers: Record<string, string> = {
-    Accept: 'application/vnd.github+json',
-  };
-  if (token && token.trim()) {
-    headers.Authorization = `Bearer ${token.trim()}`;
-  }
-  return headers;
+// The GitHub token stays on the server (api/github.ts); the browser never sees it.
+function proxyUrl(path: string): string {
+  return `/api/github?path=${encodeURIComponent(path)}`;
 }
 
 export async function discoverGitHubDevelopers(params: {
@@ -45,16 +39,16 @@ export async function discoverGitHubDevelopers(params: {
   if (params.city && params.city.trim()) {
     qParts.push(`location:${params.city.trim()}`);
   }
-  const url = `https://api.github.com/search/users?q=${encodeURIComponent(qParts.join(' '))}&per_page=${params.perPage ?? 6}`;
+  const searchPath = `/search/users?q=${encodeURIComponent(qParts.join(' '))}&per_page=${params.perPage ?? 6}`;
 
   try {
-    const res = await fetch(url, { headers: getHeaders() });
+    const res = await fetch(proxyUrl(searchPath));
     if (!res.ok) {
       return {
         ok: false,
         message:
-          res.status === 403
-            ? 'GitHub API rate limit reached. Add VITE_GITHUB_TOKEN to .env for 5,000 req/hr.'
+          res.status === 403 || res.status === 429
+            ? 'GitHub API rate limit reached. Try again in a minute.'
             : `GitHub API returned ${res.status}`,
       };
     }
@@ -65,12 +59,11 @@ export async function discoverGitHubDevelopers(params: {
       logins.map(async (item): Promise<Person | null> => {
         try {
           const [uRes, rRes] = await Promise.all([
-            fetch(`https://api.github.com/users/${encodeURIComponent(item.login)}`, {
-              headers: getHeaders(),
-            }),
+            fetch(proxyUrl(`/users/${encodeURIComponent(item.login)}`)),
             fetch(
-              `https://api.github.com/users/${encodeURIComponent(item.login)}/repos?sort=stars&per_page=4`,
-              { headers: getHeaders() },
+              proxyUrl(
+                `/users/${encodeURIComponent(item.login)}/repos?sort=stars&per_page=4`,
+              ),
             ),
           ]);
           if (!uRes.ok) return null;

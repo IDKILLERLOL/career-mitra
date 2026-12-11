@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { AuthProvider, useAuth } from "./context/AuthContext";
+import { blockUser, reportUser } from "./lib/blocks";
 import AppShell from "./components/AppShell";
 import { AppProvider } from "./context/AppContext";
 import LandingPage from "./pages/LandingPage";
@@ -17,9 +18,16 @@ import { opportunityRoutes } from "@/features/opportunities/routes";
 import { networkRoutes } from "@/features/network/routes";
 import { setActiveStage } from "@/features/_shared/shellAdapter";
 import AdminPage from "./pages/AdminPage";
+import AdminCoursesPage from "./pages/admin/AdminCoursesPage";
+import AdminOpportunitiesPage from "./pages/admin/AdminOpportunitiesPage";
+import AdminUsersPage from "./pages/admin/AdminUsersPage";
+import AdminReportsPage from "./pages/admin/AdminReportsPage";
+import AdminSupportPage from "./pages/admin/AdminSupportPage";
+import NotFoundPage from "./pages/NotFoundPage";
+import VerifyEmailPage from "./pages/VerifyEmailPage";
 
 function ProtectedRoute({ children, allowOnboarding = false, adminOnly = false }) {
-  const { user, profile, loading, needsOnboarding } = useAuth();
+  const { user, loading, needsOnboarding, isAdmin } = useAuth();
 
   if (loading) {
     return (
@@ -33,21 +41,24 @@ function ProtectedRoute({ children, allowOnboarding = false, adminOnly = false }
     return <Navigate to="/login" replace />;
   }
 
+  const isPasswordUser = user.providerData?.some((provider) => provider.providerId === "password");
+  if (isPasswordUser && !user.emailVerified) {
+    return <Navigate to="/verify-email" replace />;
+  }
+
   if (needsOnboarding && !allowOnboarding) {
     return <Navigate to="/onboarding" replace />;
   }
 
   if (adminOnly) {
-    const isGoogleAccount = user.providerData?.some((provider) => provider.providerId === "google.com");
-    const isAdmin = profile?.isAdmin === true || user.email?.toLowerCase() === "i.doshi30@gmail.com";
-    if (!isGoogleAccount || !isAdmin) return <Navigate to="/app/dashboard" replace />;
+    if (!isAdmin) return <Navigate to="/app/dashboard" replace />;
   }
 
   return children;
 }
 
 function ShellBridge() {
-  const { user, profile } = useAuth();
+  const { user, profile, blockedIds, blockedByIds, refreshBlocks, showToast } = useAuth();
 
   useEffect(() => {
     const stage = profile?.stage || "student";
@@ -63,8 +74,41 @@ function ShellBridge() {
         city: profile?.city || undefined,
         skills: Array.isArray(profile?.skills) ? profile.skills : [],
       }),
+      // Safety bridge used by the typed Network feature pages, which cannot
+      // import the plain-JS auth context directly without losing types.
+      getBlockedIds: () => [...blockedIds, ...blockedByIds],
+      blockPerson: async (targetId, targetName) => {
+        if (!user) return false;
+        try {
+          await blockUser(user.uid, targetId, targetName);
+          await refreshBlocks();
+          showToast(`${targetName || "This person"} is blocked. Their content is hidden from you.`);
+          return true;
+        } catch {
+          showToast("Could not block this person. Blocks may need rules deployed.", "error");
+          return false;
+        }
+      },
+      reportPerson: async ({ targetId, targetName, reason, details }) => {
+        if (!user) return false;
+        try {
+          await reportUser({
+            reporterId: user.uid,
+            reporterEmail: profile?.email || user.email || "",
+            targetId,
+            targetName,
+            reason,
+            details,
+          });
+          showToast("Report submitted. An admin will review it.");
+          return true;
+        } catch {
+          showToast("Could not submit report. Reporting may need rules deployed.", "error");
+          return false;
+        }
+      },
     };
-  }, [user, profile]);
+  }, [user, profile, blockedIds, blockedByIds, refreshBlocks, showToast]);
 
   return null;
 }
@@ -78,6 +122,7 @@ export default function App() {
         <Routes>
           <Route path="/" element={<LandingPage />} />
           <Route path="/login" element={<LoginPage />} />
+          <Route path="/verify-email" element={<VerifyEmailPage />} />
           <Route
             path="/onboarding"
             element={
@@ -178,13 +223,27 @@ export default function App() {
           ))}
           <Route
             path="/app/admin"
-            element={
-              <ProtectedRoute adminOnly>
-                <AdminPage />
-              </ProtectedRoute>
-            }
+            element={<Navigate to="/app/admin/courses" replace />}
           />
-          <Route path="*" element={<Navigate to="/" replace />} />
+          {[
+            { path: "/app/admin/courses", element: <AdminCoursesPage /> },
+            { path: "/app/admin/opportunities", element: <AdminOpportunitiesPage /> },
+            { path: "/app/admin/users", element: <AdminUsersPage /> },
+            { path: "/app/admin/reports", element: <AdminReportsPage /> },
+            { path: "/app/admin/support", element: <AdminSupportPage /> },
+            { path: "/app/admin/roles", element: <AdminPage /> },
+          ].map((route) => (
+            <Route
+              key={route.path}
+              path={route.path}
+              element={
+                <ProtectedRoute adminOnly>
+                  {route.element}
+                </ProtectedRoute>
+              }
+            />
+          ))}
+          <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </BrowserRouter>
       </AppProvider>
