@@ -2,18 +2,21 @@ import { useEffect } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { AuthProvider, useAuth } from "./context/AuthContext";
 import AppShell from "./components/AppShell";
+import { AppProvider } from "./context/AppContext";
 import LandingPage from "./pages/LandingPage";
 import LoginPage from "./pages/LoginPage";
 import OnboardingPage from "./pages/OnboardingPage";
 import DashboardPage from "./pages/DashboardPage";
 import LearnPage from "./pages/LearnPage";
 import GoalsPage from "./pages/GoalsPage";
+import Feed from "./pages/Feed";
 import WorldPage from "./pages/WorldPage";
 import MoneyPage from "./pages/MoneyPage";
 import ProfilePage from "./pages/ProfilePage";
 import { opportunityRoutes } from "@/features/opportunities/routes";
 import { networkRoutes } from "@/features/network/routes";
 import { setActiveStage } from "@/features/_shared/shellAdapter";
+import AdminPage from "./pages/AdminPage";
 
 function ProtectedRoute({ children, allowOnboarding = false }) {
   const { user, loading, needsOnboarding } = useAuth();
@@ -63,8 +66,9 @@ function ShellBridge() {
 export default function App() {
   return (
     <AuthProvider>
-      <ShellBridge />
-      <BrowserRouter>
+      <AppProvider>
+        <ShellBridge />
+        <BrowserRouter>
         <Routes>
           <Route path="/" element={<LandingPage />} />
           <Route path="/login" element={<LoginPage />} />
@@ -97,6 +101,14 @@ export default function App() {
             element={
               <ProtectedRoute>
                 <GoalsPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/app/feed"
+            element={
+              <ProtectedRoute>
+                <Feed />
               </ProtectedRoute>
             }
           />
@@ -158,9 +170,18 @@ export default function App() {
               }
             />
           ))}
+          <Route
+            path="/app/admin"
+            element={
+              <ProtectedRoute>
+                <AdminPage />
+              </ProtectedRoute>
+            }
+          />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </BrowserRouter>
+      </AppProvider>
     </AuthProvider>
   );
 }

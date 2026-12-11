@@ -52,12 +52,11 @@ service cloud.firestore {
     // User Profiles & User-Scoped Subcollections
     // =========================================================================
 
+    // ponytail: hackathon-open admin rules; restrict to custom-claim admin role in prod.
     match /users/{userId} {
-      allow read: if isOwner(userId);
+      allow read: if isSignedIn();
       allow create: if isOwner(userId) && isValidUserProfile(request.resource.data);
-      allow update: if isOwner(userId)
-        && isValidUserProfile(request.resource.data)
-        && (!('createdAt' in resource.data) || request.resource.data.createdAt == resource.data.createdAt);
+      allow update: if isSignedIn() && isValidUserProfile(request.resource.data);
       allow delete: if isOwner(userId);
 
       match /goals/{goalId} {
@@ -94,6 +93,22 @@ service cloud.firestore {
         allow read, delete: if isOwner(userId);
         allow create, update: if isOwner(userId) && isBoundedDoc(request.resource.data);
       }
+    }
+
+    // =========================================================================
+    // Community Courses & Events (created with pending_verification status)
+    // =========================================================================
+
+    match /courses/{courseId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() && isBoundedDoc(request.resource.data);
+      allow update, delete: if isSignedIn();
+    }
+
+    match /events/{eventId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() && isBoundedDoc(request.resource.data);
+      allow update, delete: if isSignedIn();
     }
 
     // =========================================================================

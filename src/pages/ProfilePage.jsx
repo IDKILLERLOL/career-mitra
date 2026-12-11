@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
-import { NAV_META, getStage } from "../lib/stages";
+import { ACCOUNT_TYPES, NAV_META, getStage } from "../lib/stages";
 import AppShell from "../components/AppShell";
 import Avatar from "../components/Avatar";
 import LocationSelect from "../components/LocationSelect";
+import InterestPicker from "../components/InterestPicker";
 
 export default function ProfilePage() {
   const { profile, theme, setTheme, saveProfile, signOut, showToast } = useAuth();
@@ -17,73 +18,49 @@ export default function ProfilePage() {
 
   const [draft, setDraft] = useState({
     displayName: "",
+    accountType: "learner",
     country: "",
     state: "",
     city: "",
     subRole: "",
     bio: "",
-    skills: [],
+    interests: [],
     stage: "student",
   });
-  const [skillInput, setSkillInput] = useState("");
 
   useEffect(() => {
     if (!profile) return;
     setDraft({
       displayName: profile.displayName || "",
+      accountType: profile.accountType || "learner",
       country: profile.country || "",
       state: profile.state || "",
       city: profile.city || "",
       subRole: profile.subRole || "",
       bio: profile.bio || "",
-      skills: (profile.skills || []).slice(),
+      interests: (profile.interests || []).slice(),
       stage: profile.stage || "student",
     });
   }, [profile]);
 
   const currentStage = getStage(profile?.stage);
+  const currentAccountType =
+    ACCOUNT_TYPES.find((t) => t.id === (profile?.accountType || "learner")) || ACCOUNT_TYPES[0];
 
   const enterEdit = () => {
     if (!profile) return;
     setDraft({
       displayName: profile.displayName || "",
+      accountType: profile.accountType || "learner",
       country: profile.country || "",
       state: profile.state || "",
       city: profile.city || "",
       subRole: profile.subRole || "",
       bio: profile.bio || "",
-      skills: (profile.skills || []).slice(),
+      interests: (profile.interests || []).slice(),
       stage: profile.stage || "student",
     });
-    setSkillInput("");
     setEditing(true);
-  };
-
-  const addSkill = () => {
-    const parts = skillInput
-      .split(",")
-      .map((s) => s.trim())
-      .filter(Boolean);
-    if (!parts.length) return;
-
-    setDraft((prev) => {
-      const nextSkills = prev.skills.slice();
-      parts.forEach((part) => {
-        if (nextSkills.length >= 20) return;
-        if (!nextSkills.some((s) => s.toLowerCase() === part.toLowerCase())) {
-          nextSkills.push(part);
-        }
-      });
-      return { ...prev, skills: nextSkills };
-    });
-    setSkillInput("");
-  };
-
-  const removeSkill = (idx) => {
-    setDraft((prev) => ({
-      ...prev,
-      skills: prev.skills.filter((_, i) => i !== idx),
-    }));
   };
 
   const handleSave = async (e) => {
@@ -94,30 +71,17 @@ export default function ProfilePage() {
       return;
     }
 
-    let finalSkills = draft.skills.slice();
-    if (skillInput.trim()) {
-      const extra = skillInput
-        .split(",")
-        .map((s) => s.trim())
-        .filter(Boolean);
-      extra.forEach((part) => {
-        if (finalSkills.length < 20 && !finalSkills.some((s) => s.toLowerCase() === part.toLowerCase())) {
-          finalSkills.push(part);
-        }
-      });
-      setSkillInput("");
-    }
-
     setSaving(true);
     try {
       await saveProfile({
         displayName: name,
+        accountType: draft.accountType,
         country: draft.country,
         state: draft.state,
         city: draft.city,
         subRole: draft.subRole.trim(),
         bio: draft.bio.trim(),
-        skills: finalSkills.slice(0, 20),
+        interests: draft.interests.slice(0, 20),
         stage: draft.stage,
       });
       setEditing(false);
@@ -223,8 +187,8 @@ export default function ProfilePage() {
 
               <dl className="grid grid-cols-1 sm:grid-cols-2 gap-lg">
                 <div>
-                  <dt className="font-label text-label-sm cm-muted">Life stage</dt>
-                  <dd className="font-body text-body-lg cm-text mt-xs">{currentStage.label}</dd>
+                  <dt className="font-label text-label-sm cm-muted">Account type</dt>
+                  <dd className="font-body text-body-lg cm-text mt-xs">{currentAccountType.label}</dd>
                 </div>
                 <div>
                   <dt className="font-label text-label-sm cm-muted">Email</dt>
@@ -253,18 +217,43 @@ export default function ProfilePage() {
               </dl>
 
               <div className="pt-lg border-t cm-border">
-                <p className="font-label text-label-sm cm-muted mb-sm">Skills</p>
+                <p className="font-label text-label-sm cm-muted mb-sm">Interests</p>
+                {(profile?.interests || []).length ? (
+                  <ul className="flex flex-wrap gap-sm">
+                    {profile.interests.map((item) => (
+                      <li key={item} className="cm-pill">
+                        <span className="font-label text-label-md">{item}</span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="font-body text-body-md cm-muted">
+                    No interests selected yet. Edit your profile to add a few.
+                  </p>
+                )}
+              </div>
+
+              <div className="pt-lg border-t cm-border">
+                <div className="flex items-center justify-between gap-sm mb-sm">
+                  <p className="font-label text-label-sm cm-muted">Earned skills</p>
+                  <span className="font-label text-label-sm cm-muted">
+                    Earned from quizzes &amp; courses
+                  </span>
+                </div>
                 {(profile?.skills || []).length ? (
                   <ul className="flex flex-wrap gap-sm">
                     {profile.skills.map((skill) => (
-                      <li key={skill} className="cm-pill">
+                      <li key={skill} className="cm-pill cm-primary-soft cm-on-primary-soft">
+                        <span className="material-symbols-outlined text-body-lg" aria-hidden="true">
+                          verified
+                        </span>
                         <span className="font-label text-label-md">{skill}</span>
                       </li>
                     ))}
                   </ul>
                 ) : (
                   <p className="font-body text-body-md cm-muted">
-                    No skills yet. Edit your profile to add a few.
+                    Complete quizzes or certified courses in Learn to earn skills.
                   </p>
                 )}
               </div>
@@ -456,56 +445,37 @@ export default function ProfilePage() {
               </div>
 
               <div>
-                <label className="cm-label" htmlFor="field-skill-input">
-                  Skills
-                </label>
-                <div className="flex gap-sm">
-                  <input
-                    className="cm-input flex-1"
-                    id="field-skill-input"
-                    type="text"
-                    maxLength={40}
-                    placeholder="Add a skill and press Enter (e.g. Physics)"
-                    value={skillInput}
-                    onChange={(e) => setSkillInput(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" || e.key === ",") {
-                        e.preventDefault();
-                        addSkill();
-                      }
-                    }}
-                  />
-                  <button type="button" onClick={addSkill} className="cm-btn cm-btn-secondary shrink-0">
-                    Add
-                  </button>
+                <label className="cm-label">Account type</label>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-sm">
+                  {ACCOUNT_TYPES.map((t) => {
+                    const active = draft.accountType === t.id;
+                    return (
+                      <button
+                        key={t.id}
+                        type="button"
+                        onClick={() => setDraft((p) => ({ ...p, accountType: t.id }))}
+                        className={`p-md rounded-md border cm-surface text-left transition-colors ${
+                          active ? "cm-primary-soft" : ""
+                        }`}
+                        style={{
+                          borderColor: active ? "var(--primary)" : "var(--border)",
+                          borderWidth: active ? "2px" : "1px",
+                        }}
+                      >
+                        <p className="font-headline text-headline-sm font-bold cm-text">{t.label}</p>
+                        <p className="font-body text-body-md cm-muted mt-xs">{t.desc}</p>
+                      </button>
+                    );
+                  })}
                 </div>
-                <p className="font-body text-body-md cm-muted mt-xs">
-                  Add up to 20 skills, or tap a skill's × to remove it.
-                </p>
+              </div>
 
-                <div className="flex flex-wrap gap-sm mt-md" aria-live="polite">
-                  {draft.skills.length ? (
-                    draft.skills.map((skill, idx) => (
-                      <span key={`${skill}-${idx}`} className="cm-pill !pr-sm">
-                        <span className="font-label text-label-md cm-text">{skill}</span>
-                        <button
-                          type="button"
-                          onClick={() => removeSkill(idx)}
-                          aria-label={`Remove ${skill}`}
-                          className="inline-flex items-center justify-center w-6 h-6 rounded-full cm-muted hover:[color:var(--text)] hover:[background-color:var(--surface)]"
-                        >
-                          <span className="material-symbols-outlined text-body-lg" aria-hidden="true">
-                            close
-                          </span>
-                        </button>
-                      </span>
-                    ))
-                  ) : (
-                    <p className="font-body text-body-md cm-muted">
-                      No skills added yet. Type one above and press Enter.
-                    </p>
-                  )}
-                </div>
+              <div>
+                <label className="cm-label">Your interests</label>
+                <InterestPicker
+                  interests={draft.interests}
+                  onChange={(next) => setDraft((p) => ({ ...p, interests: next }))}
+                />
               </div>
 
               <div className="pt-sm border-t cm-border flex flex-col sm:flex-row gap-md">

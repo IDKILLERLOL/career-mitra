@@ -4,7 +4,7 @@ export const STAGES = [
     label: "Student",
     blurb: "Syllabus, quizzes and scholarships in one place.",
     accentVar: "--stage-student",
-    nav: ["home", "learn", "goals", "opportunities", "network"],
+    nav: ["home", "learn", "goals", "feed", "opportunities", "network"],
     detail: "Student",
   },
   {
@@ -12,7 +12,7 @@ export const STAGES = [
     label: "Young Pro",
     blurb: "First job, first salary, first big decisions.",
     accentVar: "--stage-young-pro",
-    nav: ["home", "learn", "goals", "opportunities", "network", "money"],
+    nav: ["home", "learn", "goals", "feed", "opportunities", "network", "money"],
     detail: "Young Pro",
   },
   {
@@ -20,17 +20,18 @@ export const STAGES = [
     label: "Adult",
     blurb: "Long-term goals, money and people who open doors.",
     accentVar: "--stage-adult",
-    nav: ["home", "learn", "goals", "opportunities", "network", "money"],
+    nav: ["home", "learn", "goals", "feed", "opportunities", "network", "money"],
     detail: "Adult",
   },
 ];
 
-export const BUILT = ["home", "learn", "goals", "world", "opportunities", "network", "money", "profile"];
+export const BUILT = ["home", "learn", "goals", "feed", "world", "opportunities", "network", "money", "profile"];
 
 export const NAV_META = {
   home: { label: "Home", icon: "home", href: "/app/dashboard" },
   learn: { label: "Learn", icon: "school", href: "/app/learn" },
   goals: { label: "Goals", icon: "flag", href: "/app/goals" },
+  feed: { label: "Feed", icon: "dynamic_feed", href: "/app/feed" },
   world: { label: "World", icon: "public", href: "/app/world" },
   opportunities: { label: "Opportunities", icon: "work", href: "/opportunities" },
   network: { label: "Network", icon: "hub", href: "/network" },
@@ -52,18 +53,42 @@ export function getStage(id) {
   return STAGES.find((s) => s.id === id) || STAGES[0];
 }
 
+export const PREDETERMINED_INTERESTS = [
+  "Web Development",
+  "AI & Machine Learning",
+  "Data Science",
+  "Finance & Investing",
+  "Competitive Exams",
+  "Product Design",
+  "Cybersecurity",
+  "Entrepreneurship",
+  "Physics",
+  "Biology",
+];
+
+export const ACCOUNT_TYPES = [
+  { id: "learner", label: "Learner", desc: "Explore topics, track goals, and earn skills" },
+  { id: "creator", label: "Course Creator", desc: "Submit courses for verification & publishing" },
+  { id: "organizer", label: "Event Organizer", desc: "Host hackathons & events (verified)" },
+];
+
 export function emptyProfile() {
   return {
     displayName: "",
     email: "",
     photoURL: "",
     stage: "student",
+    accountType: "learner",
     subRole: "",
+    country: "",
+    state: "",
     city: "",
     bio: "",
+    interests: [],
     skills: [],
     xp: 0,
     streak: 0,
+    lastActiveDate: "",
     theme: "light",
   };
 }
