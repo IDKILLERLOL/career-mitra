@@ -30,11 +30,8 @@ export default function AppShell({ active, headerTitle, headerSubtitle, headerRi
         className="hidden lg:flex w-60 shrink-0 cm-surface border-r cm-border flex-col justify-between p-lg sticky top-0 h-screen overflow-y-auto"
       >
         <div className="flex flex-col gap-2xl">
-          <Link to="/" className="flex items-center gap-sm px-sm">
-            <span className="material-symbols-outlined text-headline-md cm-ink" aria-hidden="true">
-              explore
-            </span>
-            <span className="font-headline text-headline-md font-bold cm-text">CareerMitra</span>
+          <Link to="/" className="flex items-center px-sm">
+            <img src="/logo.jpg" alt="CareerMitra" className="h-9 w-auto rounded-sm object-contain" />
           </Link>
 
           <nav aria-label="Primary">

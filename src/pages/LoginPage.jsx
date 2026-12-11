@@ -91,13 +91,8 @@ export default function LoginPage() {
       {/* Minimal Top Header */}
       <header className="sticky top-0 z-40 w-full h-16 cm-surface border-b cm-border">
         <div className="max-w-[1200px] mx-auto h-full px-lg md:px-2xl flex items-center justify-between">
-          <Link to="/" className="flex items-center gap-sm hover:[color:var(--primary)] transition-colors">
-            <span className="material-symbols-outlined text-headline-md cm-ink" aria-hidden="true">
-              explore
-            </span>
-            <span className="font-headline text-headline-md font-bold cm-text tracking-tight">
-              CareerMitra
-            </span>
+          <Link to="/" className="flex items-center">
+            <img src="/logo.jpg" alt="CareerMitra" className="h-10 w-auto rounded-sm object-contain" />
           </Link>
           <div className="flex items-center gap-sm">
             <button

@@ -18,13 +18,8 @@ export default function LandingPage() {
       {/* 1. Sticky Top Header */}
       <header className="sticky top-0 z-40 w-full cm-surface border-b cm-border">
         <div className="max-w-[1200px] mx-auto px-lg md:px-2xl h-16 flex items-center justify-between gap-lg">
-          <Link to="/" className="flex items-center gap-sm shrink-0">
-            <span className="material-symbols-outlined text-headline-md cm-ink" aria-hidden="true">
-              explore
-            </span>
-            <span className="font-headline text-headline-md font-bold cm-text tracking-tight">
-              CareerMitra
-            </span>
+          <Link to="/" className="flex items-center shrink-0">
+            <img src="/logo.jpg" alt="CareerMitra" className="h-10 w-auto rounded-sm object-contain" />
           </Link>
 
           <nav aria-label="Main" className="hidden md:flex items-center gap-3xl">
@@ -355,10 +350,7 @@ export default function LandingPage() {
         <div className="max-w-[1200px] mx-auto px-lg md:px-2xl py-3xl">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-lg">
             <div className="flex items-center gap-md">
-              <span className="material-symbols-outlined text-headline-md cm-ink" aria-hidden="true">
-                explore
-              </span>
-              <span className="font-headline text-headline-md font-bold cm-text">CareerMitra</span>
+              <img src="/logo.jpg" alt="CareerMitra" className="h-9 w-auto rounded-sm object-contain" />
               <span className="font-body text-body-md cm-muted">Made for India.</span>
             </div>
             <nav aria-label="Footer">
