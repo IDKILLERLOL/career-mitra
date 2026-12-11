@@ -9,7 +9,6 @@ const FILTERS = [
   { id: "opportunity", label: "Opportunity Alert" },
   { id: "quiz", label: "Quick Quiz" },
   { id: "goal_nudge", label: "Goal Nudge" },
-  { id: "trending_field", label: "Trending in Your Field" },
   { id: "saved", label: "Saved" },
 ];
 
@@ -18,7 +17,6 @@ const TYPE_LABELS = {
   opportunity: "Opportunity Alert",
   quiz: "Quick Quiz",
   goal_nudge: "Goal Nudge",
-  trending_field: "Trending in Your Field",
 };
 
 function findMatchingGoal(item, stageGoals) {
@@ -49,7 +47,6 @@ export default function Feed() {
     return item.type === activeFilter;
   });
 
-  const trending = stageItems.filter((i) => i.trending || i.type === "trending_field");
   const savedFeed = state.feedItems.filter((i) => state.savedItems.includes(i.id));
   const upvotedFeed = state.feedItems.filter((i) => state.upvotedIds.includes(i.id));
   const matchedGoalForExplain = explainItem ? findMatchingGoal(explainItem, stageGoals) : null;
@@ -61,16 +58,10 @@ export default function Feed() {
       headerSubtitle={`${stageItems.length} verified cards for ${state.lifeStage} · tailored to your active goals`}
       headerRight={
         <div className="flex items-center gap-sm">
-          <span className="inline-flex items-center gap-xs px-md py-xs rounded-full bg-success text-white font-label text-label-sm">
-            <span className="material-symbols-outlined text-label-md" aria-hidden="true">
-              verified
-            </span>
-            <span>No clickbait</span>
-          </span>
           <button
             type="button"
             onClick={() => setIsDigestOpen(true)}
-            className="min-h-5xl px-lg rounded-sm cm-primary font-label text-label-md inline-flex items-center gap-sm"
+            className="min-h-5xl px-xl rounded-full cm-primary cm-on-primary font-label text-label-md inline-flex items-center gap-sm shadow-sm hover:scale-[1.02] transition-transform"
           >
             <span className="material-symbols-outlined text-headline-md" aria-hidden="true">
               summarize
@@ -89,8 +80,8 @@ export default function Feed() {
               onClick={() => setActiveFilter(f.id)}
               className={`min-h-5xl px-md rounded-sm font-label text-label-sm ${
                 activeFilter === f.id
-                  ? "bg-light-primary text-light-on-primary"
-                  : "bg-light-surface border border-light-border text-light-text hover:border-light-primary"
+                  ? "cm-primary cm-on-primary border-2 cm-border font-semibold"
+                  : "cm-surface border cm-border cm-text hover:cm-primary-soft"
               }`}
             >
               {f.label}
@@ -108,8 +99,7 @@ export default function Feed() {
                 </span>
                 <p className="font-headline text-headline-md text-light-text">No feed items loaded yet</p>
                 <p className="font-body text-body-md text-light-text-muted">
-                  Connect an external dataset via <code>hydrateDataset()</code> in <code>src/data/schemas.js</code> to
-                  populate your {state.lifeStage} stream.
+                  Your personalised stream will appear here as new verified opportunities and learning cards arrive.
                 </p>
               </div>
             ) : (
@@ -117,7 +107,7 @@ export default function Feed() {
                 const isSaved = state.savedItems.includes(item.id);
                 const isUpvoted = state.upvotedIds.includes(item.id);
                 const matchedGoal = findMatchingGoal(item, stageGoals);
-                const canExplain = item.type === "article" || item.type === "trending_field";
+                const canExplain = item.type === "article";
 
                 return (
                   <article
@@ -211,24 +201,6 @@ export default function Feed() {
             )}
           </div>
 
-          {/* Trending Sidebar */}
-          <aside className="bg-light-surface border border-light-border rounded-md p-xl flex flex-col gap-lg shadow-sm">
-            <h2 className="font-headline text-headline-md text-light-text">Trending in Your Field</h2>
-            {trending.length > 0 ? (
-              <ul className="flex flex-col gap-md">
-                {trending.slice(0, 4).map((t) => (
-                  <li key={t.id} className="p-md rounded-md bg-light-bg border border-light-border">
-                    <p className="font-label text-label-sm text-light-primary">{t.credibilityTier}</p>
-                    <p className="font-body text-body-md text-light-text mt-xs">{t.title}</p>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="font-body text-body-md text-light-text-muted">
-                No trending items yet. Connect an external feed dataset to populate.
-              </p>
-            )}
-          </aside>
         </div>
       </main>
 
@@ -285,19 +257,20 @@ export default function Feed() {
 
       {/* Weekly Digest Modal */}
       {isDigestOpen && (
-        <div className="fixed inset-0 z-50 bg-light-text/40 flex items-center justify-center p-lg overflow-y-auto">
-          <div className="bg-light-surface border border-light-border rounded-md p-2xl max-w-xl w-full shadow-lg flex flex-col gap-lg my-auto">
+        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-lg overflow-y-auto" role="dialog" aria-modal="true" aria-labelledby="weekly-digest-title">
+          <div className="cm-surface cm-text border cm-border rounded-xl p-2xl max-w-xl w-full max-h-[min(720px,calc(100vh-32px))] overflow-y-auto shadow-xl flex flex-col gap-lg my-auto">
             <div className="flex items-center justify-between">
               <div>
-                <h2 className="font-headline text-headline-md text-light-text">Weekly Digest</h2>
-                <p className="font-body text-body-md text-light-text-muted">
+                <p className="font-label text-label-sm uppercase tracking-wider cm-ink">Your week at a glance</p>
+                <h2 id="weekly-digest-title" className="font-headline text-headline-lg cm-text">Weekly Digest</h2>
+                <p className="font-body text-body-md cm-muted">
                   {state.lifeStage} stage · {savedFeed.length} saved · {upvotedFeed.length} upvoted
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setIsDigestOpen(false)}
-                className="min-h-5xl min-w-5xl rounded-full hover:bg-light-surface-2 inline-flex items-center justify-center"
+                className="min-h-5xl min-w-5xl rounded-full hover:cm-surface-2 inline-flex items-center justify-center cm-text"
               >
                 <span className="material-symbols-outlined text-headline-md" aria-hidden="true">
                   close
@@ -305,41 +278,41 @@ export default function Feed() {
               </button>
             </div>
             <div>
-              <h3 className="font-headline text-headline-sm text-light-text mb-xs">
+              <h3 className="font-headline text-headline-sm cm-text mb-xs">
                 Top Saved Items ({savedFeed.length})
               </h3>
               {savedFeed.length > 0 ? (
                 <div className="flex flex-col gap-xs">
                   {savedFeed.map((i) => (
-                    <div key={i.id} className="p-md rounded-sm bg-light-bg border border-light-border">
-                      <p className="font-label text-label-sm text-light-primary">
+                    <div key={i.id} className="p-md rounded-sm cm-surface-2 border cm-border">
+                      <p className="font-label text-label-sm cm-ink">
                         {i.credibilityTier} · {i.source}
                       </p>
-                      <p className="font-body text-body-md text-light-text">{i.title}</p>
+                      <p className="font-body text-body-md cm-text">{i.title}</p>
                     </div>
                   ))}
                 </div>
               ) : (
-                <p className="font-body text-body-md text-light-text-muted">No saved feed articles yet.</p>
+                <p className="font-body text-body-md cm-muted">No saved feed articles yet.</p>
               )}
             </div>
             <div className="pt-md border-t border-light-border">
-              <h3 className="font-headline text-headline-sm text-light-text mb-xs">
+              <h3 className="font-headline text-headline-sm cm-text mb-xs">
                 Top Upvoted Items ({upvotedFeed.length})
               </h3>
               {upvotedFeed.length > 0 ? (
                 <div className="flex flex-col gap-xs">
                   {upvotedFeed.map((i) => (
-                    <div key={i.id} className="p-md rounded-sm bg-light-bg border border-light-border">
-                      <p className="font-label text-label-sm text-light-primary">
+                    <div key={i.id} className="p-md rounded-sm cm-surface-2 border cm-border">
+                      <p className="font-label text-label-sm cm-ink">
                         {i.credibilityTier} · {i.source}
                       </p>
-                      <p className="font-body text-body-md text-light-text">{i.title}</p>
+                      <p className="font-body text-body-md cm-text">{i.title}</p>
                     </div>
                   ))}
                 </div>
               ) : (
-                <p className="font-body text-body-md text-light-text-muted">
+                <p className="font-body text-body-md cm-muted">
                   Upvote cards to train your weekly digest.
                 </p>
               )}

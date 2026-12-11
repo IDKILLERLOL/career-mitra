@@ -58,7 +58,6 @@ export default function GoalsPage() {
   const [goals, setGoals] = useState([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState("All");
-  const [showArchived, setShowArchived] = useState(false);
 
   const [title, setTitle] = useState("");
   const [category, setCategory] = useState("Learning");
@@ -147,8 +146,7 @@ export default function GoalsPage() {
   };
 
   const visibleGoals = goals.filter((g) => {
-    const isDone = (g.progress || 0) >= 100;
-    if (showArchived !== isDone) return false;
+    if ((g.progress || 0) >= 100) return false;
     if (filter !== "All" && g.category !== filter) return false;
     return true;
   });
@@ -158,18 +156,10 @@ export default function GoalsPage() {
       active="goals"
       headerTitle="Goals"
       headerSubtitle="Break big milestones into calm weekly steps"
-      headerRight={
-        <button
-          type="button"
-          onClick={() => setShowArchived((p) => !p)}
-          className="cm-btn cm-btn-secondary"
-        >
-          {showArchived ? "Active goals" : "Archive"}
-        </button>
-      }
+      headerRight={null}
     >
       {/* Create Goal */}
-      {!showArchived && (
+      {(
         <section className="cm-card cm-shadow-1 p-2xl">
           <h2 className="font-headline text-headline-md font-bold cm-text mb-md">Create a goal</h2>
           <form onSubmit={handleCreate} className="grid grid-cols-1 md:grid-cols-4 gap-md items-end">
@@ -249,9 +239,7 @@ export default function GoalsPage() {
       ) : visibleGoals.length === 0 ? (
         <div className="cm-card p-3xl text-center">
           <p className="font-body text-body-lg cm-muted">
-            {showArchived
-              ? "No completed goals in your archive yet."
-              : "No active goals here yet. Create one above to get started."}
+            No active goals here yet. Create one above to get started.
           </p>
         </div>
       ) : (

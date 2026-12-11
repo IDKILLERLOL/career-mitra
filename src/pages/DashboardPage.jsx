@@ -30,8 +30,6 @@ export default function DashboardPage() {
   const [goalDeadline, setGoalDeadline] = useState("");
   const [savingGoal, setSavingGoal] = useState(false);
 
-  const [showSearch, setShowSearch] = useState(false);
-  const [searchQuery, setSearchQuery] = useState("");
   const [showNotifs, setShowNotifs] = useState(false);
 
   const stage = getStage(profile?.stage);
@@ -140,54 +138,13 @@ export default function DashboardPage() {
     { label: "Choose your life stage", done: Boolean(profile?.stage) },
     { label: "Add what you are studying or doing", done: Boolean((profile?.subRole || "").trim()) },
     { label: "Add your location", done: Boolean((profile?.city || "").trim()) },
-    { label: "List at least 3 skills", done: (profile?.skills || []).length >= 3 },
+    { label: "Add 3 interests", done: (profile?.interests || []).length >= 3 },
   ];
   const doneCount = checks.filter((c) => c.done).length;
   const pct = Math.round((doneCount / checks.length) * 100);
   const complete = pct === 100;
 
   const activeGoals = goals.filter((g) => (g.progress || 0) < 100);
-  const qLower = searchQuery.trim().toLowerCase();
-  const filteredGoals = qLower
-    ? goals.filter(
-        (g) =>
-          g.title.toLowerCase().includes(qLower) ||
-          (g.category || "").toLowerCase().includes(qLower)
-      )
-    : [];
-  const filteredSkills = qLower
-    ? (profile?.skills || []).filter((s) => s.toLowerCase().includes(qLower))
-    : [];
-
-  const activityItems = [];
-  if (goals.length > 0) {
-    activityItems.push({
-      icon: "flag",
-      text: `Added goal "${goals[0].title}"`,
-      when: relativeDate(goals[0].createdAt),
-    });
-  }
-  if (profile?.updatedAt) {
-    activityItems.push({
-      icon: "edit",
-      text: "Updated your profile",
-      when: relativeDate(profile.updatedAt),
-    });
-  }
-  if ((profile?.skills || []).length) {
-    activityItems.push({
-      icon: "workspace_premium",
-      text: `Listed ${profile.skills.length} skills`,
-      when: profile?.updatedAt ? relativeDate(profile.updatedAt) : "Recently",
-    });
-  }
-  if (profile?.createdAt) {
-    activityItems.push({
-      icon: "person_add",
-      text: "Joined CareerMitra",
-      when: relativeDate(profile.createdAt),
-    });
-  }
 
   return (
     <AppShell
@@ -196,24 +153,6 @@ export default function DashboardPage() {
       headerSubtitle={subtitle}
       headerRight={
         <>
-          <button
-            type="button"
-            onClick={() => {
-              setShowSearch((p) => !p);
-              setShowNotifs(false);
-            }}
-            className="hidden md:inline-flex items-center gap-md min-h-5xl px-lg rounded-sm cm-surface-2 border cm-border cm-muted hover:[color:var(--text)]"
-            aria-label="Search"
-          >
-            <span className="material-symbols-outlined text-headline-md" aria-hidden="true">
-              search
-            </span>
-            <span className="font-body text-body-md">Search</span>
-            <span className="font-label text-label-sm cm-surface border cm-border px-sm py-xs rounded-sm">
-              ⌘K
-            </span>
-          </button>
-
           <button
             type="button"
             onClick={() => {
@@ -240,56 +179,6 @@ export default function DashboardPage() {
         </>
       }
     >
-      {/* Search Bar */}
-      {showSearch && (
-        <div className="cm-card cm-shadow-1 p-lg flex flex-col gap-md">
-          <div className="flex items-center gap-sm">
-            <span className="material-symbols-outlined text-headline-md cm-muted" aria-hidden="true">
-              search
-            </span>
-            <input
-              type="text"
-              autoFocus
-              className="cm-input flex-1"
-              placeholder="Search your goals or skills…"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-            />
-            <button
-              type="button"
-              onClick={() => {
-                setShowSearch(false);
-                setSearchQuery("");
-              }}
-              className="cm-btn cm-btn-ghost"
-            >
-              Close
-            </button>
-          </div>
-          {qLower && (
-            <div className="flex flex-col gap-sm pt-sm border-t cm-border">
-              {filteredGoals.length === 0 && filteredSkills.length === 0 ? (
-                <p className="font-body text-body-md cm-muted">No matches for "{searchQuery}".</p>
-              ) : (
-                <>
-                  {filteredGoals.map((g) => (
-                    <div key={g.id} className="flex items-center justify-between text-body-md cm-text">
-                      <span>Goal: {g.title}</span>
-                      <span className="font-mono text-label-sm cm-muted">{g.progress || 0}%</span>
-                    </div>
-                  ))}
-                  {filteredSkills.map((s) => (
-                    <div key={s} className="text-body-md cm-text">
-                      Skill: {s}
-                    </div>
-                  ))}
-                </>
-              )}
-            </div>
-          )}
-        </div>
-      )}
-
       {/* Notifications Panel */}
       {showNotifs && (
         <div className="cm-card cm-shadow-1 p-lg flex flex-col gap-sm">
@@ -322,16 +211,18 @@ export default function DashboardPage() {
         <div
           role="tablist"
           aria-label="Home view"
-          className="grid grid-cols-2 p-xs rounded-full cm-surface-2 border cm-border"
+          className="relative grid grid-cols-2 p-xs rounded-full cm-surface-2 border cm-border overflow-hidden"
         >
+          <span
+            aria-hidden="true"
+            className={`cm-liquid-thumb ${tab === "for-you" ? "cm-liquid-thumb-right" : ""}`}
+          />
           <button
             role="tab"
             type="button"
             aria-selected={tab === "today"}
             onClick={() => setTab("today")}
-            className={`min-h-5xl rounded-full font-label text-label-lg ${
-              tab === "today" ? "cm-surface cm-text border cm-border cm-shadow-1" : "cm-muted"
-            }`}
+            className="relative z-10 min-h-5xl rounded-full font-label text-label-lg cm-text"
           >
             Today
           </button>
@@ -340,9 +231,7 @@ export default function DashboardPage() {
             type="button"
             aria-selected={tab === "for-you"}
             onClick={() => setTab("for-you")}
-            className={`min-h-5xl rounded-full font-label text-label-lg ${
-              tab === "for-you" ? "cm-surface cm-text border cm-border cm-shadow-1" : "cm-muted"
-            }`}
+            className="relative z-10 min-h-5xl rounded-full font-label text-label-lg cm-text"
           >
             For You
           </button>
@@ -350,7 +239,7 @@ export default function DashboardPage() {
       </div>
 
       {tab === "today" ? (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-2xl items-start">
+        <div key="today-view" className="grid grid-cols-1 lg:grid-cols-3 gap-2xl items-start">
           <div className="lg:col-span-2 flex flex-col gap-2xl">
             {/* Your Day */}
             <section className="cm-card cm-shadow-1 p-2xl flex flex-col gap-lg">
@@ -451,9 +340,6 @@ export default function DashboardPage() {
                 </div>
               )}
 
-              <p className="font-label text-label-sm cm-muted text-center">
-                You are on the {stage.label} plan. {stage.blurb}
-              </p>
             </section>
 
             {/* Quick stats */}
@@ -648,57 +534,10 @@ export default function DashboardPage() {
               </div>
             </section>
 
-            <section className="flex flex-col gap-md">
-              <div className="flex items-center justify-between gap-md">
-                <h2 className="font-headline text-headline-md cm-text">Your skills</h2>
-                <Link to="/app/profile?edit=1" className="font-label text-label-md cm-ink">
-                  Edit
-                </Link>
-              </div>
-              <div className="cm-card p-lg">
-                {(profile?.skills || []).length ? (
-                  <ul className="flex flex-wrap gap-sm">
-                    {profile.skills.map((skill) => (
-                      <li key={skill} className="cm-pill">
-                        <span className="font-label text-label-md">{skill}</span>
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p className="font-body text-body-md cm-muted">
-                    No skills added yet. Add them so CareerMitra can match you to the right
-                    opportunities.
-                  </p>
-                )}
-              </div>
-            </section>
-
-            <section className="flex flex-col gap-md">
-              <h2 className="font-headline text-headline-md cm-text">Recent activity</h2>
-              <div className="cm-card divide-y" style={{ "--tw-divide-opacity": 1 }}>
-                {activityItems.length === 0 ? (
-                  <div className="p-lg">
-                    <p className="font-body text-body-md cm-muted">No activity yet.</p>
-                  </div>
-                ) : (
-                  activityItems.map((item) => (
-                    <div key={item.text} className="p-lg flex items-center justify-between gap-md">
-                      <div className="flex items-center gap-md min-w-0">
-                        <span className="material-symbols-outlined text-headline-md cm-ink shrink-0" aria-hidden="true">
-                          {item.icon}
-                        </span>
-                        <span className="font-body text-body-md cm-text truncate">{item.text}</span>
-                      </div>
-                      <span className="font-label text-label-sm cm-muted shrink-0">{item.when}</span>
-                    </div>
-                  ))
-                )}
-              </div>
-            </section>
           </div>
         </div>
       ) : (
-        <div className="flex flex-col gap-lg">
+        <div key="for-you-view" className="flex flex-col gap-lg">
           <div className="cm-card p-2xl flex flex-col gap-lg">
             <div className="flex items-center justify-between gap-md flex-wrap">
               <div>

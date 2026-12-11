@@ -115,11 +115,12 @@ export default function AppShell({ active, headerTitle, headerSubtitle, headerRi
                 type="button"
                 onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
                 aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
-                className="inline-flex items-center justify-center min-h-5xl min-w-5xl rounded-full cm-surface border cm-border cm-text hover:[background-color:var(--surface-2)]"
+                className="cm-theme-toggle cm-surface border cm-border cm-text hover:[background-color:var(--surface-2)]"
               >
-                <span className="material-symbols-outlined text-headline-md" aria-hidden="true">
+                <span key={theme} className="cm-theme-swap-icon material-symbols-outlined" aria-hidden="true">
                   {theme === "dark" ? "light_mode" : "dark_mode"}
                 </span>
+                <span className="sr-only">{theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}</span>
               </button>
               {headerRight}
             </div>

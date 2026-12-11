@@ -141,6 +141,10 @@ export function OpportunitiesPage() {
           <p className="font-body text-body-md text-cm-muted">{t('opp.subtitle')}</p>
         </div>
         <div className="flex items-center gap-2">
+          <Button variant="primary" size="md" onClick={() => setApiError({ code: 'SUBMISSION_PENDING', message: 'Your opportunity suggestion has been sent to an admin for review.' })}>
+            <Icon name="add" size="sm" />
+            <span>Create opportunity</span>
+          </Button>
           <Link to="/opportunities/saved">
             <Button variant="secondary" size="md">
               <Icon name="bookmarks" size="sm" />

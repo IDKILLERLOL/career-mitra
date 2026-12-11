@@ -68,15 +68,9 @@ export default function LandingPage() {
         <section className="cm-surface border-b cm-border">
           <div className="max-w-[1200px] mx-auto px-lg md:px-2xl py-4xl md:py-6xl">
             <div className="max-w-[68ch] flex flex-col gap-xl">
-              <span className="cm-pill self-start">
-                <span className="cm-dot cm-stage-student" aria-hidden="true" />
-                <span className="font-label text-label-md font-semibold cm-text">
-                  Built for every stage of life
-                </span>
-              </span>
-
-              <h1 className="font-headline text-display-lg-mobile md:text-[44px] md:leading-[50px] font-extrabold cm-text tracking-tight">
-                One companion that grows with you.
+              <h1 className="font-headline text-display-lg-mobile md:text-[64px] md:leading-[68px] font-extrabold cm-text tracking-tight">
+                <span className="block">CareerMitra</span>
+                <span className="block mt-sm">grows with you.</span>
               </h1>
 
               <p className="font-body text-body-lg cm-muted max-w-[54ch]">
@@ -97,12 +91,6 @@ export default function LandingPage() {
                 </a>
               </div>
 
-              <p className="font-body text-body-md cm-muted flex items-center gap-sm">
-                <span className="material-symbols-outlined text-headline-md cm-success-ink" aria-hidden="true">
-                  verified_user
-                </span>
-                <span>Sign in with Google. No card, no ads, nothing to install.</span>
-              </p>
             </div>
           </div>
         </section>

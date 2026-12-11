@@ -32,7 +32,7 @@ export default function ProfilePage() {
     if (!profile) return;
     setDraft({
       displayName: profile.displayName || "",
-      accountType: profile.accountType || "learner",
+      accountType: "learner",
       country: profile.country || "",
       state: profile.state || "",
       city: profile.city || "",
@@ -75,7 +75,7 @@ export default function ProfilePage() {
     try {
       await saveProfile({
         displayName: name,
-        accountType: draft.accountType,
+        accountType: "learner",
         country: draft.country,
         state: draft.state,
         city: draft.city,
@@ -444,7 +444,7 @@ export default function ProfilePage() {
                 />
               </div>
 
-              <div>
+              <div className="hidden">
                 <label className="cm-label">Account type</label>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-sm">
                   {ACCOUNT_TYPES.map((t) => {

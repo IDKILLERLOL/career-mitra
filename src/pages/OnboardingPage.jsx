@@ -21,7 +21,7 @@ export default function OnboardingPage() {
   useEffect(() => {
     if (profile) {
       setDisplayName(profile.displayName || user?.displayName || "");
-      setAccountType(profile.accountType || "learner");
+      setAccountType("learner");
       setCountry(profile.country || "");
       setStateName(profile.state || "");
       setCity(profile.city || "");
@@ -60,7 +60,7 @@ export default function OnboardingPage() {
     try {
       await saveProfile({
         displayName: name,
-        accountType,
+        accountType: "learner",
         country,
         state: stateName,
         city,
@@ -159,7 +159,7 @@ export default function OnboardingPage() {
               />
             </div>
 
-            <div>
+            <div className="hidden">
               <label className="cm-label">Account type</label>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-sm">
                 {ACCOUNT_TYPES.map((t) => {
