@@ -17,7 +17,9 @@ Thumbs.db
 *.swp
 *.swo
 
-# Node / Vite
+# Build & Dependencies
 node_modules/
 dist/
 .vite/
+.firebase/
+.vercel/

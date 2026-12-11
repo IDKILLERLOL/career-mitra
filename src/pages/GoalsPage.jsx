@@ -21,12 +21,12 @@ function suggestSteps(title, category) {
     return {
       steps: [
         `Set a monthly target for "${title}"`,
-        "Log all fixed bills and subscriptions in Money",
+        "Log all fixed bills and subscriptions in Finance",
         "Review savings pace at the end of each week",
       ],
       tip: "Automating a small transfer on payday is usually faster and cheaper than relying on leftover cash.",
-      linkTo: "/app/money",
-      linkLabel: "Open Money tracker",
+      linkTo: "/app/finance",
+      linkLabel: "Open Finance tracker",
     };
   }
   if (category === "Career") {

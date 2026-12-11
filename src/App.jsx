@@ -1,5 +1,7 @@
+import { useEffect } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { AuthProvider, useAuth } from "./context/AuthContext";
+import AppShell from "./components/AppShell";
 import { AppProvider } from "./context/AppContext";
 import LandingPage from "./pages/LandingPage";
 import LoginPage from "./pages/LoginPage";
@@ -9,8 +11,11 @@ import LearnPage from "./pages/LearnPage";
 import GoalsPage from "./pages/GoalsPage";
 import Feed from "./pages/Feed";
 import WorldPage from "./pages/WorldPage";
-import MoneyPage from "./pages/MoneyPage";
+import FinancePage from "./components/finance/FinancePage";
 import ProfilePage from "./pages/ProfilePage";
+import { opportunityRoutes } from "@/features/opportunities/routes";
+import { networkRoutes } from "@/features/network/routes";
+import { setActiveStage } from "@/features/_shared/shellAdapter";
 import AdminPage from "./pages/AdminPage";
 
 function ProtectedRoute({ children, allowOnboarding = false }) {
@@ -35,10 +40,34 @@ function ProtectedRoute({ children, allowOnboarding = false }) {
   return children;
 }
 
+function ShellBridge() {
+  const { user, profile } = useAuth();
+
+  useEffect(() => {
+    const stage = profile?.stage || "student";
+    void setActiveStage(stage);
+
+    window.__cm = {
+      ...(window.__cm || {}),
+      getUserSignals: async () => ({
+        id: user?.uid || "me",
+        name: profile?.displayName || user?.displayName || "You",
+        email: profile?.email || user?.email || "",
+        stage,
+        city: profile?.city || undefined,
+        skills: Array.isArray(profile?.skills) ? profile.skills : [],
+      }),
+    };
+  }, [user, profile]);
+
+  return null;
+}
+
 export default function App() {
   return (
     <AuthProvider>
       <AppProvider>
+        <ShellBridge />
         <BrowserRouter>
         <Routes>
           <Route path="/" element={<LandingPage />} />
@@ -92,10 +121,10 @@ export default function App() {
             }
           />
           <Route
-            path="/app/money"
+            path="/app/finance"
             element={
               <ProtectedRoute>
-                <MoneyPage />
+                <FinancePage />
               </ProtectedRoute>
             }
           />
@@ -107,6 +136,40 @@ export default function App() {
               </ProtectedRoute>
             }
           />
+          {opportunityRoutes.map((route) => (
+            <Route
+              key={route.path}
+              path={route.path}
+              element={
+                <ProtectedRoute>
+                  <AppShell
+                    active="opportunities"
+                    headerTitle="Opportunities"
+                    headerSubtitle="Scholarships, internships, jobs, and financial products matched to your stage"
+                  >
+                    {route.element}
+                  </AppShell>
+                </ProtectedRoute>
+              }
+            />
+          ))}
+          {networkRoutes.map((route) => (
+            <Route
+              key={route.path}
+              path={route.path}
+              element={
+                <ProtectedRoute>
+                  <AppShell
+                    active="network"
+                    headerTitle="Network"
+                    headerSubtitle="Mentors, peers, collaborations, and your 3D connection map"
+                  >
+                    {route.element}
+                  </AppShell>
+                </ProtectedRoute>
+              }
+            />
+          ))}
           <Route
             path="/app/admin"
             element={

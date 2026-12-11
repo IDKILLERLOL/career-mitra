@@ -1,0 +1,90 @@
+/* Career Mitra Semantic Design Tokens — Light, Dark, Bold High-Contrast */
+
+:root,
+[data-theme='light'] {
+  --cm-bg: #F7F8FB;
+  --cm-surface: #FFFFFF;
+  --cm-surface-2: #F1F3F9;
+  --cm-border: #E3E7F0;
+  --cm-text: #0F172A;
+  --cm-text-muted: #5B6577;
+  --cm-primary: #4338CA;
+  --cm-on-primary: #FFFFFF;
+  --cm-primary-hover: #3730A3;
+  --cm-primary-soft: #EEF0FF;
+  --cm-on-primary-soft: #4338CA;
+  --cm-focus: #4338CA;
+  --cm-border-width: 1px;
+  --cm-focus-width: 2px;
+  --cm-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+}
+
+[data-theme='dark'] {
+  --cm-bg: #0B0F19;
+  --cm-surface: #141A26;
+  --cm-surface-2: #1D2534;
+  --cm-border: #27303F;
+  --cm-text: #F1F5F9;
+  --cm-text-muted: #94A3B8;
+  --cm-primary: #818CF8;
+  --cm-on-primary: #0B0F19;
+  --cm-primary-hover: #A5B4FC;
+  --cm-primary-soft: #1E2140;
+  --cm-on-primary-soft: #A5B4FC;
+  --cm-focus: #A5B4FC;
+  --cm-border-width: 1px;
+  --cm-focus-width: 2px;
+  --cm-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+}
+
+[data-theme='bold'] {
+  --cm-bg: #000000;
+  --cm-surface: #000000;
+  --cm-surface-2: #111111;
+  --cm-border: #FFFFFF;
+  --cm-text: #FFFFFF;
+  --cm-text-muted: #E2E8F0;
+  --cm-primary: #A5B4FC;
+  --cm-on-primary: #000000;
+  --cm-primary-hover: #C7D2FE;
+  --cm-primary-soft: #1E1B4B;
+  --cm-on-primary-soft: #FFFFFF;
+  --cm-focus: #FFFFFF;
+  --cm-border-width: 2px;
+  --cm-focus-width: 4px;
+  --cm-shadow: none;
+}
+
+.cm-theme-scope {
+  background-color: var(--cm-bg);
+  color: var(--cm-text);
+}
+
+[data-theme='bold'] .cm-card,
+[data-theme='bold'] .cm-border {
+  border-width: 2px !important;
+  box-shadow: none !important;
+}
+
+.cm-focus-ring:focus-visible {
+  outline: var(--cm-focus-width) solid var(--cm-focus);
+  outline-offset: 2px;
+}
+
+.material-symbols-outlined {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  line-height: 1 !important;
+  box-sizing: content-box;
+  overflow: hidden;
+  white-space: nowrap;
+  direction: ltr;
+  vertical-align: middle;
+}
+
+/* Indic script safety: prevent tight tracking or forced uppercase */
+:lang(hi) {
+  letter-spacing: normal !important;
+  text-transform: none !important;
+}
