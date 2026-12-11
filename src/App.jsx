@@ -9,6 +9,7 @@ import GoalsPage from "./pages/GoalsPage";
 import WorldPage from "./pages/WorldPage";
 import MoneyPage from "./pages/MoneyPage";
 import ProfilePage from "./pages/ProfilePage";
+import AdminPage from "./pages/AdminPage";
 
 function ProtectedRoute({ children, allowOnboarding = false }) {
   const { user, loading, needsOnboarding } = useAuth();
@@ -92,6 +93,14 @@ export default function App() {
             element={
               <ProtectedRoute>
                 <ProfilePage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/app/admin"
+            element={
+              <ProtectedRoute>
+                <AdminPage />
               </ProtectedRoute>
             }
           />
