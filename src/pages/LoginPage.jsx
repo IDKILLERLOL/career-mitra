@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import { allowRateLimitedAction } from "../lib/rateLimit";
 
 function friendlyError(err) {
   const code = err?.code || "";
@@ -49,6 +50,10 @@ export default function LoginPage() {
 
   const handleGoogleSignIn = async () => {
     setError("");
+    if (!allowRateLimitedAction("login", 5, 5 * 60_000)) {
+      setError("Too many sign-in attempts. Please wait a few minutes and try again.");
+      return;
+    }
     setBusy(true);
     try {
       await signIn();
@@ -61,6 +66,10 @@ export default function LoginPage() {
   const handleEmailSubmit = async (e) => {
     e.preventDefault();
     setError("");
+    if (!allowRateLimitedAction("login", 5, 5 * 60_000)) {
+      setError("Too many sign-in attempts. Please wait a few minutes and try again.");
+      return;
+    }
     if (mode === "signup" && !name.trim()) {
       setError("Please enter your name.");
       return;
@@ -84,14 +93,10 @@ export default function LoginPage() {
 
   return (
     <div className="cm-bg cm-text font-body antialiased min-h-screen flex flex-col">
-      <a className="cm-skip" href="#main">
-        Skip to content
-      </a>
-
       {/* Minimal Top Header */}
       <header className="sticky top-0 z-40 w-full h-16 cm-surface border-b cm-border">
         <div className="max-w-[1200px] mx-auto h-full px-lg md:px-2xl flex items-center justify-between">
-          <Link to="/" className="flex items-center">
+          <Link to="/" className="cm-logo-link flex items-center">
             <img src="/logo.jpg" alt="CareerMitra" className="h-10 w-auto rounded-sm object-contain" />
           </Link>
           <div className="flex items-center gap-sm">
@@ -99,7 +104,7 @@ export default function LoginPage() {
               type="button"
               onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
               aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
-              className="inline-flex items-center justify-center min-h-[48px] min-w-[48px] rounded-sm cm-surface border cm-border cm-text hover:[background-color:var(--surface-2)]"
+              className="cm-theme-toggle cm-surface border cm-border cm-text"
             >
               <span className="material-symbols-outlined text-headline-md" aria-hidden="true">
                 {theme === "dark" ? "light_mode" : "dark_mode"}

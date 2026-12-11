@@ -57,6 +57,7 @@ import {
   toggleTaxReminder,
 } from "../../services/finance/taxService";
 import { formatDateLabel, formatINR } from "../../services/finance/financeConstants";
+import { downloadFinanceXlsx } from "../../services/finance/exportXlsx";
 
 const TABS = [
   "Overview",
@@ -136,6 +137,14 @@ export default function FinancePage() {
 
   const headerActions = (
     <div className="flex items-center gap-sm">
+      <button
+        type="button"
+        onClick={() => downloadFinanceXlsx(transactions)}
+        className="cm-btn cm-btn-secondary !min-h-10 !px-md !py-sm !text-label-md"
+      >
+        <span className="material-symbols-outlined text-headline-md" aria-hidden="true">download</span>
+        <span className="hidden sm:inline">Export XLSX</span>
+      </button>
       <button
         type="button"
         onClick={() => setIsCsvModalOpen(true)}

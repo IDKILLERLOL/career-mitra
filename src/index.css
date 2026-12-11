@@ -9,35 +9,116 @@ html, body, #root {
   padding: 0;
 }
 
-/* Keep the desktop rail content aligned to its left edge. */
-aside[aria-label="Navigation"] {
-  padding-left: 12px !important;
-  padding-right: 12px !important;
-  align-items: flex-start !important;
+body {
+  display: block !important;
+  position: static !important;
+  overflow-x: hidden;
 }
-aside[aria-label="Navigation"] > div,
-aside[aria-label="Navigation"] > div > nav,
-aside[aria-label="Navigation"] > div > a,
-aside[aria-label="Navigation"] > a,
-aside[aria-label="Navigation"] nav ul,
-aside[aria-label="Navigation"] nav li,
-aside[aria-label="Navigation"] nav a,
-aside[aria-label="Navigation"] nav button {
+
+#root {
+  display: block !important;
+  position: static !important;
+  inset: auto !important;
+  min-height: 100vh;
+  margin: 0 !important;
+  padding: 0 !important;
+  transform: none !important;
+}
+
+html,
+body {
+  min-height: 100%;
+}
+
+/* Keep the shared shell flush to the viewport and give the rail a fixed, predictable grid column. */
+.cm-app-shell {
   width: 100%;
+  margin: 0;
 }
 
-aside[aria-label="Navigation"] > div,
-aside[aria-label="Navigation"] nav,
-aside[aria-label="Navigation"] nav ul {
-  align-self: stretch;
-  margin-left: 0 !important;
+.cm-sidebar {
+  width: 240px;
+  min-width: 240px;
+  max-width: 240px;
+  margin: 0;
+  padding: 16px 12px;
+  align-items: stretch;
+  justify-content: space-between;
+  gap: 0;
 }
 
-aside[aria-label="Navigation"] > div > a,
-aside[aria-label="Navigation"] > div > nav,
-aside[aria-label="Navigation"] > a {
-  align-self: flex-start;
-  margin-left: 0 !important;
+.cm-sidebar-top,
+.cm-sidebar nav,
+.cm-sidebar ul,
+.cm-sidebar li,
+.cm-sidebar .cm-nav-item,
+.cm-profile-card {
+  width: 100%;
+  max-width: none;
+  margin-left: 0;
+  margin-right: 0;
+}
+
+.cm-profile-card {
+  min-height: 56px;
+  height: 56px;
+  flex: 0 0 56px;
+}
+
+@media (min-width: 1024px) {
+  .cm-app-shell {
+    display: grid !important;
+    grid-template-columns: 240px minmax(0, 1fr);
+    justify-content: start !important;
+  }
+
+  .cm-sidebar {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .cm-app-shell > .flex-1 {
+    grid-column: 2;
+    grid-row: 1;
+    min-width: 0;
+  }
+}
+
+header.sticky.top-0 {
+  top: 0 !important;
+  margin-top: 0 !important;
+}
+
+.cm-landing-root,
+.cm-landing-header {
+  width: 100%;
+  margin: 0;
+}
+
+.cm-landing-header {
+  position: static !important;
+  top: auto !important;
+  inset: auto !important;
+  transform: none !important;
+}
+
+.cm-landing-root {
+  position: static;
+  top: auto;
+  padding-top: 0 !important;
+}
+
+.cm-profile-card {
+  transition: background-color 120ms ease-out, color 120ms ease-out, border-color 120ms ease-out;
+}
+.cm-profile-card:hover {
+  background-color: var(--primary) !important;
+  border-color: var(--primary) !important;
+  color: var(--on-primary) !important;
+}
+.cm-profile-card:hover .cm-text,
+.cm-profile-card:hover .cm-muted {
+  color: var(--on-primary) !important;
 }
 
 /* Rectangular controls use square corners; circular/pill controls keep theirs. */
@@ -196,7 +277,8 @@ body {
 .cm-btn-ghost { background-color: transparent; color: var(--text); }
 .cm-btn-ghost:hover { background-color: var(--surface-2); }
 .cm-btn-danger { background-color: transparent; color: var(--danger); border-color: var(--border); }
-.cm-btn-danger:hover { border-color: var(--danger); }
+.cm-btn-danger:hover { background-color: var(--danger) !important; border-color: var(--danger) !important; color: #fff !important; }
+.cm-btn-danger::after { display: none !important; }
 .cm-btn[disabled] { opacity: 0.55; cursor: not-allowed; }
 
 .cm-card {
@@ -269,19 +351,6 @@ html.dark .cm-input::placeholder { color: var(--muted); }
 .cm-nav-item:hover { background-color: var(--surface-2); color: var(--text); }
 .cm-nav-item[aria-current="page"] { background-color: var(--primary-soft); color: var(--on-primary-soft); }
 
-.cm-skip {
-  position: absolute;
-  left: -9999px;
-  top: 8px;
-  z-index: 60;
-  padding: 12px 20px;
-  background-color: var(--primary);
-  color: var(--on-primary);
-  border-radius: 8px;
-  font-weight: 600;
-}
-.cm-skip:focus { left: 16px; }
-
 .cm-liquid-thumb {
   position: absolute;
   inset: 4px auto 4px 4px;
@@ -293,6 +362,10 @@ html.dark .cm-input::placeholder { color: var(--muted); }
   z-index: 1;
 }
 .cm-liquid-thumb-right { transform: translateX(100%); }
+
+[data-theme="dark"] .cm-liquid-thumb {
+  border: 1px solid #ffffff;
+}
 
 .cm-theme-toggle {
   position: relative;
@@ -310,12 +383,12 @@ html.dark .cm-input::placeholder { color: var(--muted); }
 }
 
 /* Text-bearing rectangular controls invert on hover; the underline grows from center. */
-:where(a, button):not([class*="rounded-full"]):not(.cm-theme-toggle) {
+:where(a, button):not([class*="rounded-full"]):not(.cm-theme-toggle):not(.cm-profile-card):not(.cm-logo-link):not(.cm-outline-hover):not(.cm-btn-primary):not(.cm-pill) {
   position: relative;
   overflow: hidden;
 }
 
-:where(a, button):not([class*="rounded-full"]):not(.cm-theme-toggle)::after {
+:where(a, button):not([class*="rounded-full"]):not(.cm-theme-toggle):not(.cm-profile-card):not(.cm-logo-link):not(.cm-outline-hover):not(.cm-btn-primary):not(.cm-pill)::after {
   content: "";
   position: absolute;
   left: 50%;
@@ -326,12 +399,78 @@ html.dark .cm-input::placeholder { color: var(--muted); }
   transition: width 180ms ease-out, left 180ms ease-out;
 }
 
-:where(a, button):not([class*="rounded-full"]):not(.cm-theme-toggle):hover {
-  background-color: var(--text) !important;
-  color: var(--surface) !important;
+:where(a, button):not([class*="rounded-full"]):not(.cm-theme-toggle):not(.cm-profile-card):not(.cm-logo-link):not(.cm-outline-hover):not(.cm-btn-primary):not(.cm-pill):hover {
+  background-color: transparent !important;
+  color: var(--primary) !important;
 }
 
-:where(a, button):not([class*="rounded-full"]):not(.cm-theme-toggle):hover::after {
+:where(a, button):not([class*="rounded-full"]):not(.cm-theme-toggle):not(.cm-profile-card):not(.cm-logo-link):not(.cm-outline-hover):not(.cm-btn-primary):not(.cm-pill):hover::after {
   left: 10%;
   width: 80%;
+}
+
+.cm-btn-primary {
+  position: relative;
+  overflow: hidden;
+}
+.cm-btn-primary::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 6px;
+  width: 0;
+  height: 2px;
+  background: currentColor;
+  transition: width 180ms ease-out, left 180ms ease-out;
+}
+.cm-btn-primary:hover::after {
+  left: 10%;
+  width: 80%;
+}
+.cm-theme-toggle:hover {
+  background-color: var(--surface) !important;
+  color: var(--text) !important;
+  border-color: var(--border) !important;
+}
+
+.cm-logo-link,
+.cm-logo-link:hover,
+.cm-logo-link:focus,
+.cm-logo-link:active {
+  background: transparent !important;
+  color: inherit !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  text-decoration: none !important;
+}
+.cm-logo-link::after { display: none !important; }
+
+.cm-outline-hover {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid transparent;
+}
+.cm-outline-hover:hover {
+  background: transparent !important;
+  color: var(--text) !important;
+  border-color: var(--primary) !important;
+}
+.cm-outline-hover::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 6px;
+  width: 0;
+  height: 2px;
+  background: var(--primary);
+  transition: width 180ms ease-out, left 180ms ease-out;
+}
+.cm-outline-hover:hover::after {
+  left: 10%;
+  width: 80%;
+}
+
+:where(a, button)[class*="border"]:not([class*="rounded-full"]):not(.cm-theme-toggle):not(.cm-profile-card):not(.cm-logo-link):not(.cm-outline-hover):not(.cm-btn-primary):not(.cm-pill):hover {
+  background-color: var(--primary) !important;
+  color: var(--on-primary) !important;
 }

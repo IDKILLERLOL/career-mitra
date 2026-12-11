@@ -8,7 +8,7 @@ import LocationSelect from "../components/LocationSelect";
 import InterestPicker from "../components/InterestPicker";
 
 export default function ProfilePage() {
-  const { profile, theme, setTheme, saveProfile, signOut, showToast } = useAuth();
+  const { profile, saveProfile, signOut, showToast } = useAuth();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
 
@@ -92,16 +92,6 @@ export default function ProfilePage() {
       showToast(`Could not save to Firestore (${detail}).`, "error");
     } finally {
       setSaving(false);
-    }
-  };
-
-  const handleThemeChange = async (nextTheme) => {
-    setTheme(nextTheme);
-    try {
-      await saveProfile({ theme: nextTheme });
-      showToast("Theme updated.");
-    } catch {
-      // Best-effort Firestore persistence; local theme still applies
     }
   };
 
@@ -259,54 +249,6 @@ export default function ProfilePage() {
               </div>
             </section>
 
-            {/* Appearance Card */}
-            <section className="cm-card p-2xl flex flex-col gap-lg">
-              <div>
-                <h2 className="font-headline text-headline-md font-bold cm-text">Appearance</h2>
-                <p className="font-body text-body-md cm-muted mt-xs">
-                  Choose the look that is easiest on your eyes.
-                </p>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-md" role="radiogroup" aria-label="Theme">
-                {[
-                  { id: "light", label: "Light", desc: "Calm daytime", icon: "light_mode" },
-                  { id: "dark", label: "Dark", desc: "Low-light reading", icon: "dark_mode" },
-                ].map((opt) => {
-                  const active = theme === opt.id;
-                  return (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      role="radio"
-                      aria-checked={active}
-                      onClick={() => handleThemeChange(opt.id)}
-                      className={`min-h-5xl p-lg rounded-md border cm-surface text-left flex items-start gap-md hover:[border-color:var(--primary)] transition-colors ${
-                        active ? "cm-primary-soft" : ""
-                      }`}
-                      style={{
-                        borderColor: active ? "var(--primary)" : "var(--border)",
-                        borderWidth: active ? "2px" : "1px",
-                      }}
-                    >
-                      <span className="w-10 h-10 rounded-sm cm-surface-2 border cm-border flex items-center justify-center shrink-0">
-                        <span
-                          className={`material-symbols-outlined text-headline-md ${
-                            active ? "cm-ink" : "cm-muted"
-                          }`}
-                          aria-hidden="true"
-                        >
-                          {opt.icon}
-                        </span>
-                      </span>
-                      <div>
-                        <p className="font-headline text-headline-sm font-bold cm-text">{opt.label}</p>
-                        <p className="font-body text-body-md cm-muted">{opt.desc}</p>
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            </section>
           </div>
 
           <aside className="flex flex-col gap-2xl">

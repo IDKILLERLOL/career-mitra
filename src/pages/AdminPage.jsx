@@ -5,7 +5,7 @@ import { useAuth } from "../context/AuthContext";
 import AppShell from "../components/AppShell";
 
 export default function AdminPage() {
-  const { showToast } = useAuth();
+  const { user, showToast } = useAuth();
   const [courses, setCourses] = useState([]);
   const [events, setEvents] = useState([]);
   const [users, setUsers] = useState([]);
@@ -66,6 +66,19 @@ export default function AdminPage() {
       showToast(`Granted +${amt} XP to ${u.displayName || u.email}!`);
     } catch {
       showToast("Could not grant XP.", "error");
+    }
+  };
+
+  const canManageAdmins = user?.email?.toLowerCase() === "i.doshi30@gmail.com";
+  const toggleAdmin = async (u) => {
+    if (!canManageAdmins || u.email?.toLowerCase() === "i.doshi30@gmail.com") return;
+    const next = !u.isAdmin;
+    try {
+      await updateDoc(doc(db, "users", u.id), { isAdmin: next });
+      setUsers((prev) => prev.map((x) => (x.id === u.id ? { ...x, isAdmin: next } : x)));
+      showToast(next ? "Admin access granted." : "Admin access removed.");
+    } catch {
+      showToast("Could not update admin access.", "error");
     }
   };
 
@@ -210,6 +223,16 @@ export default function AdminPage() {
                   >
                     +{xpAmount} XP
                   </button>
+                  {canManageAdmins && (
+                    <button
+                      type="button"
+                      disabled={u.email?.toLowerCase() === "i.doshi30@gmail.com"}
+                      onClick={() => toggleAdmin(u)}
+                      className="cm-btn cm-btn-secondary !min-h-[40px] !py-xs !px-md"
+                    >
+                      {u.email?.toLowerCase() === "i.doshi30@gmail.com" ? "Owner admin" : u.isAdmin ? "Remove admin" : "Make admin"}
+                    </button>
+                  )}
                 </div>
               ))}
             </div>

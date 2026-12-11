@@ -4,12 +4,30 @@ export interface ApiRequest {
   method?: string;
   body?: unknown;
   query?: Record<string, string | string[] | undefined>;
+  headers?: Record<string, string | string[] | undefined>;
 }
 
 export interface ApiResponse {
   status: (code: number) => ApiResponse;
   json: (payload: unknown) => void;
   setHeader: (name: string, value: string) => void;
+}
+
+const rateBuckets = new Map<string, number[]>();
+
+export function enforceRateLimit(req: ApiRequest, res: ApiResponse, bucket: string, limit = 20, windowMs = 60_000) {
+  const forwarded = req.headers?.["x-forwarded-for"];
+  const identity = Array.isArray(forwarded) ? forwarded[0] : forwarded || req.headers?.["user-agent"] || "unknown";
+  const key = `${bucket}:${identity}`;
+  const now = Date.now();
+  const recent = (rateBuckets.get(key) || []).filter((time) => now - time < windowMs);
+  if (recent.length >= limit) {
+    res.status(429).json({ error: "RATE_LIMITED", message: "Too many requests. Please try again later." });
+    return false;
+  }
+  recent.push(now);
+  rateBuckets.set(key, recent);
+  return true;
 }
 
 const T1_DOMAINS = [

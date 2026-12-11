@@ -31,10 +31,17 @@ export default function DashboardPage() {
   const [savingGoal, setSavingGoal] = useState(false);
 
   const [showNotifs, setShowNotifs] = useState(false);
+  const [notificationDismissed, setNotificationDismissed] = useState(() => {
+    try {
+      return localStorage.getItem("careermitra_dashboard_notification_dismissed") === "1";
+    } catch {
+      return false;
+    }
+  });
 
   const stage = getStage(profile?.stage);
   const firstName = (profile?.displayName || "").trim().split(/\s+/)[0] || "there";
-  const subtitle = [stage.label, profile?.subRole, profile?.city].filter(Boolean).join(" · ");
+  const subtitle = [profile?.subRole, profile?.city].filter(Boolean).join(" · ");
 
   useEffect(() => {
     if (!user) return;
@@ -165,7 +172,7 @@ export default function DashboardPage() {
             <span className="material-symbols-outlined text-headline-md" aria-hidden="true">
               notifications
             </span>
-            {!complete && (
+            {!complete && !notificationDismissed && (
               <span
                 className="absolute top-2.5 right-2.5 w-2 h-2 rounded-full"
                 style={{ backgroundColor: "var(--primary)" }}
@@ -180,11 +187,23 @@ export default function DashboardPage() {
       }
     >
       {/* Notifications Panel */}
-      {showNotifs && (
+      {showNotifs && !notificationDismissed && (
         <div className="cm-card cm-shadow-1 p-lg flex flex-col gap-sm">
           <div className="flex items-center justify-between">
             <h2 className="font-headline text-headline-sm font-bold cm-text">Notifications</h2>
-            <button type="button" onClick={() => setShowNotifs(false)} className="font-label text-label-sm cm-muted">
+            <button
+              type="button"
+              onClick={() => {
+                setNotificationDismissed(true);
+                setShowNotifs(false);
+                try {
+                  localStorage.setItem("careermitra_dashboard_notification_dismissed", "1");
+                } catch {
+                  // Ignore storage errors; the in-memory dismissal still applies.
+                }
+              }}
+              className="font-label text-label-sm cm-muted"
+            >
               Dismiss
             </button>
           </div>
@@ -394,13 +413,6 @@ export default function DashboardPage() {
             <section className="flex flex-col gap-md">
               <div className="flex items-center justify-between">
                 <h2 className="font-headline text-headline-md cm-text">Goal progress</h2>
-                <button
-                  type="button"
-                  onClick={() => setShowGoalForm(true)}
-                  className="font-label text-label-md cm-ink"
-                >
-                  + Add goal
-                </button>
               </div>
 
               {loadingGoals ? (

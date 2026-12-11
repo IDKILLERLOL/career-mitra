@@ -19,32 +19,30 @@ export default function AppShell({ active, headerTitle, headerSubtitle, headerRi
   });
 
   return (
-    <div className="min-h-screen flex cm-bg">
-      <a className="cm-skip" href="#main">
-        Skip to content
-      </a>
-
+    <div
+      className="cm-app-shell min-h-screen flex cm-bg"
+    >
       {/* Left Navigation Rail (Desktop) */}
       <aside
         aria-label="Navigation"
-        className="hidden lg:flex w-60 shrink-0 cm-surface border-r cm-border flex-col justify-between p-lg sticky top-0 h-screen overflow-y-auto"
+        className="cm-sidebar hidden lg:flex cm-surface border-r cm-border flex-col sticky top-0 h-screen overflow-y-auto"
       >
-        <div className="flex flex-col gap-2xl">
-          <Link to="/" className="flex items-center px-sm">
+        <div className="cm-sidebar-top flex w-full flex-col gap-2xl">
+          <Link to="/" className="cm-logo-link flex w-full items-center px-sm">
             <img src="/logo.jpg" alt="CareerMitra" className="h-9 w-auto rounded-sm object-contain" />
           </Link>
 
-          <nav aria-label="Primary">
-            <ul className="flex flex-col gap-xs">
+          <nav aria-label="Primary" className="w-full">
+            <ul className="flex w-full flex-col gap-xs">
               {items.map((item) => {
                 const isCurrent = item.key === active;
                 if (item.built) {
                   return (
-                    <li key={item.key}>
+                    <li key={item.key} className="w-full">
                       <Link
                         to={item.href}
                         aria-current={isCurrent ? "page" : undefined}
-                        className="cm-nav-item"
+                        className="cm-nav-item w-full"
                       >
                         <span
                           className="material-symbols-outlined text-headline-md"
@@ -82,7 +80,7 @@ export default function AppShell({ active, headerTitle, headerSubtitle, headerRi
         <Link
           to="/app/profile"
           aria-current={active === "profile" ? "page" : undefined}
-          className={`min-h-5xl p-sm rounded-md border cm-border cm-surface hover:border-[color:var(--primary)] flex items-center gap-md ${
+          className={`cm-profile-card w-full p-sm rounded-md border cm-border cm-surface flex items-center gap-md ${
             active === "profile" ? "cm-primary-soft" : ""
           }`}
         >

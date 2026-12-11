@@ -3,6 +3,7 @@ import {
   classifyUrlTier,
   normalizeDomain,
   runGroundedGeminiJson,
+  enforceRateLimit,
   type ApiRequest,
   type ApiResponse,
 } from './_geminiGrounding';
@@ -43,6 +44,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     res.status(405).json({ error: 'METHOD_NOT_ALLOWED', message: 'Use POST' });
     return;
   }
+  if (!enforceRateLimit(req, res, 'discover-opportunities')) return;
 
   const body = (req.body ?? {}) as {
     category?: OpportunityCategory;

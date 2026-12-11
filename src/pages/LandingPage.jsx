@@ -10,15 +10,10 @@ export default function LandingPage() {
   };
 
   return (
-    <div className="cm-bg cm-text font-body antialiased min-h-screen flex flex-col">
-      <a className="cm-skip" href="#main">
-        Skip to content
-      </a>
-
-      {/* 1. Sticky Top Header */}
-      <header className="sticky top-0 z-40 w-full cm-surface border-b cm-border">
+    <div className="cm-landing-root cm-bg cm-text font-body antialiased min-h-screen flex flex-col">
+      <header className="cm-landing-header z-40 w-full cm-surface border-b cm-border">
         <div className="max-w-[1200px] mx-auto px-lg md:px-2xl h-16 flex items-center justify-between gap-lg">
-          <Link to="/" className="flex items-center shrink-0">
+          <Link to="/" className="cm-logo-link flex items-center shrink-0">
             <img src="/logo.jpg" alt="CareerMitra" className="h-10 w-auto rounded-sm object-contain" />
           </Link>
 
@@ -44,7 +39,7 @@ export default function LandingPage() {
               type="button"
               onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
               aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
-              className="inline-flex items-center justify-center min-h-[48px] min-w-[48px] rounded-sm cm-surface border cm-border cm-text hover:[background-color:var(--surface-2)] transition-colors"
+              className="cm-theme-toggle cm-surface border cm-border cm-text"
             >
               <span className="material-symbols-outlined text-headline-md" aria-hidden="true">
                 {theme === "dark" ? "light_mode" : "dark_mode"}
@@ -52,7 +47,7 @@ export default function LandingPage() {
             </button>
             <Link
               to={user ? "/app/profile" : "/login"}
-              className="hidden sm:inline-flex cm-btn cm-btn-ghost"
+              className="cm-outline-hover hidden sm:inline-flex cm-btn cm-btn-ghost"
             >
               {user ? "Profile" : "Sign in"}
             </Link>
@@ -86,7 +81,7 @@ export default function LandingPage() {
                     arrow_forward
                   </span>
                 </Link>
-                <a href="#how" onClick={scrollTo("how")} className="cm-btn cm-btn-secondary">
+                <a href="#how" onClick={scrollTo("how")} className="cm-outline-hover cm-btn cm-btn-secondary">
                   See how it works
                 </a>
               </div>

@@ -4,9 +4,10 @@ import { formatINR } from "../../services/finance/financeConstants";
 export default function SpendingCharts({ spendingByCategory, income, expense }) {
   const entries = Object.entries(spendingByCategory).sort((a, b) => b[1] - a[1]);
   const maxVal = entries.length > 0 ? entries[0][1] : 1;
-  const totalCashflow = Math.max(1, income + expense);
-  const incomePct = Math.round((income / totalCashflow) * 100);
-  const expensePct = 100 - incomePct;
+  const totalCashflow = income + expense;
+  const hasCashflow = totalCashflow > 0;
+  const incomePct = hasCashflow ? Math.round((income / totalCashflow) * 100) : 0;
+  const expensePct = hasCashflow ? 100 - incomePct : 0;
 
   return (
     <section className="grid grid-cols-1 lg:grid-cols-2 gap-2xl">
@@ -50,7 +51,7 @@ export default function SpendingCharts({ spendingByCategory, income, expense }) 
         <div className="flex flex-col gap-md">
           <div className="w-full h-lg rounded-full bg-light-surface-2 overflow-hidden flex">
             <div
-              className="h-full bg-success"
+              className={`h-full ${hasCashflow ? "bg-success" : "bg-light-border"}`}
               style={{ width: `${incomePct}%` }}
               title={`Income: ${formatINR(income)}`}
             />

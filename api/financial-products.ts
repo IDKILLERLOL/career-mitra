@@ -2,6 +2,7 @@ import type { FinancialProduct } from '../src/features/_shared/types';
 import {
   classifyUrlTier,
   runGroundedGeminiJson,
+  enforceRateLimit,
   type ApiRequest,
   type ApiResponse,
 } from './_geminiGrounding';
@@ -31,6 +32,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     res.status(405).json({ error: 'METHOD_NOT_ALLOWED', message: 'Use POST' });
     return;
   }
+  if (!enforceRateLimit(req, res, 'financial-products')) return;
 
   const body = (req.body ?? {}) as {
     product?: 'credit-card' | 'savings' | 'investment';

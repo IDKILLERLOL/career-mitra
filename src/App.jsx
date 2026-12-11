@@ -18,8 +18,8 @@ import { networkRoutes } from "@/features/network/routes";
 import { setActiveStage } from "@/features/_shared/shellAdapter";
 import AdminPage from "./pages/AdminPage";
 
-function ProtectedRoute({ children, allowOnboarding = false }) {
-  const { user, loading, needsOnboarding } = useAuth();
+function ProtectedRoute({ children, allowOnboarding = false, adminOnly = false }) {
+  const { user, profile, loading, needsOnboarding } = useAuth();
 
   if (loading) {
     return (
@@ -35,6 +35,12 @@ function ProtectedRoute({ children, allowOnboarding = false }) {
 
   if (needsOnboarding && !allowOnboarding) {
     return <Navigate to="/onboarding" replace />;
+  }
+
+  if (adminOnly) {
+    const isGoogleAccount = user.providerData?.some((provider) => provider.providerId === "google.com");
+    const isAdmin = profile?.isAdmin === true || user.email?.toLowerCase() === "i.doshi30@gmail.com";
+    if (!isGoogleAccount || !isAdmin) return <Navigate to="/app/dashboard" replace />;
   }
 
   return children;
@@ -173,7 +179,7 @@ export default function App() {
           <Route
             path="/app/admin"
             element={
-              <ProtectedRoute>
+              <ProtectedRoute adminOnly>
                 <AdminPage />
               </ProtectedRoute>
             }
