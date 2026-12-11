@@ -136,31 +136,31 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
         <nav aria-label="Primary navigation">
           <ul class="flex flex-col gap-xs">
             <li>
-              <a href="../h_01_dashboard_today_desktop/code.html" class="min-h-5xl px-md rounded-sm text-light-text-muted hover:bg-light-surface-2 hover:text-light-text flex items-center gap-md">
+              <a href="/" class="min-h-5xl px-md rounded-sm text-light-text-muted hover:bg-light-surface-2 hover:text-light-text flex items-center gap-md">
                 <span class="material-symbols-outlined text-headline-md" aria-hidden="true">home</span>
                 <span class="font-label text-label-lg">Home</span>
               </a>
             </li>
             <li>
-              <a href="../l_02_learn_answer_view_desktop/code.html" class="min-h-5xl px-md rounded-sm text-light-text-muted hover:bg-light-surface-2 hover:text-light-text flex items-center gap-md">
+              <a href="/stitch_careermitra_ui_ux_design_system/l_02_learn_answer_view_desktop/code.html" class="min-h-5xl px-md rounded-sm text-light-text-muted hover:bg-light-surface-2 hover:text-light-text flex items-center gap-md">
                 <span class="material-symbols-outlined text-headline-md" aria-hidden="true">school</span>
                 <span class="font-label text-label-lg">Learn</span>
               </a>
             </li>
             <li>
-              <a href="../g_01_goals_desktop/code.html" class="min-h-5xl px-md rounded-sm text-light-text-muted hover:bg-light-surface-2 hover:text-light-text flex items-center gap-md">
+              <a href="/stitch_careermitra_ui_ux_design_system/g_01_goals_desktop/code.html" class="min-h-5xl px-md rounded-sm text-light-text-muted hover:bg-light-surface-2 hover:text-light-text flex items-center gap-md">
                 <span class="material-symbols-outlined text-headline-md" aria-hidden="true">flag</span>
                 <span class="font-label text-label-lg">Goals</span>
               </a>
             </li>
             <li>
-              <a href="./code.html" aria-current="page" class="min-h-5xl px-md rounded-sm bg-light-primary-soft text-light-on-primary-soft flex items-center gap-md">
+              <a href="/stitch_careermitra_ui_ux_design_system/f_01_feed_desktop/code.html" aria-current="page" class="min-h-5xl px-md rounded-sm bg-light-primary-soft text-light-on-primary-soft flex items-center gap-md">
                 <span class="material-symbols-outlined text-headline-md" style="font-variation-settings: 'FILL' 1;" aria-hidden="true">dynamic_feed</span>
                 <span class="font-label text-label-lg">Feed</span>
               </a>
             </li>
             <li>
-              <a href="../w_01_world_desktop/code.html" class="min-h-5xl px-md rounded-sm text-light-text-muted hover:bg-light-surface-2 hover:text-light-text flex items-center gap-md">
+              <a href="/stitch_careermitra_ui_ux_design_system/w_01_world_desktop/code.html" class="min-h-5xl px-md rounded-sm text-light-text-muted hover:bg-light-surface-2 hover:text-light-text flex items-center gap-md">
                 <span class="material-symbols-outlined text-headline-md" aria-hidden="true">public</span>
                 <span class="font-label text-label-lg">World</span>
               </a>
@@ -169,7 +169,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
         </nav>
       </div>
 
-      <a href="../p_01_profile_stage_switcher_desktop/code.html" class="min-h-5xl p-sm rounded-md border border-light-border bg-light-surface hover:border-light-primary flex items-center gap-md">
+      <a href="/stitch_careermitra_ui_ux_design_system/p_01_profile_stage_switcher_desktop/code.html" class="min-h-5xl p-sm rounded-md border border-light-border bg-light-surface hover:border-light-primary flex items-center gap-md">
         <img src="https://lh3.googleusercontent.com/aida/ALJJyrABBloAFl3ugwiJaF2hGycB0ctrMxztDPwWIbuSr7SvnwhkQNRojxwA2eEZwEwdsPJugCZAK9SCZE_XU1lvM6gmJe2NFIO24AIP4rWLyPaiETBU7tocR9UQi_HlmHPl6TDROHpysXgSujV-PY3CLtUJgSgxYT4t2tbSZ3npmHKO5J3NIQQNeXddCM9lzWKUKtFmXcmGySpf-oo6BVK2lEmcWy-TtgmfNkQL4hFLUhxke-h1Wcs" alt="Profile avatar" class="w-4xl h-4xl rounded-full object-cover shrink-0">
         <div class="min-w-0">
           <p class="font-label text-label-md text-light-text truncate" data-profile-name>Riya Sharma</p>
@@ -260,8 +260,8 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
       toggleSaveItem,
       upvoteFeedItem,
       dismissFeedItem,
-    } from "../../lib/store.js";
-    import { mountStageShell } from "../../lib/stage-shell.js";
+    } from "/lib/store.js";
+    import { mountStageShell } from "/lib/stage-shell.js";
 
     mountStageShell();
 
@@ -461,8 +461,8 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
                   canExplain
                     ? `<button type="button" data-explain="${item.id}" class="min-h-5xl px-lg rounded-sm bg-light-primary text-light-on-primary hover:bg-light-primary-hover font-label text-label-md">Explain This</button>`
                     : item.type === "quiz"
-                    ? `<a href="../l_02_learn_answer_view_desktop/code.html?mode=quiz" class="min-h-5xl px-lg rounded-sm bg-light-primary text-light-on-primary hover:bg-light-primary-hover font-label text-label-md inline-flex items-center">Take Quiz →</a>`
-                    : `<a href="../g_01_goals_desktop/code.html" class="font-label text-label-md text-light-primary hover:underline">Open Goals →</a>`
+                    ? `<a href="/stitch_careermitra_ui_ux_design_system/l_02_learn_answer_view_desktop/code.html?mode=quiz" class="min-h-5xl px-lg rounded-sm bg-light-primary text-light-on-primary hover:bg-light-primary-hover font-label text-label-md inline-flex items-center">Take Quiz →</a>`
+                    : `<a href="/stitch_careermitra_ui_ux_design_system/g_01_goals_desktop/code.html" class="font-label text-label-md text-light-primary hover:underline">Open Goals →</a>`
                 }
               </div>
             </article>`;

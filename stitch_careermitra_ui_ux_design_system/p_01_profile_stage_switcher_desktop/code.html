@@ -260,8 +260,8 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   </div>
 
   <script type="module">
-    import { LIFE_STAGES, getState, setLifeStage } from "../../lib/store.js";
-    import { mountStageShell } from "../../lib/stage-shell.js";
+    import { LIFE_STAGES, getState, setLifeStage } from "/lib/store.js";
+    import { mountStageShell } from "/lib/stage-shell.js";
     mountStageShell();
 
     const btn = document.getElementById("btn-switch-stage-preview");
