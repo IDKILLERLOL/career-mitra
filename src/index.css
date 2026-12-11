@@ -2,6 +2,63 @@
 
 html { overflow-y: scroll; }
 
+html, body, #root {
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+}
+
+/* Keep the desktop rail content aligned to its left edge. */
+aside[aria-label="Navigation"] {
+  padding-left: 12px !important;
+  padding-right: 12px !important;
+  align-items: flex-start !important;
+}
+aside[aria-label="Navigation"] > div,
+aside[aria-label="Navigation"] > div > nav,
+aside[aria-label="Navigation"] > div > a,
+aside[aria-label="Navigation"] > a,
+aside[aria-label="Navigation"] nav ul,
+aside[aria-label="Navigation"] nav li,
+aside[aria-label="Navigation"] nav a,
+aside[aria-label="Navigation"] nav button {
+  width: 100%;
+}
+
+aside[aria-label="Navigation"] > div,
+aside[aria-label="Navigation"] nav,
+aside[aria-label="Navigation"] nav ul {
+  align-self: stretch;
+  margin-left: 0 !important;
+}
+
+aside[aria-label="Navigation"] > div > a,
+aside[aria-label="Navigation"] > div > nav,
+aside[aria-label="Navigation"] > a {
+  align-self: flex-start;
+  margin-left: 0 !important;
+}
+
+/* Rectangular controls use square corners; circular/pill controls keep theirs. */
+button:not([class*="rounded-full"]):not(.cm-theme-toggle) {
+  border-radius: 0 !important;
+}
+
+:where(
+  .rounded-sm,
+  .rounded-md,
+  .rounded-lg,
+  .rounded-xl,
+  .rounded-2xl,
+  .cm-card,
+  .cm-input,
+  .cm-btn,
+  .cm-nav-item
+):not([class*="rounded-full"]) {
+  border-radius: 0 !important;
+}
+
 :root {
   color-scheme: light;
 
@@ -250,4 +307,31 @@ html.dark .cm-input::placeholder { color: var(--muted); }
 
 @media (prefers-reduced-motion: reduce) {
   .cm-liquid-thumb { transition: none; }
+}
+
+/* Text-bearing rectangular controls invert on hover; the underline grows from center. */
+:where(a, button):not([class*="rounded-full"]):not(.cm-theme-toggle) {
+  position: relative;
+  overflow: hidden;
+}
+
+:where(a, button):not([class*="rounded-full"]):not(.cm-theme-toggle)::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 6px;
+  width: 0;
+  height: 2px;
+  background: currentColor;
+  transition: width 180ms ease-out, left 180ms ease-out;
+}
+
+:where(a, button):not([class*="rounded-full"]):not(.cm-theme-toggle):hover {
+  background-color: var(--text) !important;
+  color: var(--surface) !important;
+}
+
+:where(a, button):not([class*="rounded-full"]):not(.cm-theme-toggle):hover::after {
+  left: 10%;
+  width: 80%;
 }
