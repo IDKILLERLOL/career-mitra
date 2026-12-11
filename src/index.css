@@ -70,11 +70,17 @@ body {
     display: grid !important;
     grid-template-columns: 240px minmax(0, 1fr);
     justify-content: start !important;
+    align-items: start !important;
   }
 
   .cm-sidebar {
     grid-column: 1;
     grid-row: 1;
+    position: sticky !important;
+    top: 0 !important;
+    align-self: start !important;
+    height: 100vh !important;
+    max-height: 100vh;
   }
 
   .cm-app-shell > .flex-1 {
@@ -119,6 +125,69 @@ header.sticky.top-0 {
 .cm-profile-card:hover .cm-text,
 .cm-profile-card:hover .cm-muted {
   color: var(--on-primary) !important;
+}
+
+.cm-mobile-menu {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px !important;
+}
+
+.cm-menu-icon {
+  transition: transform 180ms ease, opacity 140ms ease;
+}
+.cm-menu-icon.is-open {
+  transform: rotate(90deg);
+}
+
+.cm-mobile-drawer-backdrop {
+  background: rgba(15, 23, 42, 0.38);
+}
+
+.cm-mobile-drawer {
+  animation: cm-drawer-in 180ms ease-out both;
+}
+
+@keyframes cm-drawer-in {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(0); }
+}
+
+.cm-long-press-hint {
+  position: fixed;
+  z-index: 70;
+  width: max-content;
+  max-width: 192px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--e2);
+  font-size: 12px;
+  line-height: 17px;
+  pointer-events: none;
+}
+
+.cm-finance-tabs {
+  scrollbar-width: thin;
+  overscroll-behavior-inline: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+@media (min-width: 768px) {
+  .cm-long-press-hint { display: none; }
+}
+
+@media (min-width: 1024px) {
+  .cm-mobile-menu,
+  .cm-mobile-drawer,
+  .cm-mobile-drawer-backdrop {
+    display: none !important;
+  }
 }
 
 /* Rectangular controls use square corners; circular/pill controls keep theirs. */
@@ -362,6 +431,10 @@ html.dark .cm-input::placeholder { color: var(--muted); }
   z-index: 1;
 }
 .cm-liquid-thumb-right { transform: translateX(100%); }
+
+.cm-login-welcome {
+  scroll-margin-top: 88px;
+}
 
 [data-theme="dark"] .cm-liquid-thumb {
   border: 1px solid #ffffff;

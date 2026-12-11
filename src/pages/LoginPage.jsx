@@ -48,6 +48,13 @@ export default function LoginPage() {
     }
   }, [user, needsOnboarding, navigate]);
 
+  useEffect(() => {
+    const frame = window.requestAnimationFrame(() => {
+      document.getElementById("login-welcome")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [mode]);
+
   const handleGoogleSignIn = async () => {
     setError("");
     if (!allowRateLimitedAction("login", 5, 5 * 60_000)) {
@@ -127,8 +134,8 @@ export default function LoginPage() {
       <main id="main" className="flex-1 flex flex-col items-center justify-center px-lg py-4xl">
         <div className="w-full max-w-[440px] flex flex-col items-center">
           <div className="text-center mb-2xl flex flex-col gap-sm">
-            <h1 className="font-headline text-headline-lg md:text-display-lg-mobile font-bold cm-text tracking-tight">
-              {mode === "signup" ? "Create your account" : "Welcome to CareerMitra"}
+            <h1 id="login-welcome" className="cm-login-welcome font-headline text-headline-lg md:text-display-lg-mobile font-bold cm-text tracking-tight">
+              Welcome to CareerMitra
             </h1>
             <p className="font-body text-body-lg cm-muted">
               {mode === "signup"
@@ -139,7 +146,11 @@ export default function LoginPage() {
 
           <div className="w-full cm-card cm-shadow-1 p-2xl flex flex-col gap-lg">
             {/* Mode Switcher */}
-            <div role="tablist" aria-label="Account mode" className="grid grid-cols-2 p-xs rounded-full cm-surface-2 border cm-border">
+            <div role="tablist" aria-label="Account mode" className="relative grid grid-cols-2 p-xs rounded-full cm-surface-2 border cm-border overflow-hidden">
+              <span
+                aria-hidden="true"
+                className={`cm-liquid-thumb ${mode === "signup" ? "cm-liquid-thumb-right" : ""}`}
+              />
               <button
                 type="button"
                 role="tab"
@@ -148,9 +159,7 @@ export default function LoginPage() {
                   setMode("signin");
                   setError("");
                 }}
-                className={`min-h-[40px] rounded-full font-label text-label-md ${
-                  mode === "signin" ? "cm-surface cm-text border cm-border cm-shadow-1" : "cm-muted"
-                }`}
+                className="relative z-10 min-h-[40px] rounded-full font-label text-label-md cm-text"
               >
                 Sign in
               </button>
@@ -162,9 +171,7 @@ export default function LoginPage() {
                   setMode("signup");
                   setError("");
                 }}
-                className={`min-h-[40px] rounded-full font-label text-label-md ${
-                  mode === "signup" ? "cm-surface cm-text border cm-border cm-shadow-1" : "cm-muted"
-                }`}
+                className="relative z-10 min-h-[40px] rounded-full font-label text-label-md cm-text"
               >
                 Create account
               </button>

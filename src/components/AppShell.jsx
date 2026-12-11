@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { BUILT, NAV_META, getStage } from "../lib/stages";
 import { useAuth } from "../context/AuthContext";
@@ -5,6 +6,8 @@ import Avatar from "./Avatar";
 
 export default function AppShell({ active, headerTitle, headerSubtitle, headerRight, children }) {
   const { profile, theme, setTheme, showToast } = useAuth();
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [longPressHint, setLongPressHint] = useState(null);
   const stage = getStage(profile?.stage);
 
   const items = stage.nav.map((key) => {
@@ -17,6 +20,59 @@ export default function AppShell({ active, headerTitle, headerSubtitle, headerRi
       built: BUILT.includes(key),
     };
   });
+
+  useEffect(() => {
+    let timer;
+    let pressedButton;
+
+    const clearHint = () => {
+      window.clearTimeout(timer);
+      timer = undefined;
+      pressedButton = undefined;
+      setLongPressHint(null);
+    };
+
+    const getButtonLabel = (button) => {
+      const ariaLabel = button.getAttribute("aria-label");
+      if (ariaLabel) return ariaLabel;
+      const text = Array.from(button.childNodes)
+        .map((node) => (node.nodeType === Node.TEXT_NODE ? node.textContent : node.textContent))
+        .join(" ")
+        .replace(/\b(menu|close|dark_mode|light_mode|arrow_forward|download|add|edit|delete)\b/gi, "")
+        .replace(/\s+/g, " ")
+        .trim();
+      return text || button.title || "Action";
+    };
+
+    const handlePointerDown = (event) => {
+      if (window.matchMedia("(min-width: 768px)").matches) return;
+      const button = event.target.closest("button");
+      if (!button || button.disabled) return;
+      clearHint();
+      pressedButton = button;
+      timer = window.setTimeout(() => {
+        if (!pressedButton) return;
+        const rect = pressedButton.getBoundingClientRect();
+        setLongPressHint({
+          text: getButtonLabel(pressedButton),
+          top: Math.min(window.innerHeight - 56, rect.bottom + 8),
+          left: Math.max(8, Math.min(window.innerWidth - 208, rect.left + rect.width / 2 - 104)),
+        });
+      }, 550);
+    };
+
+    document.addEventListener("pointerdown", handlePointerDown, true);
+    document.addEventListener("pointerup", clearHint, true);
+    document.addEventListener("pointercancel", clearHint, true);
+    document.addEventListener("pointerleave", clearHint, true);
+    return () => {
+      clearHint();
+      document.removeEventListener("pointerdown", handlePointerDown, true);
+      document.removeEventListener("pointerup", clearHint, true);
+      document.removeEventListener("pointercancel", clearHint, true);
+      document.removeEventListener("pointerleave", clearHint, true);
+    };
+  }, []);
 
   return (
     <div
@@ -100,13 +156,26 @@ export default function AppShell({ active, headerTitle, headerSubtitle, headerRi
       <div className="flex-1 flex flex-col min-w-0">
         <header className="cm-surface border-b cm-border px-lg md:px-3xl py-lg sticky top-0 z-30">
           <div className="max-w-[1200px] mx-auto flex items-center justify-between gap-lg">
-            <div className="min-w-0">
+            <div className="flex items-center gap-sm min-w-0">
+              <button
+                type="button"
+                aria-label={mobileNavOpen ? "Close navigation" : "Open navigation"}
+                aria-expanded={mobileNavOpen}
+                onClick={() => setMobileNavOpen((open) => !open)}
+                className="cm-mobile-menu cm-theme-toggle cm-surface border cm-border cm-text lg:hidden"
+              >
+                <span className={`cm-menu-icon material-symbols-outlined ${mobileNavOpen ? "is-open" : ""}`} aria-hidden="true">
+                  {mobileNavOpen ? "close" : "menu"}
+                </span>
+              </button>
+              <div className="min-w-0">
               <h1 className="font-headline text-headline-md md:text-headline-lg font-bold cm-text truncate">
                 {headerTitle}
               </h1>
               {headerSubtitle && (
                 <p className="font-body text-body-md cm-muted truncate">{headerSubtitle}</p>
               )}
+              </div>
             </div>
             <div className="flex items-center gap-sm shrink-0">
               <button
@@ -126,59 +195,67 @@ export default function AppShell({ active, headerTitle, headerSubtitle, headerRi
         </header>
 
         <main id="main" className="flex-1 w-full">
-          <div className="max-w-[1200px] mx-auto px-lg md:px-3xl py-2xl pb-28 lg:pb-3xl flex flex-col gap-2xl">
+          <div className="max-w-[1200px] mx-auto px-lg md:px-3xl py-2xl pb-2xl lg:pb-3xl flex flex-col gap-2xl">
             {children}
           </div>
         </main>
       </div>
 
-      {/* Bottom Tab Bar (Mobile) */}
-      <nav
-        aria-label="Primary"
-        className="lg:hidden fixed bottom-0 inset-x-0 z-40 cm-surface border-t cm-border cm-safe-bottom"
-      >
-        <ul className="flex items-stretch w-full">
-          {items.map((item) => {
-            const isCurrent = item.key === active;
-            const tone = isCurrent ? "cm-ink" : "cm-muted";
-            const cls = `flex flex-col items-center justify-center gap-xs min-h-[56px] px-xs rounded-sm w-full ${
-              isCurrent ? "cm-primary-soft " : ""
-            }${tone}`;
+      {mobileNavOpen && (
+        <>
+          <button
+            type="button"
+            aria-label="Close navigation"
+            className="cm-mobile-drawer-backdrop lg:hidden fixed inset-0 z-40"
+            onClick={() => setMobileNavOpen(false)}
+          />
+          <aside className="cm-mobile-drawer lg:hidden fixed left-0 top-0 bottom-0 z-50 w-[min(82vw,320px)] cm-surface border-r cm-border overflow-y-auto">
+            <div className="flex items-center justify-between p-lg border-b cm-border">
+              <Link to="/" className="cm-logo-link flex items-center" onClick={() => setMobileNavOpen(false)}>
+                <img src="/logo.jpg" alt="CareerMitra" className="h-9 w-auto rounded-sm object-contain" />
+              </Link>
+              <button
+                type="button"
+                aria-label="Close navigation"
+                onClick={() => setMobileNavOpen(false)}
+                className="cm-mobile-menu cm-theme-toggle cm-surface border cm-border cm-text"
+              >
+                <span className="cm-menu-icon material-symbols-outlined is-open" aria-hidden="true">close</span>
+              </button>
+            </div>
+            <nav aria-label="Primary" className="p-lg">
+              <ul className="flex flex-col gap-xs">
+                {items.map((item) => {
+                  const isCurrent = item.key === active;
+                  const cls = `cm-nav-item w-full ${isCurrent ? "cm-primary-soft" : ""}`;
+                  return (
+                    <li key={item.key}>
+                      {item.built ? (
+                        <Link to={item.href} aria-current={isCurrent ? "page" : undefined} className={cls} onClick={() => setMobileNavOpen(false)}>
+                          <span className="material-symbols-outlined text-headline-md" data-fill={isCurrent ? "1" : undefined} aria-hidden="true">{item.icon}</span>
+                          <span className="font-label text-label-lg">{item.label}</span>
+                        </Link>
+                      ) : (
+                        <button type="button" onClick={() => showToast(`${item.label} is coming in the next build.`)} className={`${cls} text-left opacity-60`}>
+                          <span className="material-symbols-outlined text-headline-md" aria-hidden="true">{item.icon}</span>
+                          <span className="font-label text-label-lg">{item.label}</span>
+                          <span className="ml-auto font-label text-label-sm cm-muted">Soon</span>
+                        </button>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            </nav>
+          </aside>
+        </>
+      )}
 
-            return (
-              <li key={item.key} className="flex-1 min-w-0">
-                {item.built ? (
-                  <Link
-                    to={item.href}
-                    aria-current={isCurrent ? "page" : undefined}
-                    className={cls}
-                  >
-                    <span
-                      className="material-symbols-outlined text-headline-md"
-                      data-fill={isCurrent ? "1" : undefined}
-                      aria-hidden="true"
-                    >
-                      {item.icon}
-                    </span>
-                    <span className="font-label text-label-sm truncate">{item.label}</span>
-                  </Link>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => showToast(`${item.label} is coming in the next build.`)}
-                    className={cls}
-                  >
-                    <span className="material-symbols-outlined text-headline-md" aria-hidden="true">
-                      {item.icon}
-                    </span>
-                    <span className="font-label text-label-sm truncate">{item.label}</span>
-                  </button>
-                )}
-              </li>
-            );
-          })}
-        </ul>
-      </nav>
+      {longPressHint && (
+        <div className="cm-long-press-hint" style={{ top: longPressHint.top, left: longPressHint.left }} role="status">
+          {longPressHint.text}
+        </div>
+      )}
     </div>
   );
 }
