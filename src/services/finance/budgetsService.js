@@ -2,20 +2,8 @@ import { readStorage, writeStorage } from "./storageClient";
 
 const KEY = "budgets";
 
-const SEED_BUDGETS = [
-  { id: "bud-1", category: "Rent", limit: 12000 },
-  { id: "bud-2", category: "Food", limit: 8000 },
-  { id: "bud-3", category: "Transport", limit: 4000 },
-  { id: "bud-4", category: "Utilities", limit: 3000 },
-];
-
 export function getBudgets() {
-  const existing = readStorage(KEY, null);
-  if (existing === null) {
-    writeStorage(KEY, SEED_BUDGETS);
-    return SEED_BUDGETS;
-  }
-  return existing;
+  return readStorage(KEY, []);
 }
 
 export function saveBudgets(list) {

@@ -2,18 +2,8 @@ import { readStorage, writeStorage } from "./storageClient";
 
 const KEY = "goals";
 
-const SEED_GOALS = [
-  { id: "goal-1", name: "Emergency Fund", targetAmount: 150000, currentAmount: 95000, targetDate: "2027-03-31" },
-  { id: "goal-2", name: "Laptop Upgrade", targetAmount: 80000, currentAmount: 35000, targetDate: "2027-06-30" },
-];
-
 export function getGoals() {
-  const existing = readStorage(KEY, null);
-  if (existing === null) {
-    writeStorage(KEY, SEED_GOALS);
-    return SEED_GOALS;
-  }
-  return existing;
+  return readStorage(KEY, []);
 }
 
 export function saveGoals(list) {

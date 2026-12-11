@@ -3,21 +3,8 @@ import { autoCategorize, getMonthKey } from "./financeConstants";
 
 const KEY = "transactions";
 
-const SEED_TRANSACTIONS = [
-  { id: "tx-1", type: "income", amount: 65000, description: "Monthly Salary", category: "Salary", date: "2026-12-01" },
-  { id: "tx-2", type: "expense", amount: 11000, description: "House Rent", category: "Rent", date: "2026-12-02" },
-  { id: "tx-3", type: "expense", amount: 1240, description: "FreshMart Groceries", category: "Food", date: "2026-12-06" },
-  { id: "tx-4", type: "expense", amount: 999, description: "Airtel Broadband Bill", category: "Utilities", date: "2026-12-08" },
-  { id: "tx-5", type: "expense", amount: 500, description: "Metro Card Recharge", category: "Transport", date: "2026-12-10" },
-];
-
 export function getTransactions() {
-  const existing = readStorage(KEY, null);
-  if (existing === null) {
-    writeStorage(KEY, SEED_TRANSACTIONS);
-    return SEED_TRANSACTIONS;
-  }
-  return existing;
+  return readStorage(KEY, []);
 }
 
 export function saveTransactions(list) {

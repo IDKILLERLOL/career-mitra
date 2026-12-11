@@ -5,23 +5,8 @@ const KEY = "net_worth";
 export const ASSET_TYPES = ["Savings Account", "Cash", "Investments", "Property", "Other"];
 export const LIABILITY_TYPES = ["Loans", "EMIs", "Credit Card Dues", "Other"];
 
-const SEED_NET_WORTH = {
-  assets: [
-    { id: "nw-a1", name: "HDFC Savings Account", type: "Savings Account", amount: 142000 },
-    { id: "nw-a2", name: "Nifty 50 Index SIP", type: "Investments", amount: 220000 },
-  ],
-  liabilities: [
-    { id: "nw-l1", name: "Credit Card Due", type: "Credit Card Dues", amount: 20000 },
-  ],
-};
-
 export function getNetWorthData() {
-  const existing = readStorage(KEY, null);
-  if (existing === null) {
-    writeStorage(KEY, SEED_NET_WORTH);
-    return SEED_NET_WORTH;
-  }
-  return existing;
+  return readStorage(KEY, { assets: [], liabilities: [] });
 }
 
 export function saveNetWorthData(data) {

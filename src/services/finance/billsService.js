@@ -4,19 +4,8 @@ const KEY = "bills";
 
 export const BILL_FREQUENCIES = ["one-time", "weekly", "monthly", "quarterly", "yearly"];
 
-const SEED_BILLS = [
-  { id: "bill-1", name: "House Rent", amount: 11000, category: "Rent", dueDate: "2026-12-05", frequency: "monthly", paid: true },
-  { id: "bill-2", name: "Airtel Broadband", amount: 999, category: "Utilities", dueDate: "2026-12-15", frequency: "monthly", paid: false },
-  { id: "bill-3", name: "Spotify Premium", amount: 119, category: "Subscriptions", dueDate: "2026-12-18", frequency: "monthly", paid: false },
-];
-
 export function getBills() {
-  const existing = readStorage(KEY, null);
-  if (existing === null) {
-    writeStorage(KEY, SEED_BILLS);
-    return SEED_BILLS;
-  }
-  return existing;
+  return readStorage(KEY, []);
 }
 
 export function saveBills(list) {
