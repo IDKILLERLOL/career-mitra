@@ -1,11 +1,13 @@
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { AuthProvider, useAuth } from "./context/AuthContext";
+import { AppProvider } from "./context/AppContext";
 import LandingPage from "./pages/LandingPage";
 import LoginPage from "./pages/LoginPage";
 import OnboardingPage from "./pages/OnboardingPage";
 import DashboardPage from "./pages/DashboardPage";
 import LearnPage from "./pages/LearnPage";
 import GoalsPage from "./pages/GoalsPage";
+import Feed from "./pages/Feed";
 import WorldPage from "./pages/WorldPage";
 import MoneyPage from "./pages/MoneyPage";
 import ProfilePage from "./pages/ProfilePage";
@@ -36,7 +38,8 @@ function ProtectedRoute({ children, allowOnboarding = false }) {
 export default function App() {
   return (
     <AuthProvider>
-      <BrowserRouter>
+      <AppProvider>
+        <BrowserRouter>
         <Routes>
           <Route path="/" element={<LandingPage />} />
           <Route path="/login" element={<LoginPage />} />
@@ -69,6 +72,14 @@ export default function App() {
             element={
               <ProtectedRoute>
                 <GoalsPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/app/feed"
+            element={
+              <ProtectedRoute>
+                <Feed />
               </ProtectedRoute>
             }
           />
@@ -107,6 +118,7 @@ export default function App() {
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </BrowserRouter>
+      </AppProvider>
     </AuthProvider>
   );
 }
