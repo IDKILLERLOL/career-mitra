@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { relativeDate } from "../lib/stages";
@@ -14,6 +14,14 @@ export default function Feed() {
     profile?.interests && profile.interests.length > 0
       ? profile.interests
       : ["Technology", "Career", "Finance"];
+
+  const [selectedInterests, setSelectedInterests] = useState(interests);
+  const [sortBy, setSortBy] = useState("spread"); // "spread" | "newest" | "oldest"
+  const [dateFilter, setDateFilter] = useState("all"); // "all" | "24h" | "7d" | "30d"
+
+  useEffect(() => {
+    setSelectedInterests(interests);
+  }, [JSON.stringify(interests)]);
 
   useEffect(() => {
     let active = true;
@@ -57,6 +65,45 @@ export default function Feed() {
     };
   }, [JSON.stringify(interests)]);
 
+  const toggleInterest = (item) => {
+    setSelectedInterests((prev) =>
+      prev.includes(item) ? prev.filter((x) => x !== item) : [...prev, item]
+    );
+  };
+
+  const visibleArticles = useMemo(() => {
+    const now = Date.now();
+    const maxAgeMs =
+      dateFilter === "24h"
+        ? 86400000
+        : dateFilter === "7d"
+        ? 7 * 86400000
+        : dateFilter === "30d"
+        ? 30 * 86400000
+        : null;
+
+    const filtered = articles.filter((a) => {
+      if (!selectedInterests.includes(a.interest)) return false;
+      if (maxAgeMs && a.pubDate) {
+        const ts = new Date(a.pubDate).getTime();
+        if (!Number.isNaN(ts) && now - ts > maxAgeMs) return false;
+      }
+      return true;
+    });
+
+    if (sortBy === "newest") {
+      return [...filtered].sort(
+        (a, b) => new Date(b.pubDate || 0).getTime() - new Date(a.pubDate || 0).getTime()
+      );
+    }
+    if (sortBy === "oldest") {
+      return [...filtered].sort(
+        (a, b) => new Date(a.pubDate || 0).getTime() - new Date(b.pubDate || 0).getTime()
+      );
+    }
+    return filtered;
+  }, [articles, selectedInterests, sortBy, dateFilter]);
+
   return (
     <AppShell
       active="feed"
@@ -68,6 +115,51 @@ export default function Feed() {
         </Link>
       }
     >
+      {/* Sort & Filter Controls */}
+      <section className="cm-card p-lg flex flex-col gap-md">
+        <div className="flex flex-wrap items-center justify-between gap-md">
+          <div className="flex flex-wrap items-center gap-md">
+            <span className="font-label text-label-md cm-muted">Interests:</span>
+            {interests.slice(0, 6).map((item) => (
+              <label key={item} className="inline-flex items-center gap-xs cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={selectedInterests.includes(item)}
+                  onChange={() => toggleInterest(item)}
+                  className="rounded-sm cm-border"
+                />
+                <span className="font-label text-label-md cm-text">{item}</span>
+              </label>
+            ))}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-sm">
+            <select
+              aria-label="Filter by date and time"
+              className="cm-input !w-auto !min-h-[40px] !py-xs"
+              value={dateFilter}
+              onChange={(e) => setDateFilter(e.target.value)}
+            >
+              <option value="all">All time</option>
+              <option value="24h">Last 24 hours</option>
+              <option value="7d">Last 7 days</option>
+              <option value="30d">Last 30 days</option>
+            </select>
+
+            <select
+              aria-label="Sort articles"
+              className="cm-input !w-auto !min-h-[40px] !py-xs"
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value)}
+            >
+              <option value="spread">Spread by interest</option>
+              <option value="newest">Newest first</option>
+              <option value="oldest">Oldest first</option>
+            </select>
+          </div>
+        </div>
+      </section>
+
       {loading ? (
         <div className="cm-card p-2xl">
           <p className="font-body text-body-md cm-muted">Loading latest articles…</p>
@@ -76,19 +168,15 @@ export default function Feed() {
         <div className="cm-card p-2xl">
           <p className="font-body text-body-md cm-danger-ink">{error}</p>
         </div>
-      ) : articles.length === 0 ? (
+      ) : visibleArticles.length === 0 ? (
         <div className="cm-card p-2xl">
           <p className="font-body text-body-md cm-muted">
-            No articles found. Try adding more interests in your{" "}
-            <Link to="/app/profile?edit=1" className="cm-ink underline">
-              Profile
-            </Link>
-            .
+            No articles match your current filters.
           </p>
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-lg">
-          {articles.map((article, idx) => (
+          {visibleArticles.map((article, idx) => (
             <article
               key={`${article.link}-${idx}`}
               className="cm-card cm-shadow-1 p-xl flex flex-col justify-between gap-md"
@@ -115,7 +203,7 @@ export default function Feed() {
                   href={article.link}
                   target="_blank"
                   rel="noreferrer"
-                  className="font-label text-label-md cm-ink hover:underline shrink-0"
+                  className="font-label text-label-md cm-ink shrink-0"
                 >
                   Read article →
                 </a>
