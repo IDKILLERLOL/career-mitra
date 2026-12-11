@@ -90,6 +90,36 @@
       return c.done;
     }).length;
     var pct = Math.round((done / checks.length) * 100);
+    var complete = pct === 100;
+
+    /* The heading has to agree with the card's own contents. */
+    el("setup-title").textContent = complete ? "Profile complete" : "Finish setting up";
+
+    var listMarkup = complete
+      ? ""
+      : '<ul class="flex flex-col gap-sm mt-xs">' +
+        checks
+          .map(function (c) {
+            return (
+              '<li class="flex items-start gap-sm font-body text-body-md ' +
+              (c.done ? "cm-muted" : "cm-text") + '">' +
+                '<span class="material-symbols-outlined text-headline-md ' +
+                (c.done ? "cm-success-ink" : "cm-muted") + '" aria-hidden="true">' +
+                (c.done ? "check_circle" : "radio_button_unchecked") +
+                "</span>" +
+                "<span>" + CMUI.escapeHtml(c.label) + "</span>" +
+              "</li>"
+            );
+          })
+          .join("") +
+        "</ul>";
+
+    var footerMarkup = complete
+      ? '<p class="font-body text-body-md cm-success-ink flex items-center gap-sm mt-xs">' +
+          '<span class="material-symbols-outlined text-headline-md" aria-hidden="true">check_circle</span>' +
+          "Everything is filled in." +
+        "</p>"
+      : '<a href="profile.html" class="cm-btn cm-btn-secondary w-full mt-xs">Complete profile</a>';
 
     el("completeness").innerHTML =
       '<div class="flex items-center justify-between gap-md">' +
@@ -100,25 +130,8 @@
         'aria-valuenow="' + pct + '" aria-valuemin="0" aria-valuemax="100" aria-label="Profile completeness">' +
         '<div class="h-full rounded-full cm-primary" style="width:' + pct + '%"></div>' +
       "</div>" +
-      '<ul class="flex flex-col gap-sm mt-xs">' +
-        checks
-          .map(function (c) {
-            return (
-              '<li class="flex items-start gap-sm font-body text-body-md ' +
-              (c.done ? "cm-muted line-through" : "cm-text") + '">' +
-                '<span class="material-symbols-outlined text-headline-md ' +
-                (c.done ? "cm-success-ink" : "cm-muted") + '" aria-hidden="true">' +
-                (c.done ? "check_circle" : "radio_button_unchecked") +
-                "</span>" +
-                "<span>" + CMUI.escapeHtml(c.label) + "</span>" +
-              "</li>"
-            );
-          })
-          .join("") +
-      "</ul>" +
-      (pct === 100
-        ? '<p class="font-body text-body-md cm-success-ink mt-xs">All set. Nice.</p>'
-        : '<a href="profile.html" class="cm-btn cm-btn-secondary w-full mt-xs">Complete profile</a>');
+      listMarkup +
+      footerMarkup;
   }
 
   function renderSkills() {

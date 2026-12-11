@@ -78,27 +78,31 @@
 
   function tabbarMarkup(profile, active) {
     var items = navItems(profile);
-    return items
-      .map(function (item) {
-        var current = item.key === active ? ' aria-current="page"' : "";
-        var attrs = item.built
-          ? ' href="' + item.href + '"'
-          : ' href="#" aria-disabled="true" data-soon="' + CMUI.escapeHtml(item.label) + '"';
-        var tone = item.key === active ? "cm-ink" : "cm-muted";
-        return (
-          "<li>" +
-            "<a" + attrs + current +
-            ' class="flex flex-col items-center justify-center gap-xs min-h-[56px] px-xs rounded-sm ' +
-            (item.key === active ? "cm-primary-soft " : "") + tone + '">' +
-              '<span class="material-symbols-outlined text-headline-md"' +
-              (item.key === active ? ' data-fill="1"' : "") +
-              ' aria-hidden="true">' + item.icon + "</span>" +
-              '<span class="font-label text-label-sm">' + CMUI.escapeHtml(item.label) + "</span>" +
-            "</a>" +
-          "</li>"
-        );
-      })
-      .join("");
+    return (
+      '<ul class="flex items-stretch w-full">' +
+      items
+        .map(function (item) {
+          var current = item.key === active ? ' aria-current="page"' : "";
+          var attrs = item.built
+            ? ' href="' + item.href + '"'
+            : ' href="#" aria-disabled="true" data-soon="' + CMUI.escapeHtml(item.label) + '"';
+          var tone = item.key === active ? "cm-ink" : "cm-muted";
+          return (
+            '<li class="flex-1 min-w-0">' +
+              "<a" + attrs + current +
+              ' class="flex flex-col items-center justify-center gap-xs min-h-[56px] px-xs rounded-sm ' +
+              (item.key === active ? "cm-primary-soft " : "") + tone + '">' +
+                '<span class="material-symbols-outlined text-headline-md"' +
+                (item.key === active ? ' data-fill="1"' : "") +
+                ' aria-hidden="true">' + item.icon + "</span>" +
+                '<span class="font-label text-label-sm truncate">' + CMUI.escapeHtml(item.label) + "</span>" +
+              "</a>" +
+            "</li>"
+          );
+        })
+        .join("") +
+      "</ul>"
+    );
   }
 
   /* A "Soon" section is honestly labelled rather than silently dead. */
