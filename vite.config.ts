@@ -73,18 +73,4 @@ export default defineConfig({
     },
     dedupe: ['three'],
   },
-  build: {
-    rollupOptions: {
-      output: {
-        manualChunks(id) {
-          if (id.includes('node_modules/three') || id.includes('react-force-graph-3d')) {
-            return 'graph-3d';
-          }
-          if (id.includes('react-force-graph-2d') || id.includes('force-graph')) {
-            return 'graph-2d';
-          }
-        },
-      },
-    },
-  },
 });
