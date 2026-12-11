@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
-import { STAGES, NAV_META, getStage } from "../lib/stages";
+import { NAV_META, getStage } from "../lib/stages";
 import AppShell from "../components/AppShell";
 import Avatar from "../components/Avatar";
 import LocationSelect from "../components/LocationSelect";
@@ -42,10 +42,6 @@ export default function ProfilePage() {
   }, [profile]);
 
   const currentStage = getStage(profile?.stage);
-  const fromStage = getStage(profile?.stage);
-  const toStage = getStage(draft.stage);
-  const gained = toStage.nav.filter((k) => !fromStage.nav.includes(k));
-  const paused = fromStage.nav.filter((k) => !toStage.nav.includes(k));
 
   const enterEdit = () => {
     if (!profile) return;
@@ -348,12 +344,8 @@ export default function ProfilePage() {
               </div>
 
               <p className="font-body text-body-md cm-muted">
-                Changing your stage later keeps every goal, lesson and note you already have.
+                Your stage updates automatically as you grow, keeping all goals, lessons and notes.
               </p>
-
-              <button type="button" onClick={enterEdit} className="w-full cm-btn cm-btn-secondary">
-                Change life stage
-              </button>
             </section>
 
             <section className="cm-card p-2xl flex flex-col gap-lg">
@@ -385,8 +377,8 @@ export default function ProfilePage() {
         </div>
       ) : (
         /* ── Edit Mode (P-02) ── */
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-2xl items-start">
-          <form onSubmit={handleSave} className="lg:col-span-2 flex flex-col gap-2xl" noValidate>
+        <div className="max-w-[760px]">
+          <form onSubmit={handleSave} className="flex flex-col gap-2xl" noValidate>
             <section className="cm-card cm-shadow-1 p-2xl flex flex-col gap-xl">
               <div>
                 <h2 className="font-headline text-headline-md font-bold cm-text">About you</h2>
@@ -530,120 +522,6 @@ export default function ProfilePage() {
               </div>
             </section>
           </form>
-
-          <aside className="flex flex-col gap-2xl">
-            <section className="cm-card cm-shadow-1 p-2xl flex flex-col gap-lg">
-              <div>
-                <h2 className="font-headline text-headline-md font-bold cm-text">Life stage</h2>
-                <p className="font-body text-body-md cm-muted mt-xs">Switch anytime as you grow.</p>
-              </div>
-
-              <div className="flex flex-col gap-sm" role="radiogroup" aria-label="Life stage">
-                {STAGES.map((stage) => {
-                  const active = draft.stage === stage.id;
-                  return (
-                    <button
-                      key={stage.id}
-                      type="button"
-                      role="radio"
-                      aria-checked={active}
-                      onClick={() => setDraft((p) => ({ ...p, stage: stage.id }))}
-                      className={`min-h-5xl w-full p-md rounded-md border cm-surface flex items-center justify-between gap-md text-left hover:[border-color:var(--primary)] transition-colors ${
-                        active ? "cm-primary-soft" : ""
-                      }`}
-                      style={{
-                        borderColor: active ? "var(--primary)" : "var(--border)",
-                        borderWidth: active ? "2px" : "1px",
-                      }}
-                    >
-                      <div className="flex items-center gap-md min-w-0">
-                        <span className="cm-dot" style={{ backgroundColor: `var(${stage.accentVar})` }} />
-                        <div className="min-w-0">
-                          <p className="font-headline text-headline-sm cm-text">{stage.label}</p>
-                          <p className="font-body text-body-md cm-muted">{stage.blurb}</p>
-                        </div>
-                      </div>
-                      <span
-                        className={`material-symbols-outlined text-headline-md shrink-0 ${
-                          active ? "cm-ink" : "cm-muted"
-                        }`}
-                        aria-hidden="true"
-                      >
-                        {active ? "radio_button_checked" : "radio_button_unchecked"}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-
-              {/* Stage Switcher Preview */}
-              <div className="flex flex-col gap-md p-lg rounded-md cm-surface-2 border cm-border">
-                <p className="font-label text-label-sm uppercase tracking-wider cm-muted">
-                  {fromStage.id === toStage.id
-                    ? "Stage Switcher Preview"
-                    : `Switching to ${toStage.label}`}
-                </p>
-                <div className="flex flex-col gap-sm font-body text-body-md cm-text">
-                  {fromStage.id === toStage.id ? (
-                    <div className="flex items-start gap-sm">
-                      <span className="material-symbols-outlined text-headline-md cm-success-ink shrink-0" aria-hidden="true">
-                        check_circle
-                      </span>
-                      <span>
-                        <strong>Current stage:</strong> {toStage.label} (
-                        {toStage.nav.map((k) => NAV_META[k].label).join(", ")})
-                      </span>
-                    </div>
-                  ) : (
-                    gained.length > 0 && (
-                      <div className="flex items-start gap-sm">
-                        <span className="material-symbols-outlined text-headline-md cm-success-ink shrink-0" aria-hidden="true">
-                          add_circle
-                        </span>
-                        <span>
-                          <strong>You will gain:</strong>{" "}
-                          {gained.map((k) => NAV_META[k].label).join(", ")}
-                        </span>
-                      </div>
-                    )
-                  )}
-
-                  <div className="flex items-start gap-sm">
-                    <span className="material-symbols-outlined text-headline-md cm-ink shrink-0" aria-hidden="true">
-                      verified
-                    </span>
-                    <span>
-                      <strong>You will keep:</strong> All goals, XP, streak &amp; saved notes
-                    </span>
-                  </div>
-
-                  {fromStage.id !== toStage.id && paused.length > 0 && (
-                    <div className="flex items-start gap-sm">
-                      <span className="material-symbols-outlined text-headline-md cm-muted shrink-0" aria-hidden="true">
-                        pause_circle
-                      </span>
-                      <span>
-                        <strong>You will pause:</strong>{" "}
-                        {paused.map((k) => NAV_META[k].label).join(", ")} (data is kept, not deleted)
-                      </span>
-                    </div>
-                  )}
-                </div>
-              </div>
-            </section>
-
-            <div className="cm-card p-lg flex flex-col gap-sm">
-              <div className="flex items-center gap-sm">
-                <span className="material-symbols-outlined text-headline-md cm-ink" aria-hidden="true">
-                  lock
-                </span>
-                <p className="font-label text-label-lg cm-text">Where this is saved</p>
-              </div>
-              <p className="font-body text-body-md cm-muted">
-                Saved directly to your account in Firestore.
-              </p>
-            </div>
-          </aside>
         </div>
       )}
     </AppShell>

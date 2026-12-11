@@ -125,22 +125,8 @@ export default function LandingPage() {
             </p>
           </div>
 
-          <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-lg items-stretch">
+          <ul className="grid grid-cols-1 md:grid-cols-3 gap-lg items-stretch">
             {[
-              {
-                name: "Child",
-                tagline: "Ages 8–13",
-                icon: "child_care",
-                varName: "--stage-child",
-                borderCls: "cm-stage-border-child",
-                blurb: "Build curiosity through simple daily habits and fun discovery.",
-                items: [
-                  "Safe, ad-free learning space",
-                  "Simple daily goals",
-                  "Curiosity & reading feed",
-                ],
-                featured: false,
-              },
               {
                 name: "Student",
                 tagline: "School & College",

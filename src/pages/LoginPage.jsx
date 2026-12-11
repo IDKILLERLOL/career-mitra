@@ -32,7 +32,7 @@ function friendlyError(err) {
 }
 
 export default function LoginPage() {
-  const { user, needsOnboarding, signIn, signUpEmail, signInEmail } = useAuth();
+  const { user, needsOnboarding, theme, setTheme, signIn, signUpEmail, signInEmail } = useAuth();
   const navigate = useNavigate();
   const [mode, setMode] = useState("signin"); // "signin" | "signup"
   const [name, setName] = useState("");
@@ -99,15 +99,27 @@ export default function LoginPage() {
               CareerMitra
             </span>
           </Link>
-          <Link
-            to="/"
-            className="inline-flex items-center gap-xs min-h-[48px] px-md rounded-sm font-label text-label-md cm-muted hover:[color:var(--text)] hover:[background-color:var(--surface-2)] transition-colors"
-          >
-            <span className="material-symbols-outlined text-headline-md" aria-hidden="true">
-              arrow_back
-            </span>
-            <span>Back home</span>
-          </Link>
+          <div className="flex items-center gap-sm">
+            <button
+              type="button"
+              onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
+              aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+              className="inline-flex items-center justify-center min-h-[48px] min-w-[48px] rounded-sm cm-surface border cm-border cm-text hover:[background-color:var(--surface-2)]"
+            >
+              <span className="material-symbols-outlined text-headline-md" aria-hidden="true">
+                {theme === "dark" ? "light_mode" : "dark_mode"}
+              </span>
+            </button>
+            <Link
+              to="/"
+              className="inline-flex items-center gap-xs min-h-[48px] px-md rounded-sm font-label text-label-md cm-muted hover:[color:var(--text)] hover:[background-color:var(--surface-2)] transition-colors"
+            >
+              <span className="material-symbols-outlined text-headline-md" aria-hidden="true">
+                arrow_back
+              </span>
+              <span>Back home</span>
+            </Link>
+          </div>
         </div>
       </header>
 

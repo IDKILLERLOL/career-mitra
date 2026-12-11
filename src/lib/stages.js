@@ -1,19 +1,11 @@
 export const STAGES = [
   {
-    id: "child",
-    label: "Child",
-    blurb: "Learning and curiosity, with a little structure.",
-    accentVar: "--stage-child",
-    nav: ["home", "learn", "goals"],
-    detail: "School student",
-  },
-  {
     id: "student",
     label: "Student",
     blurb: "Syllabus, quizzes and scholarships in one place.",
     accentVar: "--stage-student",
     nav: ["home", "learn", "goals", "world"],
-    detail: "Class 12 · NEET 2027",
+    detail: "Student",
   },
   {
     id: "young-pro",
@@ -21,7 +13,7 @@ export const STAGES = [
     blurb: "First job, first salary, first big decisions.",
     accentVar: "--stage-young-pro",
     nav: ["home", "learn", "goals", "world", "money"],
-    detail: "Software Engineer · Bengaluru",
+    detail: "Young Pro",
   },
   {
     id: "adult",
@@ -29,7 +21,7 @@ export const STAGES = [
     blurb: "Long-term goals, money and people who open doors.",
     accentVar: "--stage-adult",
     nav: ["home", "learn", "goals", "world", "money"],
-    detail: "Product Manager · Pune",
+    detail: "Adult",
   },
 ];
 
@@ -55,7 +47,7 @@ export function formatINR(value) {
 }
 
 export function getStage(id) {
-  return STAGES.find((s) => s.id === id) || STAGES[1];
+  return STAGES.find((s) => s.id === id) || STAGES[0];
 }
 
 export function emptyProfile() {

@@ -5,10 +5,9 @@ import { STAGES } from "../lib/stages";
 import LocationSelect from "../components/LocationSelect";
 
 export default function OnboardingPage() {
-  const { user, profile, saveProfile, showToast } = useAuth();
+  const { user, profile, theme, setTheme, saveProfile, showToast } = useAuth();
   const navigate = useNavigate();
 
-  const [stage, setStage] = useState("student");
   const [displayName, setDisplayName] = useState("");
   const [country, setCountry] = useState("");
   const [stateName, setStateName] = useState("");
@@ -25,7 +24,6 @@ export default function OnboardingPage() {
       setStateName(profile.state || "");
       setCity(profile.city || "");
       setSubRole(profile.subRole || "");
-      setStage(profile.stage || "student");
       setSkills(profile.skills || []);
     }
   }, [profile, user]);
@@ -77,7 +75,7 @@ export default function OnboardingPage() {
         state: stateName,
         city,
         subRole: subRole.trim(),
-        stage,
+        stage: profile?.stage || "student",
         skills: finalSkills,
         onboardingComplete: true,
       });
@@ -103,7 +101,19 @@ export default function OnboardingPage() {
               CareerMitra
             </span>
           </div>
-          <span className="font-label text-label-md cm-muted">Account setup</span>
+          <div className="flex items-center gap-md">
+            <button
+              type="button"
+              onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
+              aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+              className="inline-flex items-center justify-center min-h-[48px] min-w-[48px] rounded-sm cm-surface border cm-border cm-text hover:[background-color:var(--surface-2)]"
+            >
+              <span className="material-symbols-outlined text-headline-md" aria-hidden="true">
+                {theme === "dark" ? "light_mode" : "dark_mode"}
+              </span>
+            </button>
+            <span className="font-label text-label-md cm-muted">Account setup</span>
+          </div>
         </div>
       </header>
 
@@ -119,62 +129,9 @@ export default function OnboardingPage() {
             </p>
           </div>
 
-          {/* Step 1: Life Stage */}
+          {/* About You */}
           <section className="cm-card cm-shadow-1 p-2xl flex flex-col gap-lg">
-            <div>
-              <h2 className="font-headline text-headline-md font-bold cm-text">
-                1. Which stage fits you right now?
-              </h2>
-              <p className="font-body text-body-md cm-muted mt-xs">
-                CareerMitra adapts its tools to match your stage.
-              </p>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-md" role="radiogroup" aria-label="Life stage">
-              {STAGES.map((s) => {
-                const active = stage === s.id;
-                return (
-                  <button
-                    key={s.id}
-                    type="button"
-                    role="radio"
-                    aria-checked={active}
-                    onClick={() => setStage(s.id)}
-                    className={`min-h-5xl p-lg rounded-md border cm-surface text-left flex items-start justify-between gap-md hover:[border-color:var(--primary)] transition-colors ${
-                      active ? "cm-primary-soft" : ""
-                    }`}
-                    style={{
-                      borderColor: active ? "var(--primary)" : "var(--border)",
-                      borderWidth: active ? "2px" : "1px",
-                    }}
-                  >
-                    <div className="flex items-start gap-md min-w-0">
-                      <span
-                        className="cm-dot mt-sm"
-                        style={{ backgroundColor: `var(${s.accentVar})` }}
-                      />
-                      <div>
-                        <p className="font-headline text-headline-sm font-bold cm-text">{s.label}</p>
-                        <p className="font-body text-body-md cm-muted mt-xs">{s.blurb}</p>
-                      </div>
-                    </div>
-                    <span
-                      className={`material-symbols-outlined text-headline-md shrink-0 ${
-                        active ? "cm-ink" : "cm-muted"
-                      }`}
-                      aria-hidden="true"
-                    >
-                      {active ? "radio_button_checked" : "radio_button_unchecked"}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </section>
-
-          {/* Step 2: About You */}
-          <section className="cm-card cm-shadow-1 p-2xl flex flex-col gap-lg">
-            <h2 className="font-headline text-headline-md font-bold cm-text">2. About you</h2>
+            <h2 className="font-headline text-headline-md font-bold cm-text">About you</h2>
 
             <div>
               <label className="cm-label" htmlFor="onboard-name">

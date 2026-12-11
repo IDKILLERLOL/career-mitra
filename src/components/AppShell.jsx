@@ -4,7 +4,7 @@ import { useAuth } from "../context/AuthContext";
 import Avatar from "./Avatar";
 
 export default function AppShell({ active, headerTitle, headerSubtitle, headerRight, children }) {
-  const { profile, showToast } = useAuth();
+  const { profile, theme, setTheme, showToast } = useAuth();
   const stage = getStage(profile?.stage);
 
   const items = stage.nav.map((key) => {
@@ -113,7 +113,19 @@ export default function AppShell({ active, headerTitle, headerSubtitle, headerRi
                 <p className="font-body text-body-md cm-muted truncate">{headerSubtitle}</p>
               )}
             </div>
-            {headerRight && <div className="flex items-center gap-md shrink-0">{headerRight}</div>}
+            <div className="flex items-center gap-sm shrink-0">
+              <button
+                type="button"
+                onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
+                aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+                className="inline-flex items-center justify-center min-h-5xl min-w-5xl rounded-full cm-surface border cm-border cm-text hover:[background-color:var(--surface-2)]"
+              >
+                <span className="material-symbols-outlined text-headline-md" aria-hidden="true">
+                  {theme === "dark" ? "light_mode" : "dark_mode"}
+                </span>
+              </button>
+              {headerRight}
+            </div>
           </div>
         </header>
 
