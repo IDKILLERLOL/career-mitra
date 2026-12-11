@@ -1,0 +1,107 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // =========================================================================
+    // Helper Functions
+    // =========================================================================
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidOptionalString(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isValidNonNegInt(val) {
+      return val is int && val >= 0;
+    }
+
+    // Domain validator for /users/{userId} profile documents.
+    // Called on both create and update to prevent update-bypass vulnerabilities.
+    function isValidUserProfile(data) {
+      return data is map
+        && data.keys().size() <= 30
+        && isValidOptionalString(data, 'displayName', 120)
+        && isValidOptionalString(data, 'email', 254)
+        && isValidOptionalString(data, 'photoURL', 2048)
+        && isValidOptionalString(data, 'stage', 32)
+        && isValidOptionalString(data, 'subRole', 120)
+        && isValidOptionalString(data, 'city', 120)
+        && isValidOptionalString(data, 'bio', 1000)
+        && isValidOptionalString(data, 'theme', 32)
+        && isValidOptionalString(data, 'createdAt', 64)
+        && isValidOptionalString(data, 'updatedAt', 64)
+        && (!('skills' in data) || (data.skills is list && data.skills.size() <= 50))
+        && (!('xp' in data) || isValidNonNegInt(data.xp))
+        && (!('streak' in data) || isValidNonNegInt(data.streak));
+    }
+
+    // Baseline bound for user-scoped subcollection documents.
+    function isBoundedDoc(data) {
+      return data is map && data.keys().size() <= 50;
+    }
+
+    // =========================================================================
+    // User Profiles & User-Scoped Subcollections
+    // =========================================================================
+
+    match /users/{userId} {
+      allow read: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidUserProfile(request.resource.data);
+      allow update: if isOwner(userId)
+        && isValidUserProfile(request.resource.data)
+        && (!('createdAt' in resource.data) || request.resource.data.createdAt == resource.data.createdAt);
+      allow delete: if isOwner(userId);
+
+      match /goals/{goalId} {
+        allow read, delete: if isOwner(userId);
+        allow create, update: if isOwner(userId) && isBoundedDoc(request.resource.data);
+      }
+
+      match /learnHistory/{entryId} {
+        allow read, delete: if isOwner(userId);
+        allow create, update: if isOwner(userId) && isBoundedDoc(request.resource.data);
+      }
+
+      match /syllabus/{syllabusId} {
+        allow read, delete: if isOwner(userId);
+        allow create, update: if isOwner(userId) && isBoundedDoc(request.resource.data);
+      }
+
+      match /quizzes/{quizId} {
+        allow read, delete: if isOwner(userId);
+        allow create, update: if isOwner(userId) && isBoundedDoc(request.resource.data);
+      }
+
+      match /opportunities/{opportunityId} {
+        allow read, delete: if isOwner(userId);
+        allow create, update: if isOwner(userId) && isBoundedDoc(request.resource.data);
+      }
+
+      match /finance/{financeId} {
+        allow read, delete: if isOwner(userId);
+        allow create, update: if isOwner(userId) && isBoundedDoc(request.resource.data);
+      }
+
+      match /feedPreferences/{prefId} {
+        allow read, delete: if isOwner(userId);
+        allow create, update: if isOwner(userId) && isBoundedDoc(request.resource.data);
+      }
+    }
+
+    // =========================================================================
+    // Default Deny
+    // =========================================================================
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
