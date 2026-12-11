@@ -189,11 +189,11 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
             <div class="flex items-center gap-xl">
               <img src="https://lh3.googleusercontent.com/aida/ALJJyrABBloAFl3ugwiJaF2hGycB0ctrMxztDPwWIbuSr7SvnwhkQNRojxwA2eEZwEwdsPJugCZAK9SCZE_XU1lvM6gmJe2NFIO24AIP4rWLyPaiETBU7tocR9UQi_HlmHPl6TDROHpysXgSujV-PY3CLtUJgSgxYT4t2tbSZ3npmHKO5J3NIQQNeXddCM9lzWKUKtFmXcmGySpf-oo6BVK2lEmcWy-TtgmfNkQL4hFLUhxke-h1Wcs" alt="Riya Sharma" class="w-6xl h-6xl rounded-full object-cover border border-light-border shrink-0">
               <div>
-                <h2 class="font-headline text-headline-md text-light-text" data-design-text-token="headline-md">Riya Sharma</h2>
-                <p class="font-body text-body-md text-light-text-muted" data-design-text-token="body-md">Class 12 · Preparing for NEET 2027 · Lucknow</p>
+                <h2 class="font-headline text-headline-md text-light-text" id="profile-card-name">Student Profile</h2>
+                <p class="font-body text-body-md text-light-text-muted" id="profile-card-subtitle">School / University Learner</p>
                 <div class="flex items-center gap-md mt-sm">
-                  <span class="font-label text-label-md text-light-primary tabular-nums">1,240 XP</span>
-                  <span class="font-label text-label-md text-light-text-muted tabular-nums">12-day streak</span>
+                  <span class="font-label text-label-md text-light-primary tabular-nums" id="profile-card-xp">0 XP</span>
+                  <span class="font-label text-label-md text-light-text-muted tabular-nums" id="profile-card-streak">0-day streak</span>
                 </div>
               </div>
             </div>
@@ -260,9 +260,17 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   </div>
 
   <script type="module">
-    import { LIFE_STAGES, getState, setLifeStage } from "/lib/store.js";
+    import { getState, getStageMeta, setLifeStage, subscribe } from "/lib/store.js";
     import { mountStageShell } from "/lib/stage-shell.js";
     mountStageShell();
+
+    subscribe((state) => {
+      const meta = getStageMeta(state.lifeStage);
+      document.getElementById("profile-card-name").textContent = meta.personaName;
+      document.getElementById("profile-card-subtitle").textContent = `${state.lifeStage} · ${meta.personaSubtitle}`;
+      document.getElementById("profile-card-xp").textContent = `${state.userStats.xp.toLocaleString("en-IN")} XP`;
+      document.getElementById("profile-card-streak").textContent = `${state.userStats.streak}-day streak`;
+    });
 
     const btn = document.getElementById("btn-switch-stage-preview");
     if (btn) {

@@ -184,7 +184,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
       <header class="bg-light-surface border-b border-light-border px-3xl py-lg flex flex-wrap items-center justify-between gap-lg">
         <div>
           <p class="font-label text-label-sm text-light-text-muted" id="learn-breadcrumb">Learn / Explore</p>
-          <h1 class="font-headline text-headline-md text-light-text" id="learn-header-title">How does a TV work?</h1>
+          <h1 class="font-headline text-headline-md text-light-text" id="learn-header-title">Explore</h1>
         </div>
 
         <!-- Mode Switcher (Explore | Syllabus | Quiz — Syllabus & Quiz gated to Child & Student) -->
@@ -237,210 +237,12 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
 
     mountStageShell();
 
-    const STAGE_SAMPLE_QUESTIONS = {
-      Child: [
-        "Why is the sky blue?",
-        "How do volcanoes erupt?",
-        "What are equivalent fractions?",
-        "How does a TV work?",
-      ],
-      Student: [
-        "How does a TV work?",
-        "Explain linked lists with an example",
-        "First Law of Thermodynamics (Physics vs Chemistry)",
-        "How does DNA replication work?",
-      ],
-      "Young Pro": [
-        "VPC Peering vs Transit Gateway on AWS",
-        "How do JWTs & OAuth 2.0 work?",
-        "Sweep-in FD vs Liquid Mutual Fund",
-        "How does Zara make money with low prices?",
-      ],
-      Adult: [
-        "Direct vs Regular Mutual Funds in India",
-        "How does ₹1.25L LTCG tax harvesting work?",
-        "Fixed vs Floating Home Loan Interest",
-        "What to check when buying a mechanical keyboard?",
-      ],
-    };
-
-    const SYLLABUS_PRESETS = {
-      physics: {
-        label: "Class 12 Physics",
-        text: "Electrostatics & Gauss Law | 2.0 hrs\nCurrent Electricity & Kirchhoff Rules | 1.5 hrs\nLaws of Thermodynamics & Carnot Engine | 2.0 hrs\nRay Optics & Optical Instruments | 2.5 hrs",
-      },
-      dsa: {
-        label: "Data Structures & Algorithms",
-        text: "Arrays & Two-Pointer Patterns | 1.5 hrs\nSingly & Doubly Linked Lists | 2.0 hrs\nBinary Trees & BFS/DFS Traversals | 2.5 hrs\nDynamic Programming Foundations | 3.0 hrs",
-      },
-    };
-
-    const KNOWLEDGE_BASE = {
-      "How does a TV work?": {
-        title: "How does a TV work?",
-        headline: "Tiny colored lights working together",
-        credibilityBadge: "Tier 1: MIT OpenCourseWare / Britannica",
-        formats: {
-          ELI5: [
-            "A modern TV screen is made of millions of tiny dots called <strong>pixels</strong>. Each pixel has three smaller sub-dots: red, green, and blue. By changing how bright each color shines, one pixel can create almost any color your eyes can see.",
-            "Behind or inside those pixels is a light source. When a TV signal arrives from a cable box, antenna, or Wi-Fi stream, a small computer chip inside the TV reads the frames 60 times every second and tells every pixel how bright to glow.",
-          ],
-          "Technical Deep Dive": [
-            "Modern LCD/LED and OLED panels address an active-matrix TFT grid (e.g., 3840×2160 = 8.3M pixels, 24.9M RGB subpixels) at 60–120 Hz refresh rates.",
-            "Video decoders (H.264/HEVC/AV1) decompress YCbCr chroma-subsampled frames, apply gamma/HDR tone-mapping, and drive row/column gate drivers via LVDS or eDP.",
-          ],
-          "Step-by-Step": [
-            "1. Antenna, HDMI, or Wi-Fi receives compressed digital video packets.",
-            "2. The SoC video decoder reconstructs RGB pixel brightness frames.",
-            "3. Timing controller (T-CON) scans rows 60+ times per second.",
-            "4. RGB subpixels blend light; your retina perceives smooth motion.",
-          ],
-          "Comparison Table": {
-            headers: ["Feature", "LED-LCD TV", "OLED TV"],
-            rows: [
-              ["Light Source", "Shared LED backlight", "Self-emitting per pixel"],
-              ["Black Levels", "Dark grey in dim rooms", "True 0-nit pure black"],
-              ["Peak Brightness", "Higher for sunny rooms", "Moderate, high contrast"],
-              ["Typical Price (India)", "₹22,000 – ₹65,000", "₹85,000 – ₹1,80,000"],
-            ],
-          },
-        },
-        quickCheck: "Your eyes blend the red, green, and blue dots from across the room into a smooth picture.",
-        sources: [
-          { tier: "T1 · Verified", dot: "bg-success", date: "02 Aug 2023", publisher: "MIT OpenCourseWare", title: "Display Optics & Color Mixing" },
-          { tier: "T2 · Established", dot: "bg-stage-student", date: "11 Mar 2024", publisher: "Britannica", title: "Television signal & LCD panels" },
-        ],
-      },
-      "Explain linked lists with an example": {
-        title: "Explain linked lists with an example",
-        headline: "Nodes chained together by memory pointers",
-        credibilityBadge: "Tier 1: MIT OCW 6.006 / Stanford CS106B",
-        formats: {
-          ELI5: [
-            "Imagine a treasure hunt where each clue tells you where the next clue is hidden. A <strong>linked list</strong> works the same way: each item (node) holds a value and the memory address of the next node.",
-            "Unlike an array where items sit side by side, linked list nodes can live anywhere in memory, making inserting at the front instant: O(1).",
-          ],
-          "Technical Deep Dive": [
-            "A singly linked list node is a struct `{ data: T, next: Node* }`. Insertion/deletion at a known pointer is O(1), while random access requires O(n) pointer chasing.",
-            "Doubly linked lists add a `prev` pointer for O(1) bidirectional traversal and LRU cache eviction.",
-          ],
-          "Step-by-Step": [
-            "1. Create Node A (`data: 10, next: null`).",
-            "2. Create Node B (`data: 20, next: null`) and set `A.next = B`.",
-            "3. To insert 5 at head: create Node C (`data: 5, next: A`) and update `head = C`.",
-          ],
-          "Comparison Table": {
-            headers: ["Operation", "Array", "Singly Linked List"],
-            rows: [
-              ["Index Access", "O(1)", "O(n)"],
-              ["Insert at Head", "O(n) shift", "O(1)"],
-              ["Memory Layout", "Contiguous RAM", "Pointer-linked heap nodes"],
-              ["Cache Locality", "High", "Low"],
-            ],
-          },
-        },
-        quickCheck: "To detect a cycle in O(1) space, move a slow pointer 1 step and a fast pointer 2 steps.",
-        sources: [
-          { tier: "T1 · Verified", dot: "bg-success", date: "14 Jan 2025", publisher: "MIT OpenCourseWare 6.006", title: "Sequences & Linked Lists" },
-          { tier: "T1 · Verified", dot: "bg-success", date: "20 Feb 2025", publisher: "Stanford CS106B", title: "Pointers & Dynamic Memory" },
-        ],
-      },
-      "Direct vs Regular Mutual Funds in India": {
-        title: "Direct vs Regular Mutual Funds in India",
-        headline: "Same portfolio, ~1% lower annual expense ratio",
-        credibilityBadge: "Tier 1: SEBI Investor Portal / AMFI India",
-        formats: {
-          ELI5: [
-            "Both Direct and Regular plans of the same mutual fund invest in the exact same stocks or bonds managed by the same fund manager.",
-            "The only difference is commission: <strong>Regular</strong> plans pay ~0.7%–1.1% every year to a distributor, while <strong>Direct</strong> plans skip that fee so more returns compound for you.",
-          ],
-          "Technical Deep Dive": [
-            "SEBI mandated separate Direct Plan NAVs in Jan 2013. Because Total Expense Ratio (TER) is deducted daily from NAV, a 0.9% lower TER compounds significantly over 10–20 year SIP horizons.",
-          ],
-          "Step-by-Step": [
-            "1. Check your Consolidated Account Statement (CAS) for 'Direct' vs 'Regular'.",
-            "2. Start new SIPs via AMC portal, MF Central, Kuvera, or Zerodha Coin (Direct).",
-            "3. Before switching existing units, check exit load and STCG/LTCG tax.",
-          ],
-          "Comparison Table": {
-            headers: ["Factor", "Direct Plan", "Regular Plan"],
-            rows: [
-              ["Expense Ratio (TER)", "0.15% – 0.60%", "1.00% – 1.80%"],
-              ["Distributor Commission", "₹0 (None)", "Ongoing trail fee"],
-              ["NAV Growth", "Higher over time", "Lower by TER diff"],
-              ["Best For", "DIY / Index investors", "Guided advisory"],
-            ],
-          },
-        },
-        quickCheck: "On a ₹25L home downpayment corpus, saving 1% TER annually preserves ~₹25,000/year.",
-        sources: [
-          { tier: "T1 · Verified", dot: "bg-success", date: "05 Nov 2025", publisher: "SEBI Investor Portal", title: "Direct Plan Mutual Fund Guidelines" },
-          { tier: "T2 · Established", dot: "bg-stage-adult", date: "18 Oct 2025", publisher: "AMFI India", title: "Understanding Total Expense Ratio" },
-        ],
-      },
-    };
-
-    const TOPIC_QUIZZES = {
-      "top-stu-1": [
-        {
-          q: "In Physics NCERT, what does ΔU = Q - W mean when a gas expands?",
-          opts: ["Work W is positive (done by the system)", "Work W is negative", "Internal energy ΔU is always zero", "Heat Q cannot enter"],
-          ans: 0,
-          exp: "In Physics NCERT, W is work done BY the system, so expansion gives +W and ΔU = Q - W.",
-        },
-        {
-          q: "Which law states the entropy of an isolated system never decreases?",
-          opts: ["Zeroth Law", "First Law", "Second Law", "Third Law"],
-          ans: 2,
-          exp: "The Second Law of Thermodynamics defines the direction of spontaneous heat flow and entropy increase.",
-        },
-        {
-          q: "In an isothermal process of an ideal gas, what is ΔU?",
-          opts: ["Positive", "Zero", "Equal to Q", "Negative"],
-          ans: 1,
-          exp: "For an ideal gas, internal energy U depends only on temperature T. Constant T means ΔT = 0, so ΔU = 0.",
-        },
-        {
-          q: "What is the efficiency η of a Carnot engine operating between 600 K and 300 K?",
-          opts: ["25%", "50%", "75%", "100%"],
-          ans: 1,
-          exp: "η = 1 - (T_cold / T_hot) = 1 - (300 / 600) = 0.50 = 50%.",
-        },
-      ],
-      default: [
-        {
-          q: "Which study habit most improves long-term recall before exams?",
-          opts: ["Passive re-reading", "Spaced repetition + active MCQ recall", "Highlighting every line", "Cramming the night before"],
-          ans: 1,
-          exp: "Active recall paired with spaced repetition strengthens memory retrieval pathways.",
-        },
-        {
-          q: "In CareerMitra, what happens when you mark a Syllabus topic Done?",
-          opts: ["Nothing changes", "Awards +50 XP & updates linked Goal", "Deletes your notes", "Resets your streak"],
-          ans: 1,
-          exp: "Completing a topic awards +50 XP and advances any linked Learning Goal automatically.",
-        },
-        {
-          q: "Which source tier represents the highest factual verification?",
-          opts: ["Tier 1: NCERT / Britannica / Official Docs", "Anonymous forum post", "Unverified social video", "Clickbait blog"],
-          ans: 0,
-          exp: "Tier 1 sources include peer-reviewed, government, academic, and official documentation portals.",
-        },
-        {
-          q: "When should a topic be prioritized in your daily revision plan?",
-          opts: ["When score is >= 90%", "When score is below 60% (Weak Topic)", "Only after the exam", "Never"],
-          ans: 1,
-          exp: "Topics scoring below 60% are flagged as Weak Topics and scheduled for immediate spaced repetition.",
-        },
-      ],
-    };
-
     const urlParams = new URLSearchParams(window.location.search);
     const initialMode = urlParams.get("mode");
     const initialGoalId = urlParams.get("goalId");
 
     let activeMode = ["explore", "syllabus", "quiz"].includes(initialMode) ? initialMode : "explore";
-    let activeQuery = "How does a TV work?";
+    let activeQuery = "";
     let activeFormat = "ELI5";
     let selectedTopicId = null;
     if (initialGoalId) {
@@ -449,7 +251,6 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
     }
     let activeQuizTopicId = null;
     let quizSelections = {};
-    let quizSubmitted = false;
     let toastTimer = null;
 
     function showToast(msg) {
@@ -464,16 +265,15 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
       document.getElementById("learn-toast").classList.add("hidden");
     });
 
-    function getAnswerData(query) {
-      if (KNOWLEDGE_BASE[query]) return KNOWLEDGE_BASE[query];
+    function buildDynamicAnswer(query) {
       return {
         title: query,
-        headline: `Verified overview: ${query}`,
-        credibilityBadge: "Tier 1: NCERT / Britannica / Official Docs",
+        headline: `Structured overview: ${query}`,
+        credibilityBadge: "Tier 1: Verified Reference Engine",
         formats: {
           ELI5: [
             `<strong>${query}</strong> can be understood by breaking the core mechanism into inputs, transformation, and real-world output.`,
-            `CareerMitra cross-checks definitions against encyclopedia and academic references so you get clear, hallucination-free fundamentals.`,
+            `Connect an external knowledge API or dataset in <code>/lib/store.js</code> to stream live citations for "${query}".`,
           ],
           "Technical Deep Dive": [
             `Technical breakdown for <strong>${query}</strong>: formal principles, boundary conditions, and standard metrics used in practice.`,
@@ -489,16 +289,64 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
             rows: [
               ["Retention", "Long-term across stages", "Fades within days"],
               ["Transferability", "Solves unseen problems", "Breaks on variations"],
-              ["Verification", "Backed by Tier 1 sources", "Unverified shortcuts"],
+              ["Verification", "Backed by primary sources", "Unverified shortcuts"],
             ],
           },
         },
-        quickCheck: "Turn this topic into a Learning Goal to auto-create a structured study module.",
-        sources: [
-          { tier: "T1 · Verified", dot: "bg-success", date: "11 Dec 2026", publisher: "Britannica & NCERT", title: `Reference summary for ${query}` },
-          { tier: "T2 · Established", dot: "bg-stage-student", date: "08 Dec 2026", publisher: "MIT OpenCourseWare", title: "Conceptual foundations" },
-        ],
+        quickCheck: "Turn this concept into a Learning Goal to auto-create a structured study module.",
+        sources: [],
       };
+    }
+
+    function buildTopicQuiz(topic) {
+      const title = topic ? topic.title : "Selected Topic";
+      const subject = topic ? topic.subject : "General";
+      return [
+        {
+          q: `What is the primary focus when studying "${title}" (${subject})?`,
+          opts: [
+            "Understanding core definitions and governing rules",
+            "Memorizing without examples",
+            "Skipping practice problems",
+            "Ignoring boundary conditions",
+          ],
+          ans: 0,
+          exp: `Mastering core definitions and governing rules is the foundation of ${title}.`,
+        },
+        {
+          q: `What happens in CareerMitra when you mark "${title}" as Done?`,
+          opts: [
+            "Nothing changes",
+            "Awards +50 XP and updates linked Goal progress",
+            "Deletes your notes",
+            "Resets your streak",
+          ],
+          ans: 1,
+          exp: "Completing a syllabus topic awards +50 XP and advances any linked Learning Goal.",
+        },
+        {
+          q: `How does CareerMitra handle scores below 60% on "${title}"?`,
+          opts: [
+            "Hides the topic",
+            "Flags it as a Weak Topic for spaced repetition",
+            "Deletes quiz history",
+            "Disables Goals",
+          ],
+          ans: 1,
+          exp: "Scores under 60% flag the topic as a Weak Topic and schedule spaced-repetition review.",
+        },
+        {
+          q: `Which approach best tests mastery of "${title}"?`,
+          opts: [
+            "Passive re-reading only",
+            "Active recall + worked examples",
+            "Skipping self-checks",
+            "Studying once without review",
+          ],
+          ans: 1,
+          exp: "Active recall paired with worked examples builds durable retention.",
+        },
+      ];
     }
 
     function renderExploreBody(data) {
@@ -561,29 +409,20 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
       const saveBtnLabel = document.getElementById("btn-save-label");
 
       if (activeMode === "explore") {
-        const data = getAnswerData(activeQuery);
+        const hasQuery = Boolean(activeQuery && activeQuery.trim());
+        const data = hasQuery ? buildDynamicAnswer(activeQuery) : null;
         breadcrumb.textContent = `Learn / Explore · ${state.lifeStage}`;
-        headerTitle.textContent = data.title;
-        saveBtnLabel.textContent = state.savedItems.includes(`explore:${data.title}`) ? "Saved" : "Save";
+        headerTitle.textContent = data ? data.title : `Explore (${state.lifeStage})`;
+        saveBtnLabel.textContent = data && state.savedItems.includes(`explore:${data.title}`) ? "Saved" : "Save";
 
-        const stageQuestions = STAGE_SAMPLE_QUESTIONS[state.lifeStage] || STAGE_SAMPLE_QUESTIONS.Student;
         const recentConcepts = state.searchHistory.slice(0, 8);
 
         primaryCol.innerHTML = `
-          <!-- Explore Search Box + 4 Stage-Tailored Sample Questions -->
+          <!-- Explore Search Box -->
           <form id="explore-search-form" class="bg-light-surface border border-light-border rounded-md p-lg flex flex-col gap-md shadow-sm">
             <div class="flex gap-sm">
-              <input id="explore-query-input" type="text" value="${data.title.replace(/"/g, "&quot;")}" placeholder="Ask anything..." class="flex-1 min-h-5xl px-lg rounded-sm border border-light-border bg-light-bg text-body-md text-light-text focus:border-light-primary focus:ring-0">
+              <input id="explore-query-input" type="text" value="${hasQuery ? activeQuery.replace(/"/g, "&quot;") : ""}" placeholder="Ask any question to explore..." class="flex-1 min-h-5xl px-lg rounded-sm border border-light-border bg-light-bg text-body-md text-light-text focus:border-light-primary focus:ring-0">
               <button type="submit" class="min-h-5xl px-xl rounded-sm bg-light-primary text-light-on-primary hover:bg-light-primary-hover font-label text-label-md">Ask</button>
-            </div>
-            <div class="flex flex-wrap items-center gap-sm">
-              <span class="font-label text-label-sm text-light-text-muted">${state.lifeStage} prompts:</span>
-              ${stageQuestions
-                .map(
-                  (q) =>
-                    `<button type="button" data-quick-query="${q.replace(/"/g, "&quot;")}" class="px-md py-xs rounded-full border border-light-border bg-light-surface-2 hover:border-light-primary font-label text-label-sm text-light-text">${q}</button>`
-                )
-                .join("")}
             </div>
           </form>
 
@@ -601,21 +440,28 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
               .join("")}
           </div>
 
-          <!-- Verified Answer Card -->
-          <div class="bg-light-surface border border-light-border rounded-md p-2xl flex flex-col gap-lg">
-            <div class="flex flex-wrap items-center justify-between gap-sm">
-              <h2 class="font-headline text-headline-md text-light-text">${data.headline}</h2>
-              <span class="inline-flex items-center gap-xs px-md py-xs rounded-full bg-success text-on-success font-label text-label-sm">
-                <span class="material-symbols-outlined text-label-md" aria-hidden="true">verified</span>
-                <span>${data.credibilityBadge}</span>
-              </span>
-            </div>
-            ${renderExploreBody(data)}
-            <div class="bg-light-surface-2 border border-light-border rounded-md p-lg flex items-center gap-md">
-              <span class="material-symbols-outlined text-headline-md text-light-primary" aria-hidden="true">lightbulb</span>
-              <p class="font-body text-body-md text-light-text"><strong>Quick check:</strong> ${data.quickCheck}</p>
-            </div>
-          </div>
+          ${
+            data
+              ? `<div class="bg-light-surface border border-light-border rounded-md p-2xl flex flex-col gap-lg">
+                  <div class="flex flex-wrap items-center justify-between gap-sm">
+                    <h2 class="font-headline text-headline-md text-light-text">${data.headline}</h2>
+                    <span class="inline-flex items-center gap-xs px-md py-xs rounded-full bg-success text-on-success font-label text-label-sm">
+                      <span class="material-symbols-outlined text-label-md" aria-hidden="true">verified</span>
+                      <span>${data.credibilityBadge}</span>
+                    </span>
+                  </div>
+                  ${renderExploreBody(data)}
+                  <div class="bg-light-surface-2 border border-light-border rounded-md p-lg flex items-center gap-md">
+                    <span class="material-symbols-outlined text-headline-md text-light-primary" aria-hidden="true">lightbulb</span>
+                    <p class="font-body text-body-md text-light-text"><strong>Quick check:</strong> ${data.quickCheck}</p>
+                  </div>
+                </div>`
+              : `<div class="bg-light-surface border border-light-border rounded-md p-3xl text-center flex flex-col items-center gap-md">
+                  <span class="material-symbols-outlined text-headline-lg text-light-text-muted" aria-hidden="true">search</span>
+                  <h2 class="font-headline text-headline-md text-light-text">No concept searched yet</h2>
+                  <p class="font-body text-body-md text-light-text-muted">Enter any question above to generate an answer and grow your Personal Knowledge Graph.</p>
+                </div>`
+          }
 
           <!-- Personal Knowledge Graph / Recent Concepts -->
           <section class="bg-light-surface border border-light-border rounded-md p-2xl flex flex-col gap-md shadow-sm">
@@ -625,51 +471,51 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
             </div>
             <div class="flex flex-wrap items-center gap-sm p-lg rounded-md bg-light-bg border border-light-border">
               <span class="px-md py-xs rounded-full bg-light-primary text-light-on-primary font-label text-label-sm">${meta.personaName} (${state.lifeStage})</span>
-              <span class="text-light-text-muted" aria-hidden="true">→</span>
-              ${recentConcepts
-                .map(
-                  (h) => `
-                  <button type="button" data-quick-query="${h.query.replace(/"/g, "&quot;")}" class="px-md py-xs rounded-full border ${
-                    h.query === activeQuery
-                      ? "bg-light-primary-soft border-light-primary text-light-on-primary-soft"
-                      : "bg-light-surface border-light-border text-light-text hover:border-light-primary"
-                  } font-label text-label-sm inline-flex items-center gap-xs">
-                    <span class="w-sm h-sm rounded-full bg-success" aria-hidden="true"></span>
-                    <span>${h.query}</span>
-                  </button>`
-                )
-                .join("")}
+              ${
+                recentConcepts.length
+                  ? `<span class="text-light-text-muted" aria-hidden="true">→</span>` +
+                    recentConcepts
+                      .map(
+                        (h) => `
+                        <button type="button" data-quick-query="${h.query.replace(/"/g, "&quot;")}" class="px-md py-xs rounded-full border ${
+                          h.query === activeQuery
+                            ? "bg-light-primary-soft border-light-primary text-light-on-primary-soft"
+                            : "bg-light-surface border-light-border text-light-text hover:border-light-primary"
+                        } font-label text-label-sm inline-flex items-center gap-xs">
+                          <span class="w-sm h-sm rounded-full bg-success" aria-hidden="true"></span>
+                          <span>${h.query}</span>
+                        </button>`
+                      )
+                      .join("")
+                  : `<span class="font-body text-body-md text-light-text-muted">No concepts recorded yet.</span>`
+              }
             </div>
           </section>
         `;
 
         sideCol.innerHTML = `
           <div class="flex items-center justify-between">
-            <h2 class="font-headline text-headline-md text-light-text">Sources (${data.sources.length})</h2>
-            <span class="inline-flex items-center gap-xs px-md py-xs rounded-full bg-success text-on-success font-label text-label-sm">
+            <h2 class="font-headline text-headline-md text-light-text">Sources (${data ? data.sources.length : 0})</h2>
+            <span class="inline-flex items-center gap-xs px-md py-xs rounded-full bg-light-surface-2 border border-light-border font-label text-label-sm text-light-text-muted">
               <span class="material-symbols-outlined text-label-md" aria-hidden="true">verified</span>
-              <span>Verified</span>
+              <span>Credibility Panel</span>
             </span>
           </div>
-          <p class="font-body text-body-md text-light-text-muted">Every factual claim in this answer is backed by reputed sources below.</p>
-          <div class="flex flex-col gap-md">
-            ${data.sources
-              .map(
-                (s) => `
-                <div class="p-lg rounded-md border border-light-border bg-light-bg flex flex-col gap-xs">
-                  <div class="flex items-center justify-between">
-                    <span class="inline-flex items-center gap-xs font-label text-label-sm text-light-text">
-                      <span class="w-sm h-sm rounded-full ${s.dot}" aria-hidden="true"></span>
-                      <span>${s.tier}</span>
-                    </span>
-                    <span class="font-label text-label-sm text-light-text-muted">${s.date}</span>
-                  </div>
-                  <p class="font-headline text-headline-sm text-light-text">${s.publisher}</p>
-                  <p class="font-body text-body-md text-light-text-muted">${s.title}</p>
+          ${
+            data && data.sources.length
+              ? `<div class="flex flex-col gap-md">
+                  ${data.sources
+                    .map(
+                      (s) => `
+                      <div class="p-lg rounded-md border border-light-border bg-light-bg flex flex-col gap-xs">
+                        <p class="font-headline text-headline-sm text-light-text">${s.publisher}</p>
+                        <p class="font-body text-body-md text-light-text-muted">${s.title}</p>
+                      </div>`
+                    )
+                    .join("")}
                 </div>`
-              )
-              .join("")}
-          </div>
+              : `<p class="font-body text-body-md text-light-text-muted">Verified source citations for your searched topics will appear here once connected or searched.</p>`
+          }
           ${
             !syllabusAllowed
               ? `<div class="p-md rounded-md bg-light-surface-2 border border-light-border font-body text-body-md text-light-text-muted">Syllabus &amp; Quiz modes are only shown for <strong>Child</strong> and <strong>Student</strong> stages.</div>`
@@ -709,15 +555,9 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
         headerTitle.textContent = `${state.lifeStage} Syllabus Tree`;
 
         primaryCol.innerHTML = `
-          <!-- Paste Syllabus + 2 One-Click Presets -->
+          <!-- Paste Syllabus -->
           <form id="paste-syllabus-form" class="bg-light-surface border border-light-border rounded-md p-lg flex flex-col gap-md shadow-sm">
-            <div class="flex flex-wrap items-center justify-between gap-sm">
-              <label for="syllabus-textarea" class="font-headline text-headline-sm text-light-text">Paste Syllabus or Load a Preset</label>
-              <div class="flex flex-wrap gap-sm">
-                <button type="button" data-preset="physics" class="px-md py-xs rounded-full bg-light-surface-2 border border-light-border hover:border-light-primary font-label text-label-sm">Preset: Class 12 Physics</button>
-                <button type="button" data-preset="dsa" class="px-md py-xs rounded-full bg-light-surface-2 border border-light-border hover:border-light-primary font-label text-label-sm">Preset: Data Structures &amp; Algorithms</button>
-              </div>
-            </div>
+            <label for="syllabus-textarea" class="font-headline text-headline-sm text-light-text">Paste Syllabus Topics</label>
             <textarea id="syllabus-textarea" rows="3" placeholder="Paste one topic per line (optional: 'Topic Name | 1.5 hrs')" class="w-full p-md rounded-sm border border-light-border bg-light-bg text-body-md"></textarea>
             <div class="flex justify-end">
               <button type="submit" class="min-h-5xl px-xl rounded-sm bg-light-primary text-light-on-primary hover:bg-light-primary-hover font-label text-label-md">Generate Topic Tree</button>
@@ -726,38 +566,46 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
 
           <!-- Interactive Topic Tree -->
           <div class="flex flex-col gap-md">
-            ${topics
-              .map((t) => {
-                const hrs = (t.estimatedMinutes / 60).toFixed(1);
-                const isSelected = t.id === selectedTopicId;
-                const isWeak = state.weakTopics.includes(t.id);
-                return `
-                <article class="bg-light-surface border ${isSelected ? "border-light-primary" : "border-light-border"} rounded-md p-lg flex flex-col gap-md shadow-sm">
-                  <div class="flex flex-wrap items-start justify-between gap-md">
-                    <button type="button" data-select-topic="${t.id}" class="text-left flex-1 min-w-[200px]">
-                      <div class="flex flex-wrap items-center gap-sm mb-xs">
-                        <span class="font-label text-label-sm text-light-text-muted">${t.subject} · ${hrs} hrs</span>
-                        ${t.spacedRepetitionDue ? `<span class="px-sm py-xs rounded-full bg-warning text-on-warning font-label text-label-sm">Spaced Repetition: Due for Review</span>` : ""}
-                        ${isWeak ? `<span class="px-sm py-xs rounded-full bg-danger text-on-danger font-label text-label-sm">Weak Topic (&lt;60%)</span>` : ""}
-                      </div>
-                      <h3 class="font-headline text-headline-sm text-light-text hover:text-light-primary">${t.title}</h3>
-                    </button>
-                    <div class="flex flex-wrap gap-xs">
-                      ${["Not Started", "In Progress", "Done"]
-                        .map(
-                          (st) =>
-                            `<button type="button" data-topic-status="${t.id}::${st}" class="min-h-5xl px-md rounded-sm border font-label text-label-sm ${
-                              t.status === st
-                                ? "bg-light-primary text-light-on-primary border-light-primary"
-                                : "bg-light-surface border-light-border text-light-text hover:border-light-primary"
-                            }">${st}</button>`
-                        )
-                        .join("")}
-                    </div>
-                  </div>
-                </article>`;
-              })
-              .join("")}
+            ${
+              topics.length
+                ? topics
+                    .map((t) => {
+                      const hrs = (t.estimatedMinutes / 60).toFixed(1);
+                      const isSelected = t.id === selectedTopicId;
+                      const isWeak = state.weakTopics.includes(t.id);
+                      return `
+                      <article class="bg-light-surface border ${isSelected ? "border-light-primary" : "border-light-border"} rounded-md p-lg flex flex-col gap-md shadow-sm">
+                        <div class="flex flex-wrap items-start justify-between gap-md">
+                          <button type="button" data-select-topic="${t.id}" class="text-left flex-1 min-w-[200px]">
+                            <div class="flex flex-wrap items-center gap-sm mb-xs">
+                              <span class="font-label text-label-sm text-light-text-muted">${t.subject} · ${hrs} hrs</span>
+                              ${t.spacedRepetitionDue ? `<span class="px-sm py-xs rounded-full bg-warning text-on-warning font-label text-label-sm">Spaced Repetition: Due for Review</span>` : ""}
+                              ${isWeak ? `<span class="px-sm py-xs rounded-full bg-danger text-on-danger font-label text-label-sm">Weak Topic (&lt;60%)</span>` : ""}
+                            </div>
+                            <h3 class="font-headline text-headline-sm text-light-text hover:text-light-primary">${t.title}</h3>
+                          </button>
+                          <div class="flex flex-wrap gap-xs">
+                            ${["Not Started", "In Progress", "Done"]
+                              .map(
+                                (st) =>
+                                  `<button type="button" data-topic-status="${t.id}::${st}" class="min-h-5xl px-md rounded-sm border font-label text-label-sm ${
+                                    t.status === st
+                                      ? "bg-light-primary text-light-on-primary border-light-primary"
+                                      : "bg-light-surface border-light-border text-light-text hover:border-light-primary"
+                                  }">${st}</button>`
+                              )
+                              .join("")}
+                          </div>
+                        </div>
+                      </article>`;
+                    })
+                    .join("")
+                : `<div class="bg-light-surface border border-light-border rounded-md p-3xl text-center flex flex-col items-center gap-md">
+                    <span class="material-symbols-outlined text-headline-lg text-light-text-muted" aria-hidden="true">menu_book</span>
+                    <p class="font-headline text-headline-md text-light-text">No syllabus topics yet for ${state.lifeStage}</p>
+                    <p class="font-body text-body-md text-light-text-muted">Paste topics above or create a Learning Goal in Goals to populate your syllabus tree.</p>
+                  </div>`
+            }
           </div>
         `;
 
@@ -884,12 +732,13 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
           activeQuizTopicId = topics[0]?.id || null;
         }
         const topic = topics.find((t) => t.id === activeQuizTopicId);
-        const questions = TOPIC_QUIZZES[activeQuizTopicId] || TOPIC_QUIZZES.default;
+        const questions = topic ? buildTopicQuiz(topic) : [];
 
         breadcrumb.textContent = `Learn / Quiz & Tests · ${state.lifeStage}`;
         headerTitle.textContent = topic ? `Quiz: ${topic.title}` : "Quiz & Tests";
 
-        primaryCol.innerHTML = `
+        primaryCol.innerHTML = topic
+          ? `
           <div class="bg-light-surface border border-light-border rounded-md p-2xl flex flex-col gap-lg shadow-sm">
             <div class="flex flex-wrap items-center justify-between gap-md">
               <label class="font-label text-label-md text-light-text" for="quiz-topic-select">Topic:</label>
@@ -934,6 +783,13 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
               </div>
             </form>
           </div>
+        `
+          : `
+          <div class="bg-light-surface border border-light-border rounded-md p-3xl text-center flex flex-col items-center gap-md">
+            <span class="material-symbols-outlined text-headline-lg text-light-text-muted" aria-hidden="true">quiz</span>
+            <p class="font-headline text-headline-md text-light-text">No quizzes available yet</p>
+            <p class="font-body text-body-md text-light-text-muted">Add a syllabus topic first to launch a 4-question topic quiz.</p>
+          </div>
         `;
 
         const stageHistory = state.quizHistory.filter((q) => q.stage === state.lifeStage);
@@ -942,30 +798,27 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
           .filter(Boolean);
 
         sideCol.innerHTML = `
-          <!-- Exam Countdown + Daily Revision Plan -->
-          <div class="p-lg rounded-md bg-light-primary-soft border border-light-primary flex flex-col gap-xs">
-            <span class="font-label text-label-sm text-light-on-primary-soft">Exam Countdown</span>
-            <p class="font-headline text-headline-md text-light-text tabular-nums">${state.lifeStage === "Child" ? "42 days" : "148 days"} remaining</p>
-            <p class="font-body text-body-md text-light-text-muted">Daily revision plan: 30m weak topic drill + 15m spaced-repetition quiz.</p>
-          </div>
-
           <h2 class="font-headline text-headline-md text-light-text">Score History (${stageHistory.length})</h2>
-          <div class="flex flex-col gap-md">
-            ${stageHistory
-              .slice(0, 5)
-              .map((q) => {
-                const pct = Math.round((q.score / q.total) * 100);
-                return `
-                <div class="p-md rounded-md border border-light-border bg-light-bg flex items-center justify-between gap-sm">
-                  <div class="min-w-0">
-                    <p class="font-label text-label-md text-light-text truncate">${q.topicTitle}</p>
-                    <p class="font-label text-label-sm text-light-text-muted">${q.date} · ${pct}%</p>
-                  </div>
-                  <span class="font-headline text-headline-sm ${pct < 60 ? "text-danger" : "text-light-primary"} tabular-nums">${q.score}/${q.total}</span>
-                </div>`;
-              })
-              .join("")}
-          </div>
+          ${
+            stageHistory.length
+              ? `<div class="flex flex-col gap-md">
+                  ${stageHistory
+                    .slice(0, 5)
+                    .map((q) => {
+                      const pct = Math.round((q.score / q.total) * 100);
+                      return `
+                      <div class="p-md rounded-md border border-light-border bg-light-bg flex items-center justify-between gap-sm">
+                        <div class="min-w-0">
+                          <p class="font-label text-label-md text-light-text truncate">${q.topicTitle}</p>
+                          <p class="font-label text-label-sm text-light-text-muted">${q.date} · ${pct}%</p>
+                        </div>
+                        <span class="font-headline text-headline-sm ${pct < 60 ? "text-danger" : "text-light-primary"} tabular-nums">${q.score}/${q.total}</span>
+                      </div>`;
+                    })
+                    .join("")}
+                </div>`
+              : `<p class="font-body text-body-md text-light-text-muted">No quizzes completed yet.</p>`
+          }
 
           <div class="pt-md border-t border-light-border">
             <h3 class="font-label text-label-md text-light-text mb-xs">Weak Topics (&lt;60%)</h3>
@@ -974,42 +827,41 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
                 ? `<ul class="flex flex-col gap-xs font-body text-body-md text-danger">${weakList
                     .map((t) => `<li>• ${t.title}</li>`)
                     .join("")}</ul>`
-                : `<p class="font-body text-body-md text-success">No weak topics below 60%.</p>`
+                : `<p class="font-body text-body-md text-success">No weak topics flagged.</p>`
             }
           </div>
         `;
 
-        document.getElementById("quiz-topic-select").addEventListener("change", (e) => {
-          activeQuizTopicId = e.target.value;
-          quizSelections = {};
-          quizSubmitted = false;
-          render(getState());
-        });
-
-        primaryCol.querySelectorAll('input[type="radio"]').forEach((radio) => {
-          radio.addEventListener("change", (e) => {
-            const idx = Number(e.target.name.replace("q-", ""));
-            quizSelections[idx] = Number(e.target.value);
+        if (topic) {
+          document.getElementById("quiz-topic-select").addEventListener("change", (e) => {
+            activeQuizTopicId = e.target.value;
+            quizSelections = {};
             render(getState());
           });
-        });
 
-        document.getElementById("btn-reset-quiz").addEventListener("click", () => {
-          quizSelections = {};
-          quizSubmitted = false;
-          render(getState());
-        });
-
-        document.getElementById("quiz-form").addEventListener("submit", (e) => {
-          e.preventDefault();
-          let score = 0;
-          questions.forEach((item, idx) => {
-            if (quizSelections[idx] === item.ans) score++;
+          primaryCol.querySelectorAll('input[type="radio"]').forEach((radio) => {
+            radio.addEventListener("change", (e) => {
+              const idx = Number(e.target.name.replace("q-", ""));
+              quizSelections[idx] = Number(e.target.value);
+              render(getState());
+            });
           });
-          quizSubmitted = true;
-          const res = recordQuizResult(activeQuizTopicId, score, questions.length);
-          showToast(`Scored ${score}/${questions.length} (${res.pct}%) · Earned +${res.xpEarned} XP!`);
-        });
+
+          document.getElementById("btn-reset-quiz").addEventListener("click", () => {
+            quizSelections = {};
+            render(getState());
+          });
+
+          document.getElementById("quiz-form").addEventListener("submit", (e) => {
+            e.preventDefault();
+            let score = 0;
+            questions.forEach((item, idx) => {
+              if (quizSelections[idx] === item.ans) score++;
+            });
+            const res = recordQuizResult(activeQuizTopicId, score, questions.length);
+            showToast(`Scored ${score}/${questions.length} (${res.pct}%) · Earned +${res.xpEarned} XP!`);
+          });
+        }
       }
     }
 
@@ -1021,15 +873,19 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
     });
 
     document.getElementById("btn-save-topic").addEventListener("click", () => {
+      if (!activeQuery) return;
       toggleSaveItem(`explore:${activeQuery}`);
       showToast("Updated saved Learn items.");
     });
 
     document.getElementById("btn-make-goal").addEventListener("click", () => {
+      if (!activeQuery) {
+        showToast("Search a topic first to turn it into a Learning goal.");
+        return;
+      }
       const g = addGoal({
         title: `Master: ${activeQuery}`,
         category: "Learning",
-        deadline: "2027-04-30",
       });
       if (g) {
         showToast(`Created Learning goal "${g.title}" + synced study topic in Syllabus (+15 XP)!`);

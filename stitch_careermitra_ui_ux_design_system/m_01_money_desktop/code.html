@@ -200,89 +200,43 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
           <button role="tab" aria-selected="false" class="min-h-5xl px-lg text-light-text-muted hover:text-light-text font-label text-label-lg">Products</button>
         </div>
 
-        <!-- 4 Big Numbers (P8: Money is legible at a glance) -->
+        <!-- 4 Big Numbers -->
         <section aria-label="Key financial numbers" class="grid grid-cols-1 md:grid-cols-4 gap-lg">
           <article class="bg-light-surface border border-light-border rounded-md p-xl flex flex-col gap-xs shadow-sm">
-            <span class="font-label text-label-md text-light-text-muted" data-design-text-token="label-md">Spent this month</span>
-            <p class="font-display text-display-lg text-light-text tabular-nums" data-design-text-token="display-lg">₹18,450</p>
-            <span class="font-label text-label-sm text-light-text-muted" data-design-text-token="label-sm">of ₹30,000 budget</span>
+            <span class="font-label text-label-md text-light-text-muted">Spent this month</span>
+            <p class="font-display text-display-lg text-light-text tabular-nums" id="money-spent">₹0</p>
+            <span class="font-label text-label-sm text-light-text-muted">of ₹0 budget</span>
           </article>
           <article class="bg-light-surface border border-light-border rounded-md p-xl flex flex-col gap-xs shadow-sm">
-            <span class="font-label text-label-md text-light-text-muted" data-design-text-token="label-md">Savings rate</span>
-            <p class="font-display text-display-lg text-light-primary tabular-nums" data-design-text-token="display-lg">34%</p>
-            <span class="font-label text-label-sm text-light-text-muted" data-design-text-token="label-sm">₹22,100 saved</span>
+            <span class="font-label text-label-md text-light-text-muted">Savings rate</span>
+            <p class="font-display text-display-lg text-light-primary tabular-nums">0%</p>
+            <span class="font-label text-label-sm text-light-text-muted">₹0 saved</span>
           </article>
           <article class="bg-light-surface border border-light-border rounded-md p-xl flex flex-col gap-xs shadow-sm">
-            <span class="font-label text-label-md text-light-text-muted" data-design-text-token="label-md">Net worth</span>
-            <p class="font-display text-display-lg text-light-text tabular-nums" data-design-text-token="display-lg">₹3,42,000</p>
-            <span class="font-label text-label-sm text-light-text-muted" data-design-text-token="label-sm">Updated today</span>
+            <span class="font-label text-label-md text-light-text-muted">Net worth</span>
+            <p class="font-display text-display-lg text-light-text tabular-nums">₹0</p>
+            <span class="font-label text-label-sm text-light-text-muted">No assets logged</span>
           </article>
           <article class="bg-light-surface border border-light-border rounded-md p-xl flex flex-col gap-xs shadow-sm">
-            <span class="font-label text-label-md text-light-text-muted" data-design-text-token="label-md">Emergency fund</span>
-            <p class="font-display text-display-lg text-light-text tabular-nums" data-design-text-token="display-lg">On pace</p>
-            <span class="font-label text-label-sm text-light-text-muted" data-design-text-token="label-sm">Reaches ₹1,50,000 in Mar</span>
+            <span class="font-label text-label-md text-light-text-muted">Emergency fund</span>
+            <p class="font-display text-display-lg text-light-text tabular-nums">₹0</p>
+            <span class="font-label text-label-sm text-light-text-muted">No target set</span>
           </article>
         </section>
 
         <!-- Category Budgets + Recent Transactions -->
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-2xl">
           <section class="bg-light-surface border border-light-border rounded-md p-2xl flex flex-col gap-lg shadow-sm">
-            <h2 class="font-headline text-headline-md text-light-text" data-design-text-token="headline-md">Category budgets</h2>
-            <div class="flex flex-col gap-lg">
-              <div class="flex flex-col gap-xs">
-                <div class="flex justify-between">
-                  <span class="font-body text-body-lg text-light-text" data-design-text-token="body-lg">Rent &amp; Utilities</span>
-                  <span class="font-mono text-mono-md text-light-text tabular-nums">₹11,000 / ₹12,000</span>
-                </div>
-                <div class="w-full h-sm rounded-full bg-light-surface-2 overflow-hidden">
-                  <div class="h-full w-11/12 rounded-full bg-light-primary"></div>
-                </div>
-              </div>
-              <div class="flex flex-col gap-xs">
-                <div class="flex justify-between">
-                  <span class="font-body text-body-lg text-light-text" data-design-text-token="body-lg">Food &amp; Groceries</span>
-                  <span class="font-mono text-mono-md text-light-text tabular-nums">₹4,950 / ₹8,000</span>
-                </div>
-                <div class="w-full h-sm rounded-full bg-light-surface-2 overflow-hidden">
-                  <div class="h-full w-3/5 rounded-full bg-success"></div>
-                </div>
-              </div>
-              <div class="flex flex-col gap-xs">
-                <div class="flex justify-between">
-                  <span class="font-body text-body-lg text-light-text" data-design-text-token="body-lg">Travel &amp; Commute</span>
-                  <span class="font-mono text-mono-md text-light-text tabular-nums">₹2,500 / ₹4,000</span>
-                </div>
-                <div class="w-full h-sm rounded-full bg-light-surface-2 overflow-hidden">
-                  <div class="h-full w-3/5 rounded-full bg-stage-young-pro"></div>
-                </div>
-              </div>
+            <h2 class="font-headline text-headline-md text-light-text">Category budgets</h2>
+            <div class="flex flex-col gap-lg" id="money-budgets-list">
+              <p class="font-body text-body-md text-light-text-muted">No budgets configured yet.</p>
             </div>
           </section>
 
           <section class="bg-light-surface border border-light-border rounded-md p-2xl flex flex-col gap-lg shadow-sm">
-            <h2 class="font-headline text-headline-md text-light-text" data-design-text-token="headline-md">Recent transactions</h2>
-            <div class="divide-y divide-light-border">
-              <div class="py-md flex items-center justify-between gap-md">
-                <div>
-                  <p class="font-body text-body-lg text-light-text" data-design-text-token="body-lg">Metro Card Recharge</p>
-                  <p class="font-label text-label-sm text-light-text-muted" data-design-text-token="label-sm">Travel · Today</p>
-                </div>
-                <span class="font-mono text-mono-md text-light-text tabular-nums">₹500</span>
-              </div>
-              <div class="py-md flex items-center justify-between gap-md">
-                <div>
-                  <p class="font-body text-body-lg text-light-text" data-design-text-token="body-lg">FreshMart Groceries</p>
-                  <p class="font-label text-label-sm text-light-text-muted" data-design-text-token="label-sm">Food · Yesterday</p>
-                </div>
-                <span class="font-mono text-mono-md text-light-text tabular-nums">₹1,240</span>
-              </div>
-              <div class="py-md flex items-center justify-between gap-md">
-                <div>
-                  <p class="font-body text-body-lg text-light-text" data-design-text-token="body-lg">Broadband Bill</p>
-                  <p class="font-label text-label-sm text-light-text-muted" data-design-text-token="label-sm">Utilities · 08 Dec 2026</p>
-                </div>
-                <span class="font-mono text-mono-md text-light-text tabular-nums">₹999</span>
-              </div>
+            <h2 class="font-headline text-headline-md text-light-text">Recent transactions</h2>
+            <div class="divide-y divide-light-border" id="money-tx-list">
+              <p class="font-body text-body-md text-light-text-muted">No transactions imported or added yet.</p>
             </div>
           </section>
         </div>
@@ -290,9 +244,43 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
     </div>
   </div>
 
-
   <script type="module">
+    import { subscribe } from "/lib/store.js";
     import { mountStageShell } from "/lib/stage-shell.js";
     mountStageShell();
+
+    subscribe((state) => {
+      const budgets = state.budgets || [];
+      const txs = state.transactions || [];
+      const totalSpent = txs.reduce((sum, t) => sum + (Number(t.amount) || 0), 0);
+      document.getElementById("money-spent").textContent = `₹${totalSpent.toLocaleString("en-IN")}`;
+
+      document.getElementById("money-budgets-list").innerHTML = budgets.length
+        ? budgets
+            .map(
+              (b) => `<div class="flex flex-col gap-xs">
+                <div class="flex justify-between">
+                  <span class="font-body text-body-lg text-light-text">${b.category}</span>
+                  <span class="font-mono text-mono-md text-light-text tabular-nums">₹${b.spent.toLocaleString("en-IN")} / ₹${b.limit.toLocaleString("en-IN")}</span>
+                </div>
+              </div>`
+            )
+            .join("")
+        : `<p class="font-body text-body-md text-light-text-muted">No budgets configured yet.</p>`;
+
+      document.getElementById("money-tx-list").innerHTML = txs.length
+        ? txs
+            .map(
+              (t) => `<div class="py-md flex items-center justify-between gap-md">
+                <div>
+                  <p class="font-body text-body-lg text-light-text">${t.title}</p>
+                  <p class="font-label text-label-sm text-light-text-muted">${t.category} · ${t.date}</p>
+                </div>
+                <span class="font-mono text-mono-md text-light-text tabular-nums">₹${Number(t.amount).toLocaleString("en-IN")}</span>
+              </div>`
+            )
+            .join("")
+        : `<p class="font-body text-body-md text-light-text-muted">No transactions imported or added yet.</p>`;
+    });
   </script>
 </body></html>

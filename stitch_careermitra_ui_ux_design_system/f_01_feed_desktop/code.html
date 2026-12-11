@@ -490,18 +490,22 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
       const trending = stageItems.filter((i) => i.trending || i.type === "trending_field");
       document.getElementById("feed-sidebar").innerHTML = `
         <h2 class="font-headline text-headline-md text-light-text">Trending in Your Field</h2>
-        <ul class="flex flex-col gap-md">
-          ${trending
-            .slice(0, 4)
-            .map(
-              (t) => `
-              <li class="p-md rounded-md bg-light-bg border border-light-border">
-                <p class="font-label text-label-sm text-light-primary">${t.credibilityTier}</p>
-                <p class="font-body text-body-md text-light-text mt-xs">${t.title}</p>
-              </li>`
-            )
-            .join("")}
-        </ul>
+        ${
+          trending.length
+            ? `<ul class="flex flex-col gap-md">
+                ${trending
+                  .slice(0, 4)
+                  .map(
+                    (t) => `
+                    <li class="p-md rounded-md bg-light-bg border border-light-border">
+                      <p class="font-label text-label-sm text-light-primary">${t.credibilityTier}</p>
+                      <p class="font-body text-body-md text-light-text mt-xs">${t.title}</p>
+                    </li>`
+                  )
+                  .join("")}
+              </ul>`
+            : `<p class="font-body text-body-md text-light-text-muted">No trending items yet. Connect an external feed dataset to populate.</p>`
+        }
       `;
     }
 
