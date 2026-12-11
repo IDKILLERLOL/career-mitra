@@ -440,7 +440,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
 
     function renderCrossLink(goal) {
       if (goal.category === "Learning") {
-        return `<a href="../l_02_learn_answer_view_desktop/code.html" class="px-md py-xs rounded-full bg-light-primary-soft text-light-on-primary-soft font-label text-label-sm hover:underline inline-flex items-center gap-xs">Open in Learn / Syllabus →</a>`;
+        return `<a href="../l_02_learn_answer_view_desktop/code.html?mode=syllabus&goalId=${encodeURIComponent(goal.id)}" class="px-md py-xs rounded-full bg-light-primary-soft text-light-on-primary-soft font-label text-label-sm hover:underline inline-flex items-center gap-xs">Open in Learn / Syllabus →</a>`;
       }
       if (goal.category === "Career") {
         return `<a href="../w_01_world_desktop/code.html" class="px-md py-xs rounded-full bg-light-surface-2 border border-light-border text-light-text font-label text-label-sm hover:border-light-primary inline-flex items-center gap-xs">Opportunities →</a>`;

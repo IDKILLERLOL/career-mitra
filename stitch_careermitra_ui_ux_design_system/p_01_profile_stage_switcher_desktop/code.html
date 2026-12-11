@@ -253,11 +253,24 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
             <p class="font-body text-body-md text-light-text-muted">– Syllabus &amp; quizzes (data is kept)</p>
           </div>
 
-          <button type="button" class="w-full min-h-5xl rounded-sm bg-light-primary text-light-on-primary hover:bg-light-primary-hover font-label text-label-lg">Switch stage</button>
+          <button type="button" id="btn-switch-stage-preview" class="w-full min-h-5xl rounded-sm bg-light-primary text-light-on-primary hover:bg-light-primary-hover font-label text-label-lg">Switch stage</button>
         </aside>
       </main>
     </div>
   </div>
 
+  <script type="module">
+    import { LIFE_STAGES, getState, setLifeStage } from "../../lib/store.js";
+    import { mountStageShell } from "../../lib/stage-shell.js";
+    mountStageShell();
 
+    const btn = document.getElementById("btn-switch-stage-preview");
+    if (btn) {
+      btn.addEventListener("click", () => {
+        const cur = getState().lifeStage;
+        const next = cur === "Young Pro" ? "Student" : "Young Pro";
+        setLifeStage(next);
+      });
+    }
+  </script>
 </body></html>

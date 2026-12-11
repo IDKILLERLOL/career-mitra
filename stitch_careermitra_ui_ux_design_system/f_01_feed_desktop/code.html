@@ -460,6 +460,8 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
                 ${
                   canExplain
                     ? `<button type="button" data-explain="${item.id}" class="min-h-5xl px-lg rounded-sm bg-light-primary text-light-on-primary hover:bg-light-primary-hover font-label text-label-md">Explain This</button>`
+                    : item.type === "quiz"
+                    ? `<a href="../l_02_learn_answer_view_desktop/code.html?mode=quiz" class="min-h-5xl px-lg rounded-sm bg-light-primary text-light-on-primary hover:bg-light-primary-hover font-label text-label-md inline-flex items-center">Take Quiz →</a>`
                     : `<a href="../g_01_goals_desktop/code.html" class="font-label text-label-md text-light-primary hover:underline">Open Goals →</a>`
                 }
               </div>

@@ -435,10 +435,18 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
       ],
     };
 
-    let activeMode = "explore";
+    const urlParams = new URLSearchParams(window.location.search);
+    const initialMode = urlParams.get("mode");
+    const initialGoalId = urlParams.get("goalId");
+
+    let activeMode = ["explore", "syllabus", "quiz"].includes(initialMode) ? initialMode : "explore";
     let activeQuery = "How does a TV work?";
     let activeFormat = "ELI5";
     let selectedTopicId = null;
+    if (initialGoalId) {
+      const matched = getState().syllabusTopics.find((t) => t.linkedGoalId === initialGoalId);
+      if (matched) selectedTopicId = matched.id;
+    }
     let activeQuizTopicId = null;
     let quizSelections = {};
     let quizSubmitted = false;
