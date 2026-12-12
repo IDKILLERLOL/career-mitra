@@ -38,7 +38,7 @@ export function Button({
   return (
     <button
       type={type}
-      className={`cm-focus-ring inline-flex items-center justify-center gap-2 font-label transition-colors duration-150 disabled:opacity-50 disabled:cursor-not-allowed ${BTN_VARIANTS[variant]} ${BTN_SIZES[size]} ${className}`}
+      className={`cm-focus-ring inline-flex items-center justify-center gap-2 font-label transition-all duration-150 active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed ${BTN_VARIANTS[variant]} ${BTN_SIZES[size]} ${className}`}
       {...props}
     />
   );
@@ -100,7 +100,7 @@ export function Chip({ selected = false, className = '', ...props }: ChipProps) 
     <button
       type="button"
       aria-pressed={selected}
-      className={`cm-focus-ring min-h-[42px] px-4 rounded-sm font-label text-label-md inline-flex items-center gap-2 border transition-colors duration-150 ${
+      className={`cm-focus-ring min-h-[42px] px-4 rounded-sm font-label text-label-md inline-flex items-center gap-2 border transition-all duration-150 active:scale-[0.97] ${
         selected
           ? 'bg-cm-primary text-cm-on-primary border-cm-primary'
           : 'bg-cm-surface text-cm-text border-cm-border hover:border-cm-primary hover:bg-cm-surface-2'

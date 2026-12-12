@@ -152,7 +152,7 @@ header.sticky.top-0 {
 }
 
 .cm-mobile-drawer {
-  animation: cm-drawer-in 180ms ease-out both;
+  will-change: transform;
 }
 
 .cm-mobile-more-wrap {
@@ -382,9 +382,10 @@ body {
   font-size: 16px;
   line-height: 16px;
   border: 1px solid transparent;
-  transition: background-color 120ms ease-out, border-color 120ms ease-out, color 120ms ease-out;
+  transition: background-color 150ms ease-out, border-color 150ms ease-out, color 150ms ease-out, transform 120ms ease-out;
   cursor: pointer;
 }
+.cm-btn:not([disabled]):active { transform: scale(0.97); }
 .cm-btn-primary { background-color: var(--primary); color: var(--on-primary); }
 .cm-btn-primary:hover { background-color: var(--primary-hover); }
 .cm-btn-secondary { background-color: var(--surface); color: var(--text); border-color: var(--border); }
@@ -481,6 +482,7 @@ textarea:focus-visible {
 }
 .cm-nav-item:hover { background-color: var(--surface-2); color: var(--text); }
 .cm-nav-item[aria-current="page"] { background-color: var(--primary-soft); color: var(--on-primary-soft); }
+.cm-nav-motion[aria-current="page"] { background-color: transparent; color: var(--on-primary-soft); }
 
 .cm-liquid-thumb {
   position: absolute;

@@ -8,6 +8,7 @@ import type { LinkedInConnection, Person, Platform } from '../../_shared/types';
 import { Icon } from '../../_shared/ui/Icon';
 import { Badge, Button, Card, Chip, EmptyState } from '../../_shared/ui/Primitives';
 import { StageGate } from '../../_shared/ui/StageGate';
+import { Magnetic } from '../../../components/Magnetic';
 import { discoverGitHubDevelopers } from '../adapters/githubAdapter';
 import { discoverLivePeople, signInWithProvider } from '../adapters/oauthAndPeopleAdapter';
 import { NetworkSubnav } from '../components/NetworkSubnav';
@@ -241,10 +242,12 @@ export function NetworkPage() {
             <Icon name="code" size="sm" />
             <span>{loadingSource === 'github' ? 'Searching GitHub…' : 'Discover on GitHub'}</span>
           </Button>
-          <Button type="submit" size="lg" disabled={loadingSource !== null || !intentText.trim()}>
-            <Icon name="travel_explore" size="sm" />
-            <span>{loadingSource === 'web' ? 'Searching Web…' : 'Search Public Profiles'}</span>
-          </Button>
+          <Magnetic>
+            <Button type="submit" size="lg" disabled={loadingSource !== null || !intentText.trim()}>
+              <Icon name="travel_explore" size="sm" />
+              <span>{loadingSource === 'web' ? 'Searching Web…' : 'Search Public Profiles'}</span>
+            </Button>
+          </Magnetic>
         </form>
 
         <div className="flex flex-wrap items-center gap-2">

@@ -14,6 +14,7 @@ import { db } from "../lib/firebase";
 import { useAuth } from "../context/AuthContext";
 import { relativeDate } from "../lib/stages";
 import AppShell from "../components/AppShell";
+import { Magnetic } from "../components/Magnetic";
 
 const SAMPLE_QUESTIONS = [
   "How does a TV work?",
@@ -371,9 +372,11 @@ export default function LearnPage() {
                   value={queryText}
                   onChange={(e) => setQueryText(e.target.value)}
                 />
-                <button type="submit" className="cm-btn cm-btn-primary shrink-0">
-                  Search
-                </button>
+                <Magnetic>
+                  <button type="submit" className="cm-btn cm-btn-primary shrink-0">
+                    Search
+                  </button>
+                </Magnetic>
               </form>
 
               <div className="flex flex-wrap gap-sm">

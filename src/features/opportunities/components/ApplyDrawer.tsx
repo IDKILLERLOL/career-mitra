@@ -6,6 +6,7 @@ import type { Opportunity } from '../../_shared/types';
 import { Icon } from '../../_shared/ui/Icon';
 import { Drawer } from '../../_shared/ui/Overlay';
 import { Badge, Button, Card } from '../../_shared/ui/Primitives';
+import { Magnetic } from '../../../components/Magnetic';
 import { submitApplication } from '../services/opportunityStore';
 
 export function ApplyDrawer({
@@ -106,10 +107,12 @@ export function ApplyDrawer({
             </div>
           )}
           {step === 'review' && (
-            <Button onClick={handleSubmit} disabled={submitting}>
-              <Icon name="send" size="sm" />
-              <span>{submitting ? 'Submitting…' : 'Submit application'}</span>
-            </Button>
+            <Magnetic>
+              <Button onClick={handleSubmit} disabled={submitting}>
+                <Icon name="send" size="sm" />
+                <span>{submitting ? 'Submitting…' : 'Submit application'}</span>
+              </Button>
+            </Magnetic>
           )}
         </div>
       }

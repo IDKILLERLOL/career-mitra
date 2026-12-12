@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import { Magnetic } from "../components/Magnetic";
 
 export default function LandingPage() {
   const { user, theme, setTheme } = useAuth();
@@ -75,12 +76,17 @@ export default function LandingPage() {
               </p>
 
               <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-md pt-xs">
-                <Link to={user ? "/app/dashboard" : "/login"} className="cm-btn cm-btn-primary">
-                  <span>{user ? "Open your dashboard" : "Get started free"}</span>
-                  <span className="material-symbols-outlined text-headline-md" aria-hidden="true">
-                    arrow_forward
-                  </span>
-                </Link>
+                <Magnetic className="inline-flex w-full sm:w-auto">
+                  <Link to={user ? "/app/dashboard" : "/login"} className="group cm-btn cm-btn-primary w-full sm:w-auto">
+                    <span>{user ? "Open your dashboard" : "Get started free"}</span>
+                    <span
+                      className="material-symbols-outlined text-headline-md transition-transform duration-150 group-hover:translate-x-1"
+                      aria-hidden="true"
+                    >
+                      arrow_forward
+                    </span>
+                  </Link>
+                </Magnetic>
                 <a href="#how" onClick={scrollTo("how")} className="cm-outline-hover cm-btn cm-btn-secondary">
                   See how it works
                 </a>
@@ -317,12 +323,17 @@ export default function LandingPage() {
               Pick your current stage in under a minute. You can switch stages any time —
               everything you do is kept safely in your account.
             </p>
-            <Link to={user ? "/app/dashboard" : "/login"} className="cm-btn cm-btn-primary w-full sm:w-auto">
-              <span>{user ? "Go to your dashboard" : "Continue with Google"}</span>
-              <span className="material-symbols-outlined text-headline-md" aria-hidden="true">
-                arrow_forward
-              </span>
-            </Link>
+            <Magnetic className="inline-flex w-full sm:w-auto">
+              <Link to={user ? "/app/dashboard" : "/login"} className="group cm-btn cm-btn-primary w-full sm:w-auto">
+                <span>{user ? "Go to your dashboard" : "Continue with Google"}</span>
+                <span
+                  className="material-symbols-outlined text-headline-md transition-transform duration-150 group-hover:translate-x-1"
+                  aria-hidden="true"
+                >
+                  arrow_forward
+                </span>
+              </Link>
+            </Magnetic>
             <p className="font-body text-body-md cm-muted">Free to start. No card needed.</p>
           </div>
         </section>

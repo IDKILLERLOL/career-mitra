@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
+import { AnimatePresence, motion } from "motion/react";
 import { useAuth } from "../context/AuthContext";
+import { EASE_OUT, SPRING_DEFAULT, SPRING_SNAPPY } from "../lib/motion";
 import Avatar from "./Avatar";
 
 const ADMIN_NAV = [
@@ -12,29 +14,41 @@ const ADMIN_NAV = [
   { key: "roles", label: "Roles", icon: "shield_person", href: "/app/admin/roles", superOnly: true },
 ];
 
-function AdminNav({ active, onNavigate, showRoles }) {
+function AdminNav({ active, onNavigate, showRoles, layoutId }) {
   const items = ADMIN_NAV.filter((item) => !item.superOnly || showRoles);
   return (
     <nav aria-label="Admin sections" className="w-full">
-      <ul className="flex w-full flex-col gap-xs">
+      <ul className="relative isolate flex w-full flex-col gap-xs">
         {items.map((item) => {
           const isCurrent = item.key === active;
           return (
-            <li key={item.key} className="w-full">
+            <li key={item.key} className="relative z-0 w-full">
               <Link
                 to={item.href}
                 onClick={onNavigate}
                 aria-current={isCurrent ? "page" : undefined}
-                className={`cm-nav-item w-full ${isCurrent ? "cm-primary-soft" : ""}`}
+                className={`cm-nav-item cm-nav-motion group relative z-10 w-full transition-transform duration-150 ${
+                  isCurrent ? "font-semibold" : ""
+                }`}
               >
+                {isCurrent && (
+                  <motion.span
+                    layoutId={layoutId}
+                    transition={SPRING_DEFAULT}
+                    className="absolute inset-0 rounded-sm cm-primary-soft -z-10"
+                    aria-hidden="true"
+                  />
+                )}
                 <span
-                  className="material-symbols-outlined text-headline-md"
+                  className="material-symbols-outlined text-headline-md transition-transform duration-150 group-hover:scale-110"
                   data-fill={isCurrent ? "1" : undefined}
                   aria-hidden="true"
                 >
                   {item.icon}
                 </span>
-                <span className="font-label text-label-lg">{item.label}</span>
+                <span className="font-label text-label-lg transition-transform duration-150 group-hover:translate-x-0.5">
+                  {item.label}
+                </span>
               </Link>
             </li>
           );
@@ -67,7 +81,7 @@ export default function AdminShell({ active, title, subtitle, children }) {
             </p>
           </div>
 
-          <AdminNav active={active} showRoles={isSuperAdmin} />
+          <AdminNav active={active} showRoles={isSuperAdmin} layoutId="admin-sidebar-active-pill" />
         </div>
 
         <div className="flex w-full flex-col gap-sm">
@@ -122,16 +136,27 @@ export default function AdminShell({ active, title, subtitle, children }) {
               </div>
             </div>
             <div className="flex items-center gap-sm shrink-0">
-              <button
+              <motion.button
                 type="button"
+                whileTap={{ scale: 0.92 }}
                 onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
                 aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
-                className="cm-theme-toggle cm-surface border cm-border cm-text hover:[background-color:var(--surface-2)]"
+                className="cm-theme-toggle cm-surface border cm-border cm-text hover:[background-color:var(--surface-2)] overflow-hidden"
               >
-                <span className="material-symbols-outlined" aria-hidden="true">
-                  {theme === "dark" ? "light_mode" : "dark_mode"}
-                </span>
-              </button>
+                <AnimatePresence mode="wait" initial={false}>
+                  <motion.span
+                    key={theme}
+                    initial={{ opacity: 0, rotate: -45, scale: 0.7 }}
+                    animate={{ opacity: 1, rotate: 0, scale: 1 }}
+                    exit={{ opacity: 0, rotate: 45, scale: 0.7 }}
+                    transition={SPRING_SNAPPY}
+                    className="material-symbols-outlined"
+                    aria-hidden="true"
+                  >
+                    {theme === "dark" ? "light_mode" : "dark_mode"}
+                  </motion.span>
+                </AnimatePresence>
+              </motion.button>
               <button
                 type="button"
                 onClick={() => void signOut()}
@@ -153,43 +178,55 @@ export default function AdminShell({ active, title, subtitle, children }) {
         </main>
       </div>
 
-      {navOpen && (
-        <>
-          <button
-            type="button"
-            aria-label="Close admin navigation"
-            className="cm-mobile-drawer-backdrop lg:hidden fixed inset-0 z-40"
-            onClick={() => setNavOpen(false)}
-          />
-          <aside className="cm-mobile-drawer lg:hidden fixed left-0 top-0 bottom-0 z-50 w-[min(82vw,320px)] cm-surface border-r cm-border overflow-y-auto">
-            <div className="flex items-center justify-between p-lg border-b cm-border">
-              <Link to="/app/admin/courses" onClick={() => setNavOpen(false)} className="cm-logo-link flex items-center gap-sm">
-                <img src="/logo.jpg" alt="CareerMitra" className="h-9 w-auto rounded-sm object-contain" />
-                <span className="font-label text-label-sm cm-muted uppercase tracking-wide">Admin</span>
-              </Link>
-              <button
-                type="button"
-                aria-label="Close admin navigation"
-                onClick={() => setNavOpen(false)}
-                className="cm-mobile-menu cm-theme-toggle cm-surface border cm-border cm-text"
-              >
-                <span className="cm-menu-icon material-symbols-outlined is-open" aria-hidden="true">close</span>
-              </button>
-            </div>
-            <div className="p-lg flex flex-col gap-lg">
-              <AdminNav active={active} showRoles={isSuperAdmin} onNavigate={() => setNavOpen(false)} />
-              <Link
-                to="/app/dashboard"
-                onClick={() => setNavOpen(false)}
-                className="cm-nav-item w-full"
-              >
-                <span className="material-symbols-outlined text-headline-md" aria-hidden="true">arrow_back</span>
-                <span className="font-label text-label-lg">Back to app</span>
-              </Link>
-            </div>
-          </aside>
-        </>
-      )}
+      <AnimatePresence>
+        {navOpen && (
+          <>
+            <motion.button
+              type="button"
+              aria-label="Close admin navigation"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.18, ease: EASE_OUT }}
+              className="cm-mobile-drawer-backdrop lg:hidden fixed inset-0 z-40"
+              onClick={() => setNavOpen(false)}
+            />
+            <motion.aside
+              initial={{ x: "-100%" }}
+              animate={{ x: 0 }}
+              exit={{ x: "-100%" }}
+              transition={{ duration: 0.22, ease: EASE_OUT }}
+              className="cm-mobile-drawer lg:hidden fixed left-0 top-0 bottom-0 z-50 w-[min(82vw,320px)] cm-surface border-r cm-border overflow-y-auto"
+            >
+              <div className="flex items-center justify-between p-lg border-b cm-border">
+                <Link to="/app/admin/courses" onClick={() => setNavOpen(false)} className="cm-logo-link flex items-center gap-sm">
+                  <img src="/logo.jpg" alt="CareerMitra" className="h-9 w-auto rounded-sm object-contain" />
+                  <span className="font-label text-label-sm cm-muted uppercase tracking-wide">Admin</span>
+                </Link>
+                <button
+                  type="button"
+                  aria-label="Close admin navigation"
+                  onClick={() => setNavOpen(false)}
+                  className="cm-mobile-menu cm-theme-toggle cm-surface border cm-border cm-text"
+                >
+                  <span className="cm-menu-icon material-symbols-outlined is-open" aria-hidden="true">close</span>
+                </button>
+              </div>
+              <div className="p-lg flex flex-col gap-lg">
+                <AdminNav active={active} showRoles={isSuperAdmin} onNavigate={() => setNavOpen(false)} layoutId="admin-mobile-active-pill" />
+                <Link
+                  to="/app/dashboard"
+                  onClick={() => setNavOpen(false)}
+                  className="cm-nav-item w-full"
+                >
+                  <span className="material-symbols-outlined text-headline-md" aria-hidden="true">arrow_back</span>
+                  <span className="font-label text-label-lg">Back to app</span>
+                </Link>
+              </div>
+            </motion.aside>
+          </>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

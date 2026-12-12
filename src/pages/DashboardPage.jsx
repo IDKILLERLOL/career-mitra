@@ -15,6 +15,7 @@ import { useAuth } from "../context/AuthContext";
 import { getStage, timeGreeting, relativeDate } from "../lib/stages";
 import AppShell from "../components/AppShell";
 import Avatar from "../components/Avatar";
+import { Magnetic } from "../components/Magnetic";
 
 const GOAL_CATEGORIES = ["Learning", "Career", "Financial", "Health", "Personal"];
 
@@ -271,13 +272,15 @@ export default function DashboardPage() {
                       : "Nothing scheduled yet"}
                   </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setShowGoalForm((p) => !p)}
-                  className="cm-btn cm-btn-primary"
-                >
-                  {showGoalForm ? "Close" : "New goal"}
-                </button>
+                <Magnetic>
+                  <button
+                    type="button"
+                    onClick={() => setShowGoalForm((p) => !p)}
+                    className="cm-btn cm-btn-primary"
+                  >
+                    {showGoalForm ? "Close" : "New goal"}
+                  </button>
+                </Magnetic>
               </div>
 
               {showGoalForm && (
@@ -331,9 +334,11 @@ export default function DashboardPage() {
                     </div>
                   </div>
                   <div className="flex gap-sm">
-                    <button type="submit" disabled={savingGoal} className="cm-btn cm-btn-primary">
-                      {savingGoal ? "Saving…" : "Save goal"}
-                    </button>
+                    <Magnetic>
+                      <button type="submit" disabled={savingGoal} className="cm-btn cm-btn-primary">
+                        {savingGoal ? "Saving…" : "Save goal"}
+                      </button>
+                    </Magnetic>
                     <button
                       type="button"
                       onClick={() => setShowGoalForm(false)}
@@ -538,9 +543,11 @@ export default function DashboardPage() {
                         </li>
                       ))}
                     </ul>
-                    <Link to="/app/profile?edit=1" className="cm-btn cm-btn-secondary w-full mt-xs">
-                      Complete profile
-                    </Link>
+                    <Magnetic className="inline-flex w-full">
+                      <Link to="/app/profile?edit=1" className="cm-btn cm-btn-secondary w-full mt-xs">
+                        Complete profile
+                      </Link>
+                    </Magnetic>
                   </>
                 )}
               </div>

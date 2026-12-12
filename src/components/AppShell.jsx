@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import { AnimatePresence, motion } from "motion/react";
 import { BUILT, NAV_META, getStage } from "../lib/stages";
 import { useAuth } from "../context/AuthContext";
+import { EASE_OUT, SPRING_DEFAULT, SPRING_SNAPPY } from "../lib/motion";
 import Avatar from "./Avatar";
 
 export default function AppShell({ active, headerTitle, headerSubtitle, headerRight, children }) {
@@ -90,25 +92,37 @@ export default function AppShell({ active, headerTitle, headerSubtitle, headerRi
           </Link>
 
           <nav aria-label="Primary" className="w-full">
-            <ul className="flex w-full flex-col gap-xs">
+            <ul className="relative isolate flex w-full flex-col gap-xs">
               {items.map((item) => {
                 const isCurrent = item.key === active;
                 if (item.built) {
                   return (
-                    <li key={item.key} className="w-full">
+                    <li key={item.key} className="relative z-0 w-full">
                       <Link
                         to={item.href}
                         aria-current={isCurrent ? "page" : undefined}
-                        className="cm-nav-item w-full"
+                        className={`cm-nav-item cm-nav-motion group relative z-10 w-full transition-transform duration-150 ${
+                          isCurrent ? "font-semibold" : ""
+                        }`}
                       >
+                        {isCurrent && (
+                          <motion.span
+                            layoutId="sidebar-active-pill"
+                            transition={SPRING_DEFAULT}
+                            className="absolute inset-0 rounded-sm cm-primary-soft -z-10"
+                            aria-hidden="true"
+                          />
+                        )}
                         <span
-                          className="material-symbols-outlined text-headline-md"
+                          className="material-symbols-outlined text-headline-md transition-transform duration-150 group-hover:scale-110"
                           data-fill={isCurrent ? "1" : undefined}
                           aria-hidden="true"
                         >
                           {item.icon}
                         </span>
-                        <span className="font-label text-label-lg">{item.label}</span>
+                        <span className="font-label text-label-lg transition-transform duration-150 group-hover:translate-x-0.5">
+                          {item.label}
+                        </span>
                       </Link>
                     </li>
                   );
@@ -179,17 +193,28 @@ export default function AppShell({ active, headerTitle, headerSubtitle, headerRi
               </div>
             </div>
             <div className="flex items-center gap-sm shrink-0">
-              <button
+              <motion.button
                 type="button"
+                whileTap={{ scale: 0.92 }}
                 onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
                 aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
-                className="cm-theme-toggle cm-surface border cm-border cm-text hover:[background-color:var(--surface-2)]"
+                className="cm-theme-toggle cm-surface border cm-border cm-text hover:[background-color:var(--surface-2)] overflow-hidden"
               >
-                <span key={theme} className="cm-theme-swap-icon material-symbols-outlined" aria-hidden="true">
-                  {theme === "dark" ? "light_mode" : "dark_mode"}
-                </span>
+                <AnimatePresence mode="wait" initial={false}>
+                  <motion.span
+                    key={theme}
+                    initial={{ opacity: 0, rotate: -45, scale: 0.7 }}
+                    animate={{ opacity: 1, rotate: 0, scale: 1 }}
+                    exit={{ opacity: 0, rotate: 45, scale: 0.7 }}
+                    transition={SPRING_SNAPPY}
+                    className="material-symbols-outlined text-headline-md"
+                    aria-hidden="true"
+                  >
+                    {theme === "dark" ? "light_mode" : "dark_mode"}
+                  </motion.span>
+                </AnimatePresence>
                 <span className="sr-only">{theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}</span>
-              </button>
+              </motion.button>
               {headerRight && (
                 <>
                   <div className="cm-desktop-header-actions hidden lg:flex items-center gap-sm">
@@ -223,55 +248,67 @@ export default function AppShell({ active, headerTitle, headerSubtitle, headerRi
         </main>
       </div>
 
-      {mobileNavOpen && (
-        <>
-          <button
-            type="button"
-            aria-label="Close navigation"
-            className="cm-mobile-drawer-backdrop lg:hidden fixed inset-0 z-40"
-            onClick={() => setMobileNavOpen(false)}
-          />
-          <aside className="cm-mobile-drawer lg:hidden fixed left-0 top-0 bottom-0 z-50 w-[min(82vw,320px)] cm-surface border-r cm-border overflow-y-auto">
-            <div className="flex items-center justify-between p-lg border-b cm-border">
-              <Link to="/" className="cm-logo-link flex items-center" onClick={() => setMobileNavOpen(false)}>
-                <img src="/logo.jpg" alt="CareerMitra" className="h-9 w-auto rounded-sm object-contain" />
-              </Link>
-              <button
-                type="button"
-                aria-label="Close navigation"
-                onClick={() => setMobileNavOpen(false)}
-                className="cm-mobile-menu cm-theme-toggle cm-surface border cm-border cm-text"
-              >
-                <span className="cm-menu-icon material-symbols-outlined is-open" aria-hidden="true">close</span>
-              </button>
-            </div>
-            <nav aria-label="Primary" className="p-lg">
-              <ul className="flex flex-col gap-xs">
-                {items.map((item) => {
-                  const isCurrent = item.key === active;
-                  const cls = `cm-nav-item w-full ${isCurrent ? "cm-primary-soft" : ""}`;
-                  return (
-                    <li key={item.key}>
-                      {item.built ? (
-                        <Link to={item.href} aria-current={isCurrent ? "page" : undefined} className={cls} onClick={() => setMobileNavOpen(false)}>
-                          <span className="material-symbols-outlined text-headline-md" data-fill={isCurrent ? "1" : undefined} aria-hidden="true">{item.icon}</span>
-                          <span className="font-label text-label-lg">{item.label}</span>
-                        </Link>
-                      ) : (
-                        <button type="button" onClick={() => showToast(`${item.label} is coming in the next build.`)} className={`${cls} text-left opacity-60`}>
-                          <span className="material-symbols-outlined text-headline-md" aria-hidden="true">{item.icon}</span>
-                          <span className="font-label text-label-lg">{item.label}</span>
-                          <span className="ml-auto font-label text-label-sm cm-muted">Soon</span>
-                        </button>
-                      )}
-                    </li>
-                  );
-                })}
-              </ul>
-            </nav>
-          </aside>
-        </>
-      )}
+      <AnimatePresence>
+        {mobileNavOpen && (
+          <>
+            <motion.button
+              type="button"
+              aria-label="Close navigation"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.18, ease: EASE_OUT }}
+              className="cm-mobile-drawer-backdrop lg:hidden fixed inset-0 z-40"
+              onClick={() => setMobileNavOpen(false)}
+            />
+            <motion.aside
+              initial={{ x: "-100%" }}
+              animate={{ x: 0 }}
+              exit={{ x: "-100%" }}
+              transition={{ duration: 0.22, ease: EASE_OUT }}
+              className="cm-mobile-drawer lg:hidden fixed left-0 top-0 bottom-0 z-50 w-[min(82vw,320px)] cm-surface border-r cm-border overflow-y-auto"
+            >
+              <div className="flex items-center justify-between p-lg border-b cm-border">
+                <Link to="/" className="cm-logo-link flex items-center" onClick={() => setMobileNavOpen(false)}>
+                  <img src="/logo.jpg" alt="CareerMitra" className="h-9 w-auto rounded-sm object-contain" />
+                </Link>
+                <button
+                  type="button"
+                  aria-label="Close navigation"
+                  onClick={() => setMobileNavOpen(false)}
+                  className="cm-mobile-menu cm-theme-toggle cm-surface border cm-border cm-text"
+                >
+                  <span className="cm-menu-icon material-symbols-outlined is-open" aria-hidden="true">close</span>
+                </button>
+              </div>
+              <nav aria-label="Primary" className="p-lg">
+                <ul className="flex flex-col gap-xs">
+                  {items.map((item) => {
+                    const isCurrent = item.key === active;
+                    const cls = `cm-nav-item group w-full ${isCurrent ? "cm-primary-soft font-semibold" : ""}`;
+                    return (
+                      <li key={item.key}>
+                        {item.built ? (
+                          <Link to={item.href} aria-current={isCurrent ? "page" : undefined} className={cls} onClick={() => setMobileNavOpen(false)}>
+                            <span className="material-symbols-outlined text-headline-md transition-transform duration-150 group-hover:scale-110" data-fill={isCurrent ? "1" : undefined} aria-hidden="true">{item.icon}</span>
+                            <span className="font-label text-label-lg transition-transform duration-150 group-hover:translate-x-0.5">{item.label}</span>
+                          </Link>
+                        ) : (
+                          <button type="button" onClick={() => showToast(`${item.label} is coming in the next build.`)} className={`${cls} text-left opacity-60`}>
+                            <span className="material-symbols-outlined text-headline-md" aria-hidden="true">{item.icon}</span>
+                            <span className="font-label text-label-lg">{item.label}</span>
+                            <span className="ml-auto font-label text-label-sm cm-muted">Soon</span>
+                          </button>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              </nav>
+            </motion.aside>
+          </>
+        )}
+      </AnimatePresence>
 
       {longPressHint && (
         <div className="cm-long-press-hint" style={{ top: longPressHint.top, left: longPressHint.left }} role="status">

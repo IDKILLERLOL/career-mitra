@@ -11,6 +11,7 @@ import { Icon } from '../../_shared/ui/Icon';
 import { Drawer } from '../../_shared/ui/Overlay';
 import { Button, Card, Chip, EmptyState, Skeleton } from '../../_shared/ui/Primitives';
 import { StageGate } from '../../_shared/ui/StageGate';
+import { Magnetic } from '../../../components/Magnetic';
 import { FinancialProductsPanel } from '../components/FinancialProductsPanel';
 import { OpportunityCard } from '../components/OpportunityCard';
 import { computeOpportunityMatch } from '../services/matchEngine';
@@ -193,10 +194,12 @@ export function OpportunitiesPage() {
                 className="w-full min-h-[46px] pl-10 pr-4 rounded-sm bg-cm-surface border border-cm-border text-cm-text font-body text-body-md"
               />
             </div>
-            <Button type="submit" size="lg" disabled={searching}>
-              <Icon name="travel_explore" size="sm" />
-              <span>{searching ? 'Searching live…' : 'Search live'}</span>
-            </Button>
+            <Magnetic>
+              <Button type="submit" size="lg" disabled={searching}>
+                <Icon name="travel_explore" size="sm" />
+                <span>{searching ? 'Searching live…' : 'Search live'}</span>
+              </Button>
+            </Magnetic>
           </form>
 
           {apiError && (

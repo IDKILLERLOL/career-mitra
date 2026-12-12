@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { MotionConfig } from "motion/react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { AuthProvider, useAuth } from "./context/AuthContext";
 import { blockUser, reportUser } from "./lib/blocks";
@@ -115,11 +116,12 @@ function ShellBridge() {
 
 export default function App() {
   return (
-    <AuthProvider>
-      <AppProvider>
-        <ShellBridge />
-        <BrowserRouter>
-        <Routes>
+    <MotionConfig reducedMotion="user">
+      <AuthProvider>
+        <AppProvider>
+          <ShellBridge />
+          <BrowserRouter>
+          <Routes>
           <Route path="/" element={<LandingPage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/verify-email" element={<VerifyEmailPage />} />
@@ -245,8 +247,9 @@ export default function App() {
           ))}
           <Route path="*" element={<NotFoundPage />} />
         </Routes>
-      </BrowserRouter>
-      </AppProvider>
-    </AuthProvider>
+        </BrowserRouter>
+        </AppProvider>
+      </AuthProvider>
+    </MotionConfig>
   );
 }

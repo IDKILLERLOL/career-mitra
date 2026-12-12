@@ -6,6 +6,7 @@ import { Link } from '../../_shared/router';
 import type { MatchResult, Opportunity } from '../../_shared/types';
 import { Icon } from '../../_shared/ui/Icon';
 import { Badge, Button, Card, SourceCredibilityChip } from '../../_shared/ui/Primitives';
+import { Magnetic } from '../../../components/Magnetic';
 
 export function OpportunityCard({
   opportunity,
@@ -98,11 +99,13 @@ export function OpportunityCard({
             <Icon name="bookmark" filled={saved} size="sm" />
             <span>{saved ? t('opp.saved') : t('opp.save')}</span>
           </Button>
-          <Link to={`/opportunities/${opportunity.id}`}>
-            <Button size="sm">
-              {opportunity.category === 'scholarship' ? t('opp.viewEligibility') : t('opp.viewDetails')}
-            </Button>
-          </Link>
+          <Magnetic>
+            <Link to={`/opportunities/${opportunity.id}`}>
+              <Button size="sm">
+                {opportunity.category === 'scholarship' ? t('opp.viewEligibility') : t('opp.viewDetails')}
+              </Button>
+            </Link>
+          </Magnetic>
         </div>
       </div>
     </Card>
