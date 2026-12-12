@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams, Link } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { ACCOUNT_TYPES, NAV_META, getStage } from "../lib/stages";
 import { submitSupportRequest, unblockUser } from "../lib/blocks";
@@ -9,7 +9,7 @@ import LocationSelect from "../components/LocationSelect";
 import InterestPicker from "../components/InterestPicker";
 
 export default function ProfilePage() {
-  const { profile, saveProfile, signOut, showToast, user, blockedPeople, refreshBlocks } = useAuth();
+  const { profile, saveProfile, signOut, showToast, user, isAdmin, blockedPeople, refreshBlocks } = useAuth();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
 
@@ -307,6 +307,14 @@ export default function ProfilePage() {
                   </p>
                 </div>
               </div>
+              {isAdmin && (
+                <Link to="/app/admin/courses" className="cm-btn cm-btn-secondary w-full">
+                  <span className="material-symbols-outlined text-headline-md" aria-hidden="true">
+                    admin_panel_settings
+                  </span>
+                  <span>Open admin console</span>
+                </Link>
+              )}
               <button
                 type="button"
                 disabled={signingOut}

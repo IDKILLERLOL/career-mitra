@@ -8,26 +8,47 @@ import type {
   PrivacySettings,
 } from '../../_shared/types';
 
-export async function getDiscoveredPeople(): Promise<Person[]> {
+// People hidden because of a block in either direction. The auth layer fills
+// this in; every reader below filters through it so blocked connections stay
+// out of the board, smart networking, graph, and opportunity match lists.
+let hiddenPersonIds = new Set<string>();
+
+export function setHiddenPersonIds(ids: string[]): void {
+  hiddenPersonIds = new Set(ids);
+}
+
+function withoutHidden<T extends { id: string }>(items: T[]): T[] {
+  return hiddenPersonIds.size ? items.filter((item) => !hiddenPersonIds.has(item.id)) : items;
+}
+
+async function readAllPeople(): Promise<Person[]> {
   return (await localPersistence.get<Person[]>(STORAGE_KEYS.netDiscoveredPeople)) ?? [];
 }
 
+export async function getDiscoveredPeople(): Promise<Person[]> {
+  return withoutHidden(await readAllPeople());
+}
+
 export async function mergeDiscoveredPeople(incoming: Person[]): Promise<Person[]> {
-  const existing = await getDiscoveredPeople();
+  const existing = await readAllPeople();
   const byId = new Map<string, Person>();
   for (const p of existing) byId.set(p.id, p);
   for (const p of incoming) byId.set(p.id, p);
   const merged = Array.from(byId.values());
   await localPersistence.set(STORAGE_KEYS.netDiscoveredPeople, merged);
-  return merged;
+  return withoutHidden(merged);
 }
 
 export async function getConnectedIds(): Promise<string[]> {
-  return (await localPersistence.get<string[]>(STORAGE_KEYS.netConnections)) ?? [];
+  const ids = (await localPersistence.get<string[]>(STORAGE_KEYS.netConnections)) ?? [];
+  return ids.filter((id) => !hiddenPersonIds.has(id));
 }
 
 export async function getConnectionEdges(): Promise<ConnectionEdge[]> {
-  return (await localPersistence.get<ConnectionEdge[]>(STORAGE_KEYS.netEdges)) ?? [];
+  const edges = (await localPersistence.get<ConnectionEdge[]>(STORAGE_KEYS.netEdges)) ?? [];
+  return edges.filter(
+    (edge) => !hiddenPersonIds.has(edge.from) && !hiddenPersonIds.has(edge.to),
+  );
 }
 
 export async function connectWithPerson(person: Person): Promise<{

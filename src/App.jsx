@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { MotionConfig } from "motion/react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { AuthProvider, useAuth } from "./context/AuthContext";
-import { blockUser, reportUser } from "./lib/blocks";
+import { blockUser, fetchBlockState, reportUser } from "./lib/blocks";
 import AppShell from "./components/AppShell";
 import { AppProvider } from "./context/AppContext";
 import LandingPage from "./pages/LandingPage";
@@ -18,6 +18,7 @@ import ProfilePage from "./pages/ProfilePage";
 import { opportunityRoutes } from "@/features/opportunities/routes";
 import { networkRoutes } from "@/features/network/routes";
 import { setActiveStage } from "@/features/_shared/shellAdapter";
+import { setHiddenPersonIds } from "@/features/network/services/networkStore";
 import AdminPage from "./pages/AdminPage";
 import AdminCoursesPage from "./pages/admin/AdminCoursesPage";
 import AdminOpportunitiesPage from "./pages/admin/AdminOpportunitiesPage";
@@ -65,6 +66,9 @@ function ShellBridge() {
     const stage = profile?.stage || "student";
     void setActiveStage(stage);
 
+    // Keep the Network feature's reads filtered by blocks in both directions.
+    setHiddenPersonIds([...blockedIds, ...blockedByIds]);
+
     window.__cm = {
       ...(window.__cm || {}),
       getUserSignals: async () => ({
@@ -78,6 +82,15 @@ function ShellBridge() {
       // Safety bridge used by the typed Network feature pages, which cannot
       // import the plain-JS auth context directly without losing types.
       getBlockedIds: () => [...blockedIds, ...blockedByIds],
+      loadBlockedIds: async () => {
+        if (!user) return [];
+        try {
+          const state = await fetchBlockState(user.uid);
+          return [...state.blocked, ...state.blockedBy];
+        } catch {
+          return [...blockedIds, ...blockedByIds];
+        }
+      },
       blockPerson: async (targetId, targetName) => {
         if (!user) return false;
         try {

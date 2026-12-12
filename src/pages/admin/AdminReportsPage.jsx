@@ -100,6 +100,7 @@ export default function AdminReportsPage() {
   };
 
   const remove = async (report) => {
+    if (!window.confirm("Delete this report? This cannot be undone.")) return;
     setBusyId(report.id);
     try {
       await deleteDoc(doc(db, "reports", report.id));

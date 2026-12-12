@@ -97,6 +97,7 @@ export default function AdminOpportunitiesPage() {
   };
 
   const remove = async (event) => {
+    if (!window.confirm(`Delete “${event.title}”? This cannot be undone.`)) return;
     setBusyId(event.id);
     try {
       await deleteDoc(doc(db, "events", event.id));

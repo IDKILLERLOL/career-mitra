@@ -13,7 +13,7 @@ import {
   onAuthStateChanged,
 } from "firebase/auth";
 import { initializeFirestore } from "firebase/firestore";
-import { initializeAppCheck, ReCaptchaEnterpriseProvider } from "firebase/app-check";
+import { initializeAppCheck, ReCaptchaEnterpriseProvider, getToken } from "firebase/app-check";
 
 export const firebaseConfig = {
   apiKey: "AIzaSyDrhceg8gaYM9fGrUc5DYR3pBInA4Qp4AE",
@@ -93,6 +93,10 @@ async function sendVerificationEmailWithFallback(user) {
     const headers = { "Content-Type": "application/json" };
     const idToken = await user.getIdToken();
     if (idToken) headers.Authorization = `Bearer ${idToken}`;
+    if (appCheck) {
+      const { token } = await getToken(appCheck, false);
+      if (token) headers["X-Firebase-AppCheck"] = token;
+    }
     const res = await fetch("/api/send-verification-email", { method: "POST", headers });
     if (!res.ok) throw new Error("GMAIL_SEND_FAILED");
   } catch {

@@ -160,7 +160,7 @@ export default function AdminShell({ active, title, subtitle, children }) {
               <button
                 type="button"
                 onClick={() => void signOut()}
-                className="cm-btn cm-btn-secondary !min-h-[40px] !py-xs !px-md hidden sm:inline-flex"
+                className="cm-btn cm-btn-danger !min-h-[40px] !py-xs !px-md hidden sm:inline-flex"
               >
                 <span className="material-symbols-outlined text-headline-md" aria-hidden="true">
                   logout

@@ -103,6 +103,7 @@ export default function AdminCoursesPage() {
   };
 
   const remove = async (course) => {
+    if (!window.confirm(`Delete “${course.title}”? This cannot be undone.`)) return;
     setBusyId(course.id);
     try {
       await deleteDoc(doc(db, "courses", course.id));

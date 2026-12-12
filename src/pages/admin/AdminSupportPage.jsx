@@ -87,6 +87,7 @@ export default function AdminSupportPage() {
   };
 
   const remove = async (request) => {
+    if (!window.confirm("Delete this support request? This cannot be undone.")) return;
     setBusyId(request.id);
     try {
       await deleteDoc(doc(db, "supportRequests", request.id));

@@ -201,7 +201,13 @@ service cloud.firestore {
     // Block documents are keyed "<blockerId>_<blockedId>" and hold only ids,
     // so both sides can filter each other's content in the UI.
     match /blocks/{blockId} {
-      allow read: if isSignedIn();
+      // Only the two people involved can see a block record; a signed-in user
+      // must not be able to enumerate who blocked whom.
+      allow read: if isSignedIn()
+        && (
+          resource.data.blockerId == request.auth.uid
+          || resource.data.blockedId == request.auth.uid
+        );
       allow create: if isSignedIn()
         && request.resource.data.keys().size() <= 10
         && request.resource.data.blockerId == request.auth.uid

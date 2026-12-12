@@ -93,7 +93,12 @@ export default function AdminUsersPage() {
   const rows = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
   const adjustXp = async (entry, sign) => {
-    const delta = Math.max(1, Math.min(10000, Math.floor(Number(amount) || 0)));
+    const parsed = Math.floor(Number(amount));
+    if (!Number.isFinite(parsed) || parsed < 1) {
+      showToast("Enter a positive XP amount first.", "error");
+      return;
+    }
+    const delta = Math.min(10000, parsed);
     const nextXp = Math.max(0, entry.xp + sign * delta);
     if (nextXp === entry.xp) {
       showToast("XP is already at zero.", "info");

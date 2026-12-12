@@ -43,6 +43,7 @@ const INTENT_EXAMPLES = [
 
 type SafetyBridge = {
   getBlockedIds?: () => string[];
+  loadBlockedIds?: () => Promise<string[]>;
   blockPerson?: (targetId: string, targetName: string) => Promise<boolean>;
   reportPerson?: (payload: {
     targetId: string;
@@ -85,7 +86,9 @@ export function NetworkPage() {
       setConnectedIds(conn);
       setPinnedIds(pins);
       setOAuthConn(oauth);
-      setBlockedIds(safetyBridge().getBlockedIds?.() ?? []);
+      void (safetyBridge().loadBlockedIds?.() ?? Promise.resolve([])).then((ids) =>
+        setBlockedIds(ids),
+      );
     });
   }, []);
 
