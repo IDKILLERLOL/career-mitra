@@ -279,9 +279,10 @@ service cloud.firestore {
     }
 
     match /friendships/{friendshipId} {
-      allow read: if isSignedIn() && (
+      allow get: if isSignedIn() && (
         resource == null || request.auth.uid in resource.data.users
       );
+      allow list: if isSignedIn() && request.auth.uid in resource.data.users;
 
       allow create: if isSignedIn()
         && request.resource.data.keys().hasAll(['users', 'requesterId', 'recipientId', 'status', 'createdAt', 'updatedAt'])
