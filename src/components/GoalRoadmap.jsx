@@ -68,6 +68,20 @@ export default function GoalRoadmap({ roadmap, goal, onSelectPath }) {
                     <p className="font-label text-label-md cm-text">{step.title}</p>
                     <p className="font-body text-body-md cm-muted">{step.description}</p>
                     <p className="font-label text-label-sm cm-ink">{difficultyLabel[step.difficulty] || step.difficulty} · {step.estimatedDays} days{step.requiresLearning ? " · syllabus" : ""}</p>
+                    {step.successCheck && <p className="font-body text-body-sm cm-muted mt-xs"><strong className="cm-text">Done when:</strong> {step.successCheck}</p>}
+                    {step.resources?.length > 0 && (
+                      <div className="flex flex-wrap gap-sm mt-xs">
+                        {step.resources.map((resource) => resource.url ? (
+                          <a key={`${step.id}-${resource.url}`} href={resource.url} target="_blank" rel="noreferrer" className="font-label text-label-sm cm-ink hover:underline">
+                            {resource.title} ↗
+                          </a>
+                        ) : resource.searchQuery ? (
+                          <a key={`${step.id}-${resource.searchQuery}`} href={`https://www.google.com/search?q=${encodeURIComponent(resource.searchQuery)}`} target="_blank" rel="noreferrer" className="font-label text-label-sm cm-ink hover:underline">
+                            Search: {resource.searchQuery} ↗
+                          </a>
+                        ) : null)}
+                      </div>
+                    )}
                     <div className="flex flex-wrap items-center gap-sm mt-xs">
                       <button
                         type="button"

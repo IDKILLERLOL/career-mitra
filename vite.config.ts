@@ -9,6 +9,7 @@ function localApiMiddleware(): Plugin {
       const env = loadEnv('development', process.cwd(), '');
       for (const key of [
         'GEMINI_API_KEY',
+        'GEMINI_MODEL',
         'GITHUB_TOKEN',
         'FIREBASE_SERVICE_ACCOUNT_B64',
         'UPSTASH_REDIS_REST_URL',
@@ -35,6 +36,8 @@ function localApiMiddleware(): Plugin {
         '/api/monitor-goal-progress': './api/monitor-goal-progress.ts',
         '/api/verify-goal-proof': './api/verify-goal-proof.ts',
         '/api/validate-goal-step': './api/validate-goal-step.ts',
+        '/api/generate-syllabus-plan': './api/generate-syllabus-plan.ts',
+        '/api/generate-syllabus-quiz': './api/generate-syllabus-quiz.ts',
       };
 
       server.middlewares.use(async (req, res, next) => {

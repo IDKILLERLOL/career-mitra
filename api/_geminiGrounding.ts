@@ -167,6 +167,38 @@ export interface GroundingChunk {
   web?: { uri?: string; title?: string };
 }
 
+export const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
+
+export async function runGeminiJson<T>(
+  parts: Array<Record<string, unknown>>,
+  apiKey: string | undefined,
+): Promise<{ ok: true; data: T } | { ok: false; code: string; status: number; message: string }> {
+  if (!apiKey || !apiKey.trim()) {
+    return { ok: false, code: 'MISSING_GEMINI_KEY', status: 503, message: 'GEMINI_API_KEY is not configured.' };
+  }
+  try {
+    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${encodeURIComponent(apiKey.trim())}`;
+    const response = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{ role: 'user', parts }],
+        generationConfig: { temperature: 0.2, responseMimeType: 'application/json' },
+      }),
+    });
+    if (!response.ok) return { ok: false, code: 'GEMINI_UPSTREAM_ERROR', status: response.status, message: `Gemini API returned ${response.status}: ${(await response.text()).slice(0, 220)}` };
+    const json = (await response.json()) as { candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }> };
+    const raw = json.candidates?.[0]?.content?.parts?.map((part) => part.text || '').join('') || '';
+    const cleaned = raw.replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim();
+    const start = cleaned.search(/[\[{]/);
+    const end = Math.max(cleaned.lastIndexOf('}'), cleaned.lastIndexOf(']'));
+    if (start < 0 || end < start) return { ok: false, code: 'PARSE_ERROR', status: 502, message: 'Gemini returned no valid JSON.' };
+    return { ok: true, data: JSON.parse(cleaned.slice(start, end + 1)) as T };
+  } catch (error) {
+    return { ok: false, code: 'GEMINI_REQUEST_FAILED', status: 502, message: error instanceof Error ? error.message : 'Gemini request failed.' };
+  }
+}
+
 export async function runGroundedGeminiJson<T>(
   prompt: string,
   apiKey: string | undefined,
@@ -180,7 +212,7 @@ export async function runGroundedGeminiJson<T>(
     };
   }
 
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey.trim())}`;
+  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${encodeURIComponent(apiKey.trim())}`;
 
   const response = await fetch(endpoint, {
     method: 'POST',

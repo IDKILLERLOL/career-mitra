@@ -10,7 +10,7 @@ import {
   orderBy,
   limit,
 } from "firebase/firestore";
-import { db } from "../lib/firebase";
+import { auth, db } from "../lib/firebase";
 import { hasValidGeminiKey, generateGeminiJson } from "../lib/gemini";
 import { useAuth } from "../context/AuthContext";
 import { relativeDate } from "../lib/stages";
@@ -138,27 +138,6 @@ Return ONLY valid JSON with this exact shape (no markdown fences):
   return generateGeminiJson(prompt, { temperature: 0.3 });
 }
 
-const QUIZ_BANK = [
-  {
-    topic: "Thermodynamics",
-    q: "Which law of thermodynamics states that energy cannot be created or destroyed?",
-    options: ["Zeroth Law", "First Law", "Second Law", "Third Law"],
-    answer: 1,
-  },
-  {
-    topic: "Data Structures",
-    q: "What is the time complexity of inserting a node at the head of a singly linked list?",
-    options: ["O(1)", "O(log n)", "O(n)", "O(n²)"],
-    answer: 0,
-  },
-  {
-    topic: "Personal Finance",
-    q: "Which document is used to report annual income and taxes in India?",
-    options: ["KYC", "ITR", "MICR", "IFSC"],
-    answer: 1,
-  },
-];
-
 export default function LearnPage() {
   const { user, profile, saveProfile, showToast, blockedIds, blockedByIds } = useAuth();
   const hasSyllabus = profile?.stage === "child" || profile?.stage === "student";
@@ -172,6 +151,8 @@ export default function LearnPage() {
 
   // Syllabus state
   const [syllabusText, setSyllabusText] = useState("");
+  const [syllabusFile, setSyllabusFile] = useState(null);
+  const [syllabusBusy, setSyllabusBusy] = useState(false);
   const [topics, setTopics] = useState([]);
   const [activeTopic, setActiveTopic] = useState(null);
   const [doubtText, setDoubtText] = useState("");
@@ -182,11 +163,16 @@ export default function LearnPage() {
   const [quizScore, setQuizScore] = useState(0);
   const [quizDone, setQuizDone] = useState(false);
   const [quizHistory, setQuizHistory] = useState([]);
+  const [quizQuestions, setQuizQuestions] = useState([]);
+  const [quizLoading, setQuizLoading] = useState(false);
 
   // Create Course state
   const [courseTitle, setCourseTitle] = useState("");
   const [courseCategory, setCourseCategory] = useState("Web Development");
   const [courseDesc, setCourseDesc] = useState("");
+  const [courseLevel, setCourseLevel] = useState("Beginner");
+  const [courseOutcomes, setCourseOutcomes] = useState("");
+  const [coursePrerequisites, setCoursePrerequisites] = useState("");
   const [myCourses, setMyCourses] = useState([]);
   const [savingCourse, setSavingCourse] = useState(false);
 
@@ -242,7 +228,7 @@ export default function LearnPage() {
       }).catch(() => null);
 
       if (gemini) {
-        const modelLabel = gemini._model === "gemini-3.5-flash" ? "Gemini 3.5 Flash" : "Gemini 2.5 Flash";
+        const modelLabel = gemini._model === "gemini-3.5-flash-lite" ? "Gemini 3.5 Flash Lite" : gemini._model;
         ans = {
           title: gemini.title || wiki?.title || q,
           source: wiki ? `${modelLabel} + Wikipedia (${wiki.title})` : modelLabel,
@@ -295,23 +281,45 @@ export default function LearnPage() {
   const handleAddSyllabus = async (e) => {
     e.preventDefault();
     if (!user) return;
-    const lines = syllabusText
-      .split(/\n|,/)
-      .map((l) => l.trim())
-      .filter(Boolean)
-      .slice(0, 15);
-    if (!lines.length) {
-      showToast("Paste or type at least one topic.", "error");
+    if (!syllabusText.trim() && !syllabusFile) {
+      showToast("Paste syllabus topics or choose a syllabus file.", "error");
       return;
     }
-
+    setSyllabusBusy(true);
     try {
+      let text = syllabusText.trim();
+      let filePayload;
+      if (syllabusFile) {
+        if (syllabusFile.size > 6_000_000) throw new Error("Keep the syllabus file smaller than 6 MB.");
+        const dataUrl = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(String(reader.result || ""));
+          reader.onerror = reject;
+          reader.readAsDataURL(syllabusFile);
+        });
+        filePayload = { dataUrl, mimeType: syllabusFile.type || "application/octet-stream", name: syllabusFile.name };
+        if (syllabusFile.type.startsWith("text/")) {
+          text = await syllabusFile.text();
+          filePayload = undefined;
+        }
+      }
+      const token = await auth.currentUser?.getIdToken();
+      const response = await fetch("/api/generate-syllabus-plan", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ text: text.slice(0, 30_000), file: filePayload }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.message || data.error || "Could not generate a study plan.");
       const created = [];
-      for (const line of lines) {
+      for (const topic of data.plan?.topics || []) {
         const item = {
-          title: line,
+          title: topic.title,
+          description: topic.description || "",
+          prerequisites: topic.prerequisites || [],
+          successCheck: topic.successCheck || "Explain the concept and complete one practice problem.",
           status: "Not Started",
-          minutes: 25,
+          minutes: topic.minutes || 25,
           createdAt: new Date().toISOString(),
         };
         const ref = await addDoc(collection(db, "users", user.uid, "syllabus"), item);
@@ -319,10 +327,13 @@ export default function LearnPage() {
       }
       setTopics((prev) => [...created, ...prev]);
       setSyllabusText("");
-      showToast(`Added ${created.length} syllabus ${created.length === 1 ? "topic" : "topics"}.`);
+      setSyllabusFile(null);
+      showToast(`Gemini made a study plan with ${created.length} ${created.length === 1 ? "topic" : "topics"}.`);
     } catch (err) {
       console.error(err);
-      showToast("Could not save syllabus topics.", "error");
+      showToast(err.message || "Could not generate the study plan.", "error");
+    } finally {
+      setSyllabusBusy(false);
     }
   };
 
@@ -353,13 +364,44 @@ export default function LearnPage() {
     }
   };
 
+  const generateSyllabusQuiz = async () => {
+    if (!topics.length || !auth.currentUser) return;
+    setQuizLoading(true);
+    try {
+      const token = await auth.currentUser.getIdToken();
+      const response = await fetch("/api/generate-syllabus-quiz", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ topics: topics.map(({ title, description }) => ({ title, description })) }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.message || data.error || "Could not generate the quiz.");
+      setQuizQuestions(data.quiz?.questions || []);
+      setQuizIdx(0);
+      setQuizScore(0);
+      setQuizDone(false);
+      showToast("Gemini made a quiz from your Syllabus.");
+    } catch (err) {
+      showToast(err.message || "Could not generate the quiz.", "error");
+    } finally {
+      setQuizLoading(false);
+    }
+  };
+
   const handleAnswerQuiz = async (optionIdx) => {
-    const q = QUIZ_BANK[quizIdx];
+    const q = quizQuestions[quizIdx];
+    if (!q) return;
     const correct = optionIdx === q.answer;
     const nextScore = correct ? quizScore + 1 : quizScore;
     setQuizScore(nextScore);
 
-    if (quizIdx + 1 < QUIZ_BANK.length) {
+    if (correct && user) {
+      const nextSkills = Array.from(new Set([...(profile?.skills || []), q.skill || q.topic]));
+      await saveProfile({ skills: nextSkills, xp: (profile?.xp || 0) + 10 }).catch(() => {});
+      showToast(`Correct! ${q.skill || q.topic} added to Skills. +10 XP`);
+    }
+
+    if (quizIdx + 1 < quizQuestions.length) {
       setQuizIdx(quizIdx + 1);
     } else {
       setQuizDone(true);
@@ -367,27 +409,13 @@ export default function LearnPage() {
         try {
           const entry = {
             score: nextScore,
-            total: QUIZ_BANK.length,
+            total: quizQuestions.length,
             createdAt: new Date().toISOString(),
           };
           const ref = await addDoc(collection(db, "users", user.uid, "quizzes"), entry);
           setQuizHistory((prev) => [{ id: ref.id, ...entry }, ...prev].slice(0, 5));
 
-          const currentSkills = (profile?.skills || []).slice();
-          if (nextScore >= 2) {
-            ["Thermodynamics", "Data Structures", "Personal Finance"].forEach((s) => {
-              if (!currentSkills.includes(s)) currentSkills.push(s);
-            });
-          }
-          await saveProfile({
-            xp: (profile?.xp || 0) + nextScore * 15,
-            skills: currentSkills,
-          }).catch(() => {});
-          showToast(
-            nextScore >= 2
-              ? `Quiz passed! Skills unlocked & +${nextScore * 15} XP`
-              : `Quiz finished! +${nextScore * 15} XP`
-          );
+          showToast(`Quiz finished: ${nextScore}/${quizQuestions.length}.`);
         } catch {}
       }
     }
@@ -405,6 +433,9 @@ export default function LearnPage() {
         title: courseTitle.trim(),
         category: courseCategory,
         description: courseDesc.trim(),
+        level: courseLevel,
+        learningOutcomes: courseOutcomes.split(/\n|,/).map((item) => item.trim()).filter(Boolean).slice(0, 12),
+        prerequisites: coursePrerequisites.split(/\n|,/).map((item) => item.trim()).filter(Boolean).slice(0, 12),
         creatorId: user.uid,
         creatorName: profile?.displayName || "Creator",
         status: "pending_verification",
@@ -435,6 +466,7 @@ export default function LearnPage() {
           { id: "explore", label: "Explore", icon: "search", show: true },
           { id: "syllabus", label: "Syllabus", icon: "menu_book", show: hasSyllabus },
           { id: "quiz", label: "Quizzes", icon: "quiz", show: hasSyllabus },
+          { id: "courses", label: "Courses", icon: "library_books", show: true },
           { id: "create-course", label: "Create Course", icon: "add_circle", show: true },
         ]
           .filter((t) => t.show)
@@ -627,7 +659,7 @@ export default function LearnPage() {
             <section className="cm-card p-2xl flex flex-col gap-md">
               <h2 className="font-headline text-headline-md font-bold cm-text">Add your syllabus</h2>
               <p className="font-body text-body-md cm-muted">
-                Paste chapters or topics (one per line or comma-separated) to build your topic tree.
+                Upload a PDF/text syllabus or paste its topics. Gemini will read it, split it into a complete study plan, add prerequisites, and give each topic a clear completion check.
               </p>
               <form onSubmit={handleAddSyllabus} className="flex flex-col gap-md">
                 <textarea
@@ -637,8 +669,11 @@ export default function LearnPage() {
                   value={syllabusText}
                   onChange={(e) => setSyllabusText(e.target.value)}
                 />
-                <button type="submit" className="cm-btn cm-btn-primary self-start">
-                  Build topic tree
+                <label className="cm-label" htmlFor="syllabus-file">Or upload syllabus file (PDF, TXT, MD)</label>
+                <input id="syllabus-file" type="file" accept=".pdf,.txt,.md,.csv,text/plain,application/pdf" onChange={(e) => setSyllabusFile(e.target.files?.[0] || null)} className="cm-input" />
+                {syllabusFile && <p className="font-body text-body-sm cm-muted">Selected: {syllabusFile.name}</p>}
+                <button type="submit" disabled={syllabusBusy} className="cm-btn cm-btn-primary self-start">
+                  {syllabusBusy ? "Making study plan…" : "Make study plan"}
                 </button>
               </form>
             </section>
@@ -672,8 +707,10 @@ export default function LearnPage() {
                           {topic.title}
                         </p>
                         <p className="font-body text-body-md cm-muted">
-                          Est. {topic.minutes || 25} mins · Tap to open lesson
+                          Est. {topic.minutes || 25} mins · {topic.status} · Tap to open lesson
                         </p>
+                        {topic.description && <p className="font-body text-body-sm cm-muted mt-xs">{topic.description}</p>}
+                        {topic.successCheck && <p className="font-body text-body-sm cm-muted mt-xs"><strong className="cm-text">Done when:</strong> {topic.successCheck}</p>}
                       </button>
 
                       <div className="flex items-center gap-sm">
@@ -756,21 +793,29 @@ export default function LearnPage() {
       {tab === "quiz" && (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-2xl items-start">
           <div className="lg:col-span-2 cm-card cm-shadow-1 p-2xl flex flex-col gap-lg">
-            {!quizDone ? (
+            {!quizQuestions.length ? (
+              <div className="flex flex-col gap-md">
+                <h2 className="font-headline text-headline-md font-bold cm-text">Syllabus quiz</h2>
+                <p className="font-body text-body-md cm-muted">These quizzes are generated from your uploaded Syllabus, not a generic sample bank. Answering correctly adds the question’s skill to your profile and awards XP.</p>
+                <button type="button" onClick={generateSyllabusQuiz} disabled={quizLoading || !topics.length} className="cm-btn cm-btn-primary self-start">
+                  {quizLoading ? "Generating quiz…" : topics.length ? "Generate quiz from Syllabus" : "Add a Syllabus first"}
+                </button>
+              </div>
+            ) : !quizDone ? (
               <>
                 <div className="flex items-center justify-between">
                   <span className="cm-pill font-label text-label-sm">
-                    {QUIZ_BANK[quizIdx].topic}
+                    {quizQuestions[quizIdx].topic}
                   </span>
                   <span className="font-mono text-label-md cm-muted">
-                    Question {quizIdx + 1} of {QUIZ_BANK.length}
+                    Question {quizIdx + 1} of {quizQuestions.length}
                   </span>
                 </div>
                 <h2 className="font-headline text-headline-md font-bold cm-text">
-                  {QUIZ_BANK[quizIdx].q}
+                  {quizQuestions[quizIdx].question}
                 </h2>
                 <div className="flex flex-col gap-sm">
-                  {QUIZ_BANK[quizIdx].options.map((opt, idx) => (
+                  {quizQuestions[quizIdx].options.map((opt, idx) => (
                     <button
                       key={opt}
                       type="button"
@@ -788,7 +833,7 @@ export default function LearnPage() {
                   check_circle
                 </span>
                 <h2 className="font-headline text-headline-lg font-bold cm-text">
-                  Score: {quizScore} / {QUIZ_BANK.length}
+                  Score: {quizScore} / {quizQuestions.length}
                 </h2>
                 <p className="font-body text-body-md cm-muted">
                   Your score is saved. Review any missed topics in Explore or Syllabus.
@@ -804,6 +849,7 @@ export default function LearnPage() {
                 >
                   Retake quiz
                 </button>
+                <button type="button" onClick={generateSyllabusQuiz} className="cm-btn cm-btn-secondary">Generate a fresh Syllabus quiz</button>
               </div>
             )}
           </div>
@@ -830,6 +876,28 @@ export default function LearnPage() {
         </div>
       )}
 
+      {tab === "courses" && (
+        <section className="flex flex-col gap-lg">
+          <div>
+            <h2 className="font-headline text-headline-md font-bold cm-text">Courses</h2>
+            <p className="font-body text-body-md cm-muted mt-xs">Courses are structured learning paths made of lessons, practice, and a clear outcome. Verified courses can become opportunities and teach skills through completion.</p>
+          </div>
+          {myCourses.length === 0 ? <div className="cm-card p-2xl"><p className="font-body text-body-md cm-muted">No published courses yet. You can create one for admin verification.</p></div> : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-md">
+              {myCourses.map((course) => (
+                <article key={course.id} className="cm-card p-lg flex flex-col gap-sm">
+                  <div className="flex items-start justify-between gap-md"><h3 className="font-headline text-headline-sm font-bold cm-text">{course.title}</h3><span className="cm-pill font-label text-label-sm">{course.level || "Beginner"}</span></div>
+                  <p className="font-label text-label-sm cm-muted">{course.category || "General"} · {course.status === "verified" ? "Verified" : "Pending verification"}</p>
+                  <p className="font-body text-body-md cm-muted">{course.description || "A structured path with lessons and practice."}</p>
+                  {course.learningOutcomes?.length > 0 && <p className="font-body text-body-sm cm-muted"><strong className="cm-text">You will learn:</strong> {course.learningOutcomes.join(", ")}</p>}
+                  {course.prerequisites?.length > 0 && <p className="font-body text-body-sm cm-muted"><strong className="cm-text">Prerequisites:</strong> {course.prerequisites.join(", ")}</p>}
+                </article>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
+
       {tab === "create-course" && (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-2xl items-start">
           <section className="lg:col-span-2 cm-card cm-shadow-1 p-2xl flex flex-col gap-lg">
@@ -838,7 +906,7 @@ export default function LearnPage() {
                 Submit a course for verification
               </h2>
               <p className="font-body text-body-md cm-muted mt-xs">
-                New courses enter a verification queue before they are published to learners.
+                A course is a structured set of lessons and practice that leads to a stated outcome. Add enough detail that a beginner knows what they will learn, what they need first, and what they can do afterward. New courses enter a verification queue before they are published.
               </p>
             </div>
             <form onSubmit={handleCreateCourse} className="flex flex-col gap-md">
@@ -868,6 +936,12 @@ export default function LearnPage() {
                 />
               </div>
               <div>
+                <label className="cm-label" htmlFor="course-level">Learner level</label>
+                <select id="course-level" className="cm-input" value={courseLevel} onChange={(e) => setCourseLevel(e.target.value)}>
+                  <option>Beginner</option><option>Intermediate</option><option>Advanced</option>
+                </select>
+              </div>
+              <div>
                 <label className="cm-label" htmlFor="course-desc">
                   Description
                 </label>
@@ -879,6 +953,14 @@ export default function LearnPage() {
                   value={courseDesc}
                   onChange={(e) => setCourseDesc(e.target.value)}
                 />
+              </div>
+              <div>
+                <label className="cm-label" htmlFor="course-outcomes">Learning outcomes (one per line)</label>
+                <textarea id="course-outcomes" rows={3} className="cm-input" placeholder="Build a small React app\nUse state and effects safely" value={courseOutcomes} onChange={(e) => setCourseOutcomes(e.target.value)} />
+              </div>
+              <div>
+                <label className="cm-label" htmlFor="course-prerequisites">Prerequisites (optional)</label>
+                <textarea id="course-prerequisites" rows={2} className="cm-input" placeholder="Basic JavaScript\nA code editor" value={coursePrerequisites} onChange={(e) => setCoursePrerequisites(e.target.value)} />
               </div>
               <button type="submit" disabled={savingCourse} className="cm-btn cm-btn-primary self-start">
                 {savingCourse ? "Submitting…" : "Submit for verification"}
