@@ -219,7 +219,15 @@ export default function App() {
             path="/app/profile"
             element={
               <ProtectedRoute>
-                <ProfilePage />
+                <ProfilePage view="profile" />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/app/profile/privacy"
+            element={
+              <ProtectedRoute>
+                <ProfilePage view="privacy" />
               </ProtectedRoute>
             }
           />

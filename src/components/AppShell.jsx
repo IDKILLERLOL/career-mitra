@@ -4,7 +4,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { BUILT, NAV_META, getStage } from "../lib/stages";
 import { useAuth } from "../context/AuthContext";
 import { EASE_OUT, SPRING_DEFAULT, SPRING_SNAPPY } from "../lib/motion";
-import Avatar from "./Avatar";
+import ProfileMenu from "./ProfileMenu";
 
 export default function AppShell({ active, headerTitle, headerSubtitle, headerRight, children }) {
   const { profile, theme, setTheme, showToast } = useAuth();
@@ -84,9 +84,9 @@ export default function AppShell({ active, headerTitle, headerSubtitle, headerRi
       {/* Left Navigation Rail (Desktop) */}
       <aside
         aria-label="Navigation"
-        className="cm-sidebar hidden lg:flex cm-surface border-r cm-border flex-col sticky top-0 h-screen overflow-y-auto"
+        className="cm-sidebar hidden lg:flex cm-surface border-r cm-border flex-col sticky top-0 h-screen overflow-visible"
       >
-        <div className="cm-sidebar-top flex w-full flex-col gap-2xl">
+        <div className="cm-sidebar-top flex w-full flex-col gap-2xl min-h-0 flex-1 overflow-y-auto pb-md">
           <Link to="/" className="cm-logo-link flex w-full items-center px-sm">
             <span className="inline-flex items-center gap-2">
               <img src="/plain logo no bg.png" alt="" className="h-9 w-auto object-contain" />
@@ -151,23 +151,7 @@ export default function AppShell({ active, headerTitle, headerSubtitle, headerRi
           </nav>
         </div>
 
-        <Link
-          to="/app/profile"
-          aria-current={active === "profile" ? "page" : undefined}
-          className={`cm-profile-card w-full p-sm rounded-md border cm-border cm-surface flex items-center gap-md ${
-            active === "profile" ? "cm-primary-soft" : ""
-          }`}
-        >
-          <Avatar profile={profile} sizeClass="w-10 h-10" />
-          <div className="min-w-0">
-            <p className="font-label text-label-md cm-text truncate">
-              {profile?.displayName || "Your profile"}
-            </p>
-            <p className="font-label text-label-sm cm-muted cm-num">
-              {(profile?.xp || 0).toLocaleString("en-IN")} XP
-            </p>
-          </div>
-        </Link>
+        <ProfileMenu active={active} />
       </aside>
 
       {/* Main Workspace */}
@@ -269,8 +253,9 @@ export default function AppShell({ active, headerTitle, headerSubtitle, headerRi
               animate={{ x: 0 }}
               exit={{ x: "-100%" }}
               transition={{ duration: 0.22, ease: EASE_OUT }}
-              className="cm-mobile-drawer lg:hidden fixed left-0 top-0 bottom-0 z-50 w-[min(82vw,320px)] cm-surface border-r cm-border overflow-y-auto"
+              className="cm-mobile-drawer lg:hidden fixed left-0 top-0 bottom-0 z-50 w-[min(82vw,320px)] cm-surface border-r cm-border flex flex-col justify-between overflow-y-auto"
             >
+              <div>
               <div className="flex items-center justify-between p-lg border-b cm-border">
                 <Link to="/" className="cm-logo-link flex items-center" onClick={() => setMobileNavOpen(false)}>
                   <span className="inline-flex items-center gap-2">
@@ -311,6 +296,10 @@ export default function AppShell({ active, headerTitle, headerSubtitle, headerRi
                   })}
                 </ul>
               </nav>
+              </div>
+              <div className="p-lg border-t cm-border">
+                <ProfileMenu active={active} inDrawer onNavigate={() => setMobileNavOpen(false)} />
+              </div>
             </motion.aside>
           </>
         )}
