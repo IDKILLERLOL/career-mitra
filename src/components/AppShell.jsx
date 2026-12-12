@@ -88,7 +88,10 @@ export default function AppShell({ active, headerTitle, headerSubtitle, headerRi
       >
         <div className="cm-sidebar-top flex w-full flex-col gap-2xl">
           <Link to="/" className="cm-logo-link flex w-full items-center px-sm">
-            <img src="/logo.jpg" alt="CareerMitra" className="h-9 w-auto rounded-sm object-contain" />
+            <span className="inline-flex items-center gap-2">
+              <img src="/plain logo no bg.png" alt="" className="h-9 w-auto object-contain" />
+              <img src="/plain text no bg.png" alt="CareerMitra" className="h-16 -ml-3 w-auto object-contain" />
+            </span>
           </Link>
 
           <nav aria-label="Primary" className="w-full">
@@ -270,7 +273,10 @@ export default function AppShell({ active, headerTitle, headerSubtitle, headerRi
             >
               <div className="flex items-center justify-between p-lg border-b cm-border">
                 <Link to="/" className="cm-logo-link flex items-center" onClick={() => setMobileNavOpen(false)}>
-                  <img src="/logo.jpg" alt="CareerMitra" className="h-9 w-auto rounded-sm object-contain" />
+                  <span className="inline-flex items-center gap-2">
+              <img src="/plain logo no bg.png" alt="" className="h-9 w-auto object-contain" />
+              <img src="/plain text no bg.png" alt="CareerMitra" className="h-16 -ml-3 w-auto object-contain" />
+            </span>
                 </Link>
                 <button
                   type="button"

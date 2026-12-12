@@ -70,7 +70,10 @@ export default function AdminShell({ active, title, subtitle, children }) {
       >
         <div className="cm-sidebar-top flex w-full flex-col gap-xl">
           <Link to="/app/admin/courses" className="cm-logo-link flex w-full items-center gap-sm px-sm">
-            <img src="/logo.jpg" alt="CareerMitra" className="h-9 w-auto rounded-sm object-contain" />
+            <span className="inline-flex items-center gap-2">
+              <img src="/plain logo no bg.png" alt="" className="h-9 w-auto object-contain" />
+              <img src="/plain text no bg.png" alt="CareerMitra" className="h-16 -ml-3 w-auto object-contain" />
+            </span>
             <span className="font-label text-label-sm cm-muted uppercase tracking-wide">Admin</span>
           </Link>
 
@@ -200,7 +203,10 @@ export default function AdminShell({ active, title, subtitle, children }) {
             >
               <div className="flex items-center justify-between p-lg border-b cm-border">
                 <Link to="/app/admin/courses" onClick={() => setNavOpen(false)} className="cm-logo-link flex items-center gap-sm">
-                  <img src="/logo.jpg" alt="CareerMitra" className="h-9 w-auto rounded-sm object-contain" />
+                  <span className="inline-flex items-center gap-2">
+              <img src="/plain logo no bg.png" alt="" className="h-9 w-auto object-contain" />
+              <img src="/plain text no bg.png" alt="CareerMitra" className="h-16 -ml-3 w-auto object-contain" />
+            </span>
                   <span className="font-label text-label-sm cm-muted uppercase tracking-wide">Admin</span>
                 </Link>
                 <button

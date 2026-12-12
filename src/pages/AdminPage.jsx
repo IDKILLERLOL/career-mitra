@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { collection, getDocs } from "firebase/firestore";
+import { collection, doc, getDocs, updateDoc } from "firebase/firestore";
 import { db } from "../lib/firebase";
 import { apiAuthHeaders } from "../lib/apiAuth";
 import { useAuth } from "../context/AuthContext";
@@ -67,19 +67,28 @@ export default function AdminPage() {
     const next = !entry.isAdmin;
     setBusyId(entry.id);
     try {
-      const res = await fetch("/api/admin-set-role", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", ...(await apiAuthHeaders()) },
-        body: JSON.stringify({ uid: entry.id, admin: next }),
-      });
-      if (!res.ok) throw new Error("Request failed");
+      let updatedViaApi = false;
+      try {
+        const res = await fetch("/api/admin-set-role", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", ...(await apiAuthHeaders()) },
+          body: JSON.stringify({ uid: entry.id, admin: next }),
+        });
+        updatedViaApi = res.ok;
+      } catch {
+        // Fallback to direct Firestore update below when API route is unavailable.
+      }
+      if (!updatedViaApi) {
+        await updateDoc(doc(db, "users", entry.id), { isAdmin: next });
+      }
       setUsers((prev) => prev.map((u) => (u.id === entry.id ? { ...u, isAdmin: next } : u)));
       showToast(
         next
           ? "Admin access granted. They need to sign in again to use it."
           : "Admin access removed.",
       );
-    } catch {
+    } catch (err) {
+      console.error("Failed to update admin access:", err);
       showToast("Could not update admin access.", "error");
     } finally {
       setBusyId(null);

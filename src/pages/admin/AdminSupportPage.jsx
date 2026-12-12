@@ -29,6 +29,7 @@ export default function AdminSupportPage() {
   const [status, setStatus] = useState("all");
   const [sort, setSort] = useState("newest");
   const [busyId, setBusyId] = useState(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState(null);
 
   useEffect(() => {
     let active = true;
@@ -87,13 +88,18 @@ export default function AdminSupportPage() {
   };
 
   const remove = async (request) => {
-    if (!window.confirm("Delete this support request? This cannot be undone.")) return;
+    if (confirmDeleteId !== request.id) {
+      setConfirmDeleteId(request.id);
+      return;
+    }
     setBusyId(request.id);
     try {
       await deleteDoc(doc(db, "supportRequests", request.id));
       setRequests((prev) => prev.filter((r) => r.id !== request.id));
+      setConfirmDeleteId(null);
       showToast("Support request deleted.");
-    } catch {
+    } catch (err) {
+      console.error("Failed to delete support request:", err);
       showToast("Could not delete request.", "error");
     } finally {
       setBusyId(null);
@@ -201,8 +207,18 @@ export default function AdminSupportPage() {
                       onClick={() => void remove(request)}
                       className="cm-btn cm-btn-danger !min-h-[36px] !py-xs !px-md"
                     >
-                      Delete
+                      {confirmDeleteId === request.id ? "Confirm delete" : "Delete"}
                     </button>
+                    {confirmDeleteId === request.id && (
+                      <button
+                        type="button"
+                        disabled={busyId === request.id}
+                        onClick={() => setConfirmDeleteId(null)}
+                        className="cm-btn cm-btn-secondary !min-h-[36px] !py-xs !px-md"
+                      >
+                        Cancel
+                      </button>
+                    )}
                   </div>
                 </div>
                 <p className="p-md rounded-sm cm-surface border cm-border font-body text-body-md cm-text whitespace-pre-wrap">

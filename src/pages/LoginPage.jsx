@@ -104,7 +104,10 @@ export default function LoginPage() {
       <header className="sticky top-0 z-40 w-full h-16 cm-surface border-b cm-border">
         <div className="max-w-[1200px] mx-auto h-full px-lg md:px-2xl flex items-center justify-between">
           <Link to="/" className="cm-logo-link flex items-center">
-            <img src="/logo.jpg" alt="CareerMitra" className="h-10 w-auto rounded-sm object-contain" />
+            <span className="inline-flex items-center gap-2">
+              <img src="/plain logo no bg.png" alt="" className="h-10 w-auto object-contain" />
+              <img src="/plain text no bg.png" alt="CareerMitra" className="h-16 -ml-3 w-auto object-contain" />
+            </span>
           </Link>
           <div className="flex items-center gap-sm">
             <button
