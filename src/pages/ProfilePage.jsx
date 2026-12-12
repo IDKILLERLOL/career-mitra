@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams, Link } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { ACCOUNT_TYPES, NAV_META, getStage } from "../lib/stages";
 import { submitSupportRequest, unblockUser } from "../lib/blocks";
+import { getPrivacySettings, savePrivacySettings } from "../features/network/services/networkStore";
 import AppShell from "../components/AppShell";
 import Avatar from "../components/Avatar";
 import LocationSelect from "../components/LocationSelect";
@@ -19,6 +20,8 @@ export default function ProfilePage() {
   const [supportSubject, setSupportSubject] = useState("");
   const [supportMessage, setSupportMessage] = useState("");
   const [supportSending, setSupportSending] = useState(false);
+  const [privacyDiscoverable, setPrivacyDiscoverable] = useState(Boolean(profile?.communityDiscoverable));
+  const [savingPrivacy, setSavingPrivacy] = useState(false);
 
   const [draft, setDraft] = useState({
     displayName: "",
@@ -34,6 +37,7 @@ export default function ProfilePage() {
 
   useEffect(() => {
     if (!profile) return;
+    setPrivacyDiscoverable(Boolean(profile.communityDiscoverable));
     setDraft({
       displayName: profile.displayName || "",
       accountType: "learner",
@@ -105,6 +109,29 @@ export default function ProfilePage() {
       await signOut();
     } finally {
       navigate("/login");
+    }
+  };
+
+  const handleTogglePrivacy = async () => {
+    if (!user || savingPrivacy) return;
+    const next = !privacyDiscoverable;
+    setPrivacyDiscoverable(next);
+    setSavingPrivacy(true);
+    try {
+      await saveProfile({ communityDiscoverable: next });
+      const currentLocal = await getPrivacySettings();
+      await savePrivacySettings({ ...currentLocal, communityDiscoverable: next });
+      showToast(
+        next
+          ? "Networking privacy updated: Your profile is now discoverable to peers."
+          : "Networking privacy updated: Your profile is now private.",
+      );
+    } catch (err) {
+      setPrivacyDiscoverable(!next);
+      const detail = err?.code || err?.message || "Unknown error";
+      showToast(`Could not update privacy setting (${detail}).`, "error");
+    } finally {
+      setSavingPrivacy(false);
     }
   };
 
@@ -329,14 +356,59 @@ export default function ProfilePage() {
             </section>
 
             <section className="cm-card p-2xl flex flex-col gap-lg">
+              <div className="flex items-center justify-between gap-sm">
+                <h2 className="font-headline text-headline-md font-bold cm-text">Networking privacy</h2>
+                <span
+                  className={`cm-pill font-label text-label-sm ${
+                    privacyDiscoverable
+                      ? "cm-primary-soft cm-on-primary-soft border-[color:var(--primary)]"
+                      : "cm-muted"
+                  }`}
+                >
+                  {privacyDiscoverable ? "Discoverable" : "Private"}
+                </span>
+              </div>
+
+              <div className="flex items-center justify-between gap-md p-md rounded-sm cm-surface-2 border cm-border">
+                <div className="min-w-0">
+                  <p className="font-label text-label-md cm-text">
+                    Discoverable in Career Mitra Networking
+                  </p>
+                  <p className="font-body text-body-md cm-muted mt-xs">
+                    Opt-in only. Off by default. Lets peers find you in Discover Peers and lets friends view your career milestones, track, and goals.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={privacyDiscoverable}
+                  aria-label="Discoverable in Career Mitra Networking"
+                  disabled={savingPrivacy}
+                  onClick={() => void handleTogglePrivacy()}
+                  className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full border transition-colors ${
+                    privacyDiscoverable
+                      ? "cm-primary border-[color:var(--primary)]"
+                      : "cm-surface cm-border"
+                  } ${savingPrivacy ? "opacity-60 cursor-not-allowed" : "cursor-pointer"}`}
+                >
+                  <span
+                    className={`inline-block h-5 w-5 rounded-full transition-transform ${
+                      privacyDiscoverable ? "translate-x-6 bg-[color:var(--on-primary)]" : "translate-x-1 bg-[color:var(--muted)]"
+                    }`}
+                  />
+                </button>
+              </div>
+            </section>
+
+            <section className="cm-card p-2xl flex flex-col gap-lg">
               <h2 className="font-headline text-headline-md font-bold cm-text">Safety &amp; support</h2>
 
               <div className="flex flex-col gap-sm">
                 <p className="font-label text-label-md cm-text">Blocked people</p>
                 {blockedPeople.length === 0 ? (
                   <p className="font-body text-body-md cm-muted">
-                    You have not blocked anyone. Block a person from the Network page to hide
-                    their courses, events, and connections.
+                    You have not blocked anyone. Block a person from Networking to hide
+                    their courses, events, and peer profile.
                   </p>
                 ) : (
                   <ul className="flex flex-col gap-sm">

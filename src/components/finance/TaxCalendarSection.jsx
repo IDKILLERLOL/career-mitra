@@ -85,7 +85,10 @@ export default function TaxCalendarSection({
                   className="rounded border-light-border text-light-primary"
                 />
                 <div>
-                  <p className={`font-body text-body-md ${r.completed ? "line-through text-light-text-muted" : "text-light-text"}`}>
+                  <p
+                    data-completed={r.completed ? "true" : "false"}
+                    className={`cm-strike font-body text-body-md ${r.completed ? "text-light-text-muted" : "text-light-text"}`}
+                  >
                     {r.title}
                   </p>
                   <p className="font-label text-label-sm text-light-text-muted">

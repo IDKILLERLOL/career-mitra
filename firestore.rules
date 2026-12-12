@@ -69,6 +69,7 @@ service cloud.firestore {
         && (!('skills' in data) || (data.skills is list && data.skills.size() <= 50))
         && (!('interests' in data) || (data.interests is list && data.interests.size() <= 50))
         && (!('onboardingComplete' in data) || data.onboardingComplete is bool)
+        && (!('communityDiscoverable' in data) || data.communityDiscoverable is bool)
         && (!('isAdmin' in data) || data.isAdmin is bool)
         && (!('xp' in data) || isValidNonNegInt(data.xp))
         && (!('streak' in data) || isValidNonNegInt(data.streak));
@@ -77,6 +78,28 @@ service cloud.firestore {
     // Baseline bound for user-scoped subcollection documents.
     function isBoundedDoc(data) {
       return data is map && data.keys().size() <= 50;
+    }
+
+    function isValidPeerProfile(data) {
+      return data is map
+        && data.keys().size() <= 20
+        && isValidOptionalString(data, 'uid', 128)
+        && isValidOptionalString(data, 'displayName', 120)
+        && isValidOptionalString(data, 'photoURL', 2048)
+        && isValidOptionalString(data, 'stage', 32)
+        && isValidOptionalString(data, 'subRole', 120)
+        && isValidOptionalString(data, 'country', 120)
+        && isValidOptionalString(data, 'state', 120)
+        && isValidOptionalString(data, 'city', 120)
+        && isValidOptionalString(data, 'bio', 1000)
+        && isValidOptionalString(data, 'updatedAt', 64)
+        && (!('communityDiscoverable' in data) || data.communityDiscoverable is bool)
+        && (!('skills' in data) || (data.skills is list && data.skills.size() <= 50))
+        && (!('interests' in data) || (data.interests is list && data.interests.size() <= 50))
+        && (!('friendIds' in data) || (data.friendIds is list && data.friendIds.size() <= 500))
+        && (!('publicGoals' in data) || (data.publicGoals is list && data.publicGoals.size() <= 20))
+        && (!('xp' in data) || isValidNonNegInt(data.xp))
+        && (!('streak' in data) || isValidNonNegInt(data.streak));
     }
 
     // =========================================================================
@@ -243,6 +266,48 @@ service cloud.firestore {
       allow read: if isAdmin()
         || (isSignedIn() && resource.data.userId == request.auth.uid);
       allow update, delete: if isAdmin();
+    }
+
+    // =========================================================================
+    // Peer Networking Profiles & Friendships
+    // =========================================================================
+
+    match /peerProfiles/{userId} {
+      allow read: if isSignedIn();
+      allow create, update: if isOwner(userId) && isValidPeerProfile(request.resource.data);
+      allow delete: if isOwner(userId);
+    }
+
+    match /friendships/{friendshipId} {
+      allow read: if isSignedIn() && (
+        resource == null || request.auth.uid in resource.data.users
+      );
+
+      allow create: if isSignedIn()
+        && request.resource.data.keys().hasAll(['users', 'requesterId', 'recipientId', 'status', 'createdAt', 'updatedAt'])
+        && request.resource.data.keys().size() <= 10
+        && request.resource.data.users is list
+        && request.resource.data.users.size() == 2
+        && request.auth.uid in request.resource.data.users
+        && request.resource.data.requesterId == request.auth.uid
+        && request.resource.data.recipientId in request.resource.data.users
+        && request.resource.data.recipientId != request.auth.uid
+        && request.resource.data.status == 'pending'
+        && (
+          friendshipId == request.resource.data.users[0] + '_' + request.resource.data.users[1]
+          || friendshipId == request.resource.data.users[1] + '_' + request.resource.data.users[0]
+        );
+
+      allow update: if isSignedIn()
+        && request.auth.uid in resource.data.users
+        && resource.data.status == 'pending'
+        && request.resource.data.status == 'accepted'
+        && request.auth.uid == resource.data.recipientId
+        && request.resource.data.users == resource.data.users
+        && request.resource.data.requesterId == resource.data.requesterId
+        && request.resource.data.recipientId == resource.data.recipientId;
+
+      allow delete: if isSignedIn() && request.auth.uid in resource.data.users;
     }
 
     // =========================================================================

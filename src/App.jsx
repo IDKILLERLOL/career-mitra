@@ -79,6 +79,26 @@ function ShellBridge() {
         city: profile?.city || undefined,
         skills: Array.isArray(profile?.skills) ? profile.skills : [],
       }),
+      getNetworkContext: () => ({
+        uid: user?.uid || "",
+        profile: {
+          uid: user?.uid || "",
+          displayName: profile?.displayName || user?.displayName || "",
+          photoURL: profile?.photoURL || "",
+          subRole: profile?.subRole || "",
+          stage,
+          city: profile?.city || "",
+          state: profile?.state || "",
+          country: profile?.country || "",
+          bio: profile?.bio || "",
+          interests: Array.isArray(profile?.interests) ? profile.interests : [],
+          skills: Array.isArray(profile?.skills) ? profile.skills : [],
+          xp: Number(profile?.xp) || 0,
+          streak: Number(profile?.streak) || 0,
+          communityDiscoverable: Boolean(profile?.communityDiscoverable),
+        },
+        showToast,
+      }),
       // Safety bridge used by the typed Network feature pages, which cannot
       // import the plain-JS auth context directly without losing types.
       getBlockedIds: () => [...blockedIds, ...blockedByIds],
@@ -122,6 +142,7 @@ function ShellBridge() {
         }
       },
     };
+    window.dispatchEvent(new CustomEvent("cm:auth-updated"));
   }, [user, profile, blockedIds, blockedByIds, refreshBlocks, showToast]);
 
   return null;
@@ -227,8 +248,8 @@ export default function App() {
                 <ProtectedRoute>
                   <AppShell
                     active="network"
-                    headerTitle="Network"
-                    headerSubtitle="Mentors, peers, collaborations, and your 3D connection map"
+                    headerTitle="Networking"
+                    headerSubtitle="Connect with friends, manage requests, and discover peers on your track"
                   >
                     {route.element}
                   </AppShell>

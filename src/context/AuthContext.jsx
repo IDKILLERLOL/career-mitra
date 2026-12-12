@@ -11,6 +11,7 @@ import {
 } from "../lib/firebase";
 import { emptyProfile } from "../lib/stages";
 import { fetchBlockState } from "../lib/blocks";
+import { syncPeerProfile } from "../features/network/services/networkStore";
 
 const THEME_KEY = "careermitra:theme";
 const OWNER_EMAIL = "i.doshi30@gmail.com";
@@ -73,8 +74,10 @@ async function ensureFirestoreProfile(user) {
         { streak: nextStreak, lastActiveDate: today, updatedAt: updated.updatedAt },
         { merge: true }
       );
+      void syncPeerProfile(user.uid, updated);
       return updated;
     }
+    void syncPeerProfile(user.uid, existing);
     return existing;
   }
 
@@ -91,6 +94,7 @@ async function ensureFirestoreProfile(user) {
     updatedAt: now,
   };
   await setDoc(doc(db, "users", user.uid), fresh);
+  void syncPeerProfile(user.uid, fresh);
   return fresh;
 }
 
@@ -100,7 +104,11 @@ async function saveFirestoreProfile(uid, patch) {
     setDoc(ref, { ...patch, updatedAt: new Date().toISOString() }, { merge: true }),
     10000
   );
-  return withTimeout(getFirestoreProfile(uid), 10000);
+  const updated = await withTimeout(getFirestoreProfile(uid), 10000);
+  if (updated) {
+    void syncPeerProfile(uid, updated);
+  }
+  return updated;
 }
 
 export function AuthProvider({ children }) {

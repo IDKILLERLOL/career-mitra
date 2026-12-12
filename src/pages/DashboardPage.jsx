@@ -12,6 +12,7 @@ import {
 } from "firebase/firestore";
 import { db } from "../lib/firebase";
 import { useAuth } from "../context/AuthContext";
+import { syncPeerProfile } from "../features/network/services/networkStore";
 import { getStage, timeGreeting, relativeDate } from "../lib/stages";
 import AppShell from "../components/AppShell";
 import Avatar from "../components/Avatar";
@@ -96,7 +97,17 @@ export default function DashboardPage() {
         createdAt: new Date().toISOString(),
       };
       const ref = await addDoc(collection(db, "users", user.uid, "goals"), newGoal);
-      setGoals((prev) => [{ id: ref.id, ...newGoal }, ...prev]);
+      const nextGoals = [{ id: ref.id, ...newGoal }, ...goals];
+      setGoals(nextGoals);
+      if (profile?.communityDiscoverable) {
+        void syncPeerProfile(user.uid, profile, {
+          publicGoals: nextGoals.slice(0, 20).map((g) => ({
+            title: g.title,
+            category: g.category || "General",
+            progress: g.progress || 0,
+          })),
+        });
+      }
       setGoalTitle("");
       setGoalDeadline("");
       setShowGoalForm(false);
@@ -116,9 +127,19 @@ export default function DashboardPage() {
       await updateDoc(doc(db, "users", user.uid, "goals", goal.id), {
         progress: nextProgress,
       });
-      setGoals((prev) =>
-        prev.map((g) => (g.id === goal.id ? { ...g, progress: nextProgress } : g))
-      );
+      setGoals((prev) => {
+        const nextGoals = prev.map((g) => (g.id === goal.id ? { ...g, progress: nextProgress } : g));
+        if (profile?.communityDiscoverable) {
+          void syncPeerProfile(user.uid, profile, {
+            publicGoals: nextGoals.slice(0, 20).map((g) => ({
+              title: g.title,
+              category: g.category || "General",
+              progress: g.progress || 0,
+            })),
+          });
+        }
+        return nextGoals;
+      });
       if (nextProgress > (goal.progress || 0)) {
         await saveProfile({ xp: (profile?.xp || 0) + 25 }).catch(() => {});
         showToast(nextProgress === 100 ? "Goal completed! +25 XP" : "Progress updated! +25 XP");
@@ -133,7 +154,19 @@ export default function DashboardPage() {
     if (!user) return;
     try {
       await deleteDoc(doc(db, "users", user.uid, "goals", goalId));
-      setGoals((prev) => prev.filter((g) => g.id !== goalId));
+      setGoals((prev) => {
+        const nextGoals = prev.filter((g) => g.id !== goalId);
+        if (profile?.communityDiscoverable) {
+          void syncPeerProfile(user.uid, profile, {
+            publicGoals: nextGoals.slice(0, 20).map((g) => ({
+              title: g.title,
+              category: g.category || "General",
+              progress: g.progress || 0,
+            })),
+          });
+        }
+        return nextGoals;
+      });
       showToast("Goal removed.");
     } catch (err) {
       console.error("Failed to delete goal:", err);

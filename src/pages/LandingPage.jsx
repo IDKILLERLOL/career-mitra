@@ -1,12 +1,15 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { Magnetic } from "../components/Magnetic";
 
 export default function LandingPage() {
   const { user, theme, setTheme } = useAuth();
+  const [activeNav, setActiveNav] = useState(null);
 
   const scrollTo = (id) => (e) => {
     e.preventDefault();
+    setActiveNav(id);
     document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
@@ -22,14 +25,16 @@ export default function LandingPage() {
             <a
               href="#stages"
               onClick={scrollTo("stages")}
-              className="font-label text-label-lg font-medium cm-muted hover:[color:var(--primary)] py-sm transition-colors"
+              data-active={activeNav === "stages"}
+              className="cm-nav-link font-label text-label-lg font-medium cm-muted py-xs"
             >
               Life stages
             </a>
             <a
               href="#how"
               onClick={scrollTo("how")}
-              className="font-label text-label-lg font-medium cm-muted hover:[color:var(--primary)] py-sm transition-colors"
+              data-active={activeNav === "how"}
+              className="cm-nav-link font-label text-label-lg font-medium cm-muted py-xs"
             >
               How it works
             </a>
@@ -350,17 +355,17 @@ export default function LandingPage() {
             <nav aria-label="Footer">
               <ul className="flex flex-wrap items-center gap-xl">
                 <li>
-                  <a href="#stages" onClick={scrollTo("stages")} className="font-label text-label-md cm-muted hover:[color:var(--text)]">
+                  <a href="#stages" onClick={scrollTo("stages")} data-active={activeNav === "stages"} className="cm-nav-link font-label text-label-md cm-muted hover:[color:var(--text)]">
                     Life stages
                   </a>
                 </li>
                 <li>
-                  <a href="#how" onClick={scrollTo("how")} className="font-label text-label-md cm-muted hover:[color:var(--text)]">
+                  <a href="#how" onClick={scrollTo("how")} data-active={activeNav === "how"} className="cm-nav-link font-label text-label-md cm-muted hover:[color:var(--text)]">
                     How it works
                   </a>
                 </li>
                 <li>
-                  <Link to={user ? "/app/dashboard" : "/login"} className="font-label text-label-md cm-muted hover:[color:var(--text)]">
+                  <Link to={user ? "/app/dashboard" : "/login"} className="cm-nav-link font-label text-label-md cm-muted hover:[color:var(--text)]">
                     {user ? "Dashboard" : "Sign in"}
                   </Link>
                 </li>
