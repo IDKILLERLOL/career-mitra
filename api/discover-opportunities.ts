@@ -6,8 +6,8 @@ import {
   enforceRateLimit,
   type ApiRequest,
   type ApiResponse,
-} from './_geminiGrounding';
-import { guardApi } from './_auth';
+} from './_geminiGrounding.js';
+import { guardApi } from './_auth.js';
 
 interface RawOppItem {
   title: string;

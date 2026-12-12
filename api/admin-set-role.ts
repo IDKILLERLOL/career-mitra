@@ -1,6 +1,6 @@
 import { getFirestore } from "firebase-admin/firestore";
 import { getAuth } from "firebase-admin/auth";
-import { ApiAuthError, requireUser } from "./_auth";
+import { ApiAuthError, requireUser } from "./_auth.js";
 
 interface ApiRequestLike {
   method?: string;
