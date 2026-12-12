@@ -11,6 +11,7 @@ import {
   limit,
 } from "firebase/firestore";
 import { db } from "../lib/firebase";
+import { hasValidGeminiKey, generateGeminiJson } from "../lib/gemini";
 import { useAuth } from "../context/AuthContext";
 import { relativeDate } from "../lib/stages";
 import AppShell from "../components/AppShell";
@@ -78,6 +79,64 @@ function buildAnswer(question) {
   };
 }
 
+async function fetchWikipediaArticle(question) {
+  const searchRes = await fetch(
+    `https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(
+      question
+    )}&srlimit=1&format=json&origin=*`
+  );
+  if (!searchRes.ok) return null;
+  const searchJson = await searchRes.json();
+  const topHit = searchJson?.query?.search?.[0];
+  if (!topHit?.title) return null;
+
+  const summaryRes = await fetch(
+    `https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(topHit.title)}`
+  );
+  if (!summaryRes.ok) {
+    return {
+      title: topHit.title,
+      extract: String(topHit.snippet || "").replace(/<[^>]+>/g, ""),
+      url: `https://en.wikipedia.org/wiki/${encodeURIComponent(topHit.title.replace(/ /g, "_"))}`,
+    };
+  }
+  const summaryJson = await summaryRes.json();
+  return {
+    title: summaryJson.title || topHit.title,
+    extract: summaryJson.extract || "",
+    url:
+      summaryJson?.content_urls?.desktop?.page ||
+      `https://en.wikipedia.org/wiki/${encodeURIComponent((summaryJson.title || topHit.title).replace(/ /g, "_"))}`,
+  };
+}
+
+async function fetchGeminiGroundedAnswer({ question, stage, wiki }) {
+  if (!hasValidGeminiKey()) return null;
+
+  const stageLabel = stage || "student";
+  const wikiContext = wiki?.extract
+    ? `Reference Wikipedia Article: "${wiki.title}"\nSummary: ${wiki.extract}`
+    : "No Wikipedia excerpt available; rely on established factual consensus.";
+
+  const prompt = `You are CareerMitra's verified learning assistant. Answer the user's question for a "${stageLabel}" life stage learner.
+Question: "${question}"
+${wikiContext}
+
+Return ONLY valid JSON with this exact shape (no markdown fences):
+{
+  "title": "concise title",
+  "eli5": "2-3 simple sentences explaining like I'm 5",
+  "technical": "1 concise technical deep dive paragraph",
+  "steps": ["1. ...", "2. ...", "3. ...", "4. ..."],
+  "compareTable": {
+    "headers": ["Aspect", "Concept A", "Concept B"],
+    "rows": [["...", "...", "..."], ["...", "...", "..."], ["...", "...", "..."]]
+  }
+}`;
+
+  return generateGeminiJson(prompt, { temperature: 0.3 });
+}
+
 const QUIZ_BANK = [
   {
     topic: "Thermodynamics",
@@ -107,6 +166,7 @@ export default function LearnPage() {
   const [queryText, setQueryText] = useState("");
   const [format, setFormat] = useState("eli5");
   const [currentAnswer, setCurrentAnswer] = useState(null);
+  const [searching, setSearching] = useState(false);
   const [history, setHistory] = useState([]);
 
   // Syllabus state
@@ -162,7 +222,51 @@ export default function LearnPage() {
     const q = (qOverride ?? queryText).trim();
     if (!q) return;
     setQueryText(q);
-    const ans = buildAnswer(q);
+    setSearching(true);
+
+    const fallback = buildAnswer(q);
+    let ans = fallback;
+
+    try {
+      const wiki = await fetchWikipediaArticle(q).catch(() => null);
+      const gemini = await fetchGeminiGroundedAnswer({
+        question: q,
+        stage: profile?.stage,
+        wiki,
+      }).catch(() => null);
+
+      if (gemini) {
+        const modelLabel = gemini._model === "gemini-3.5-flash" ? "Gemini 3.5 Flash" : "Gemini 2.5 Flash";
+        ans = {
+          title: gemini.title || wiki?.title || q,
+          source: wiki ? `${modelLabel} + Wikipedia (${wiki.title})` : modelLabel,
+          tier: wiki ? "Tier 1 · Wikipedia Grounded" : "AI Synthesis",
+          url: wiki?.url || fallback.url,
+          eli5: gemini.eli5 || wiki?.extract || fallback.eli5,
+          technical: gemini.technical || wiki?.extract || fallback.technical,
+          steps: Array.isArray(gemini.steps) && gemini.steps.length ? gemini.steps : fallback.steps,
+          compare: fallback.compare,
+          compareTable: gemini.compareTable || null,
+        };
+      } else if (wiki && wiki.extract) {
+        const sentences = wiki.extract.split(/(?<=[.!?])\s+/).filter(Boolean);
+        ans = {
+          title: wiki.title,
+          source: `Wikipedia (${wiki.title})`,
+          tier: "Tier 1 · Live Wikipedia Fallback",
+          url: wiki.url,
+          eli5: sentences.slice(0, 2).join(" ") || wiki.extract,
+          technical: wiki.extract,
+          steps: sentences.slice(0, 4).map((s, idx) => `${idx + 1}. ${s}`),
+          compare:
+            "Add your VITE_GEMINI_API_KEY in .env to unlock tailored side-by-side Comparison Tables via Gemini 3.5 Flash.",
+          compareTable: null,
+        };
+      }
+    } finally {
+      setSearching(false);
+    }
+
     setCurrentAnswer(ans);
 
     if (user) {
@@ -366,8 +470,8 @@ export default function LearnPage() {
                   value={queryText}
                   onChange={(e) => setQueryText(e.target.value)}
                 />
-                <button type="submit" className="cm-btn cm-btn-primary shrink-0">
-                  Search
+                <button type="submit" disabled={searching} className="cm-btn cm-btn-primary shrink-0">
+                  {searching ? "Searching…" : "Search"}
                 </button>
               </form>
 
@@ -405,9 +509,9 @@ export default function LearnPage() {
                 <div className="flex flex-wrap gap-xs p-xs rounded-md cm-surface-2 border cm-border self-start">
                   {[
                     { id: "eli5", label: "ELI5" },
-                    { id: "technical", label: "Technical" },
-                    { id: "steps", label: "Step-by-step" },
-                    { id: "compare", label: "Compare" },
+                    { id: "technical", label: "Technical Deep Dive" },
+                    { id: "steps", label: "Step-by-Step" },
+                    { id: "compare", label: "Comparison Table" },
                   ].map((f) => (
                     <button
                       key={f.id}
@@ -429,6 +533,36 @@ export default function LearnPage() {
                         <li key={s}>{s}</li>
                       ))}
                     </ul>
+                  ) : format === "compare" && currentAnswer.compareTable?.headers && currentAnswer.compareTable?.rows ? (
+                    <div className="overflow-x-auto border cm-border rounded-md">
+                      <table className="w-full text-left border-collapse">
+                        <thead className="cm-surface-2 border-b cm-border">
+                          <tr>
+                            {currentAnswer.compareTable.headers.map((h) => (
+                              <th key={h} className="px-lg py-md font-label text-label-md cm-text">
+                                {h}
+                              </th>
+                            ))}
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {currentAnswer.compareTable.rows.map((row, idx) => (
+                            <tr key={idx} className="border-b cm-border last:border-b-0">
+                              {row.map((cell, cIdx) => (
+                                <td
+                                  key={cIdx}
+                                  className={`px-lg py-md font-body text-body-md ${
+                                    cIdx === 0 ? "font-semibold cm-text" : "cm-muted"
+                                  }`}
+                                >
+                                  {cell}
+                                </td>
+                              ))}
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
                   ) : (
                     <p>{currentAnswer[format]}</p>
                   )}
