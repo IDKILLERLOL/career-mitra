@@ -46,6 +46,10 @@ interface OpportunityBase {
   goalIds?: string[];
   /** Stage affinity for sorting/relevance; eligibility is still checked dynamically. */
   stages?: LifeStage[];
+  status?: string;
+  creatorId?: string;
+  eligibilitySummary?: string;
+  stipend?: string;
 }
 
 export interface Scholarship extends OpportunityBase {

@@ -37,12 +37,17 @@ export default function AdminOpportunitiesPage() {
     let active = true;
     (async () => {
       try {
-        const [eventSnap, userSnap] = await Promise.all([
+        const [eventSnap, oppSnap, userSnap] = await Promise.all([
           getDocs(collection(db, "events")),
+          getDocs(collection(db, "opportunities")),
           getDocs(collection(db, "users")),
         ]);
         if (!active) return;
-        setEvents(eventSnap.docs.map((d) => ({ id: d.id, ...d.data() })));
+        const merged = [
+          ...eventSnap.docs.map((d) => ({ id: d.id, _col: "events", ...d.data() })),
+          ...oppSnap.docs.map((d) => ({ id: d.id, _col: "opportunities", ...d.data() })),
+        ];
+        setEvents(merged);
         setUsersById(Object.fromEntries(userSnap.docs.map((d) => [d.id, d.data()])));
       } catch {
         showToast("Could not load opportunities.", "error");
@@ -85,8 +90,9 @@ export default function AdminOpportunitiesPage() {
 
   const verify = async (event) => {
     setBusyId(event.id);
+    const col = event._col || "events";
     try {
-      await updateDoc(doc(db, "events", event.id), { status: "verified" });
+      await updateDoc(doc(db, col, event.id), { status: "verified" });
       setEvents((prev) => prev.map((e) => (e.id === event.id ? { ...e, status: "verified" } : e)));
       showToast("Opportunity verified and published.");
     } catch {
@@ -99,8 +105,9 @@ export default function AdminOpportunitiesPage() {
   const remove = async (event) => {
     if (!window.confirm(`Delete “${event.title}”? This cannot be undone.`)) return;
     setBusyId(event.id);
+    const col = event._col || "events";
     try {
-      await deleteDoc(doc(db, "events", event.id));
+      await deleteDoc(doc(db, col, event.id));
       setEvents((prev) => prev.filter((e) => e.id !== event.id));
       showToast("Opportunity deleted.");
     } catch {

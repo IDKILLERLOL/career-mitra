@@ -51,13 +51,16 @@ service cloud.firestore {
     // Called on both create and update to prevent update-bypass vulnerabilities.
     function isValidUserProfile(data) {
       return data is map
-        && data.keys().size() <= 30
+        && data.keys().size() <= 35
         && isValidOptionalString(data, 'displayName', 120)
         && isValidOptionalString(data, 'email', 254)
         && isValidOptionalString(data, 'photoURL', 2048)
         && isValidOptionalString(data, 'stage', 32)
         && isValidOptionalString(data, 'accountType', 32)
         && isValidOptionalString(data, 'subRole', 120)
+        && isValidOptionalString(data, 'headline', 200)
+        && isValidOptionalString(data, 'education', 300)
+        && isValidOptionalString(data, 'experience', 1000)
         && isValidOptionalString(data, 'country', 120)
         && isValidOptionalString(data, 'state', 120)
         && isValidOptionalString(data, 'city', 120)
@@ -70,6 +73,7 @@ service cloud.firestore {
         && (!('interests' in data) || (data.interests is list && data.interests.size() <= 50))
         && (!('onboardingComplete' in data) || data.onboardingComplete is bool)
         && (!('communityDiscoverable' in data) || data.communityDiscoverable is bool)
+        && (!('isSample' in data) || data.isSample is bool)
         && (!('isAdmin' in data) || data.isAdmin is bool)
         && (!('xp' in data) || isValidNonNegInt(data.xp))
         && (!('streak' in data) || isValidNonNegInt(data.streak));
@@ -82,18 +86,25 @@ service cloud.firestore {
 
     function isValidPeerProfile(data) {
       return data is map
-        && data.keys().size() <= 20
+        && data.keys().size() <= 25
+        && !('email' in data)
+        && !('phone' in data)
+        && !('password' in data)
         && isValidOptionalString(data, 'uid', 128)
         && isValidOptionalString(data, 'displayName', 120)
         && isValidOptionalString(data, 'photoURL', 2048)
         && isValidOptionalString(data, 'stage', 32)
         && isValidOptionalString(data, 'subRole', 120)
+        && isValidOptionalString(data, 'headline', 200)
+        && isValidOptionalString(data, 'education', 300)
+        && isValidOptionalString(data, 'experience', 1000)
         && isValidOptionalString(data, 'country', 120)
         && isValidOptionalString(data, 'state', 120)
         && isValidOptionalString(data, 'city', 120)
         && isValidOptionalString(data, 'bio', 1000)
         && isValidOptionalString(data, 'updatedAt', 64)
         && (!('communityDiscoverable' in data) || data.communityDiscoverable is bool)
+        && (!('isSample' in data) || data.isSample is bool)
         && (!('skills' in data) || (data.skills is list && data.skills.size() <= 50))
         && (!('interests' in data) || (data.interests is list && data.interests.size() <= 50))
         && (!('friendIds' in data) || (data.friendIds is list && data.friendIds.size() <= 500))
@@ -223,6 +234,36 @@ service cloud.firestore {
     }
 
     // =========================================================================
+    // Platform & Community Opportunities
+    // =========================================================================
+
+    match /opportunities/{opportunityId} {
+      allow read: if isSignedIn();
+
+      allow create: if isSignedIn()
+        && isBoundedDoc(request.resource.data)
+        && (!('creatorId' in request.resource.data) || request.resource.data.creatorId == request.auth.uid)
+        && (
+          isAdmin()
+          || !('status' in request.resource.data)
+          || request.resource.data.status == 'pending_verification'
+        );
+
+      allow update: if isBoundedDoc(request.resource.data) && (
+        isAdmin()
+        || (
+          isSignedIn()
+          && resource.data.creatorId == request.auth.uid
+          && !('status' in changedKeys())
+          && !('creatorId' in changedKeys())
+        )
+      );
+
+      allow delete: if isAdmin()
+        || (isSignedIn() && resource.data.creatorId == request.auth.uid);
+    }
+
+    // =========================================================================
     // Blocks, Reports & Support
     // =========================================================================
 
@@ -279,17 +320,18 @@ service cloud.firestore {
 
     match /peerProfiles/{userId} {
       allow read: if isSignedIn();
-      allow create, update: if isOwner(userId) && isValidPeerProfile(request.resource.data);
-      allow delete: if isOwner(userId);
+      allow create, update: if (isOwner(userId) || isAdmin()) && isValidPeerProfile(request.resource.data);
+      allow delete: if isOwner(userId) || isAdmin();
     }
 
     match /friendships/{friendshipId} {
       allow get: if isSignedIn() && (
-        resource == null || request.auth.uid in resource.data.users
+        resource == null || request.auth.uid in resource.data.users || isAdmin()
       );
-      allow list: if isSignedIn() && request.auth.uid in resource.data.users;
+      allow list: if isSignedIn() && (request.auth.uid in resource.data.users || isAdmin());
 
-      allow create: if isSignedIn()
+      allow create: if isAdmin() || (
+        isSignedIn()
         && request.resource.data.keys().hasAll(['users', 'requesterId', 'recipientId', 'status', 'createdAt', 'updatedAt'])
         && request.resource.data.keys().size() <= 10
         && request.resource.data.users is list
@@ -302,18 +344,21 @@ service cloud.firestore {
         && (
           friendshipId == request.resource.data.users[0] + '_' + request.resource.data.users[1]
           || friendshipId == request.resource.data.users[1] + '_' + request.resource.data.users[0]
-        );
+        )
+      );
 
-      allow update: if isSignedIn()
+      allow update: if isAdmin() || (
+        isSignedIn()
         && request.auth.uid in resource.data.users
         && resource.data.status == 'pending'
         && request.resource.data.status == 'accepted'
         && request.auth.uid == resource.data.recipientId
         && request.resource.data.users == resource.data.users
         && request.resource.data.requesterId == resource.data.requesterId
-        && request.resource.data.recipientId == resource.data.recipientId;
+        && request.resource.data.recipientId == resource.data.recipientId
+      );
 
-      allow delete: if isSignedIn() && request.auth.uid in resource.data.users;
+      allow delete: if isAdmin() || (isSignedIn() && request.auth.uid in resource.data.users);
     }
 
     // =========================================================================

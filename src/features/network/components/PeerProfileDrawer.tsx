@@ -16,8 +16,10 @@ interface PeerProfileDrawerProps {
   relationship: PeerRelationship;
   context: PeerContextInfo | null;
   myGoals: PublicGoalSummary[];
+  allPeers?: PeerProfile[];
   busy?: boolean;
   onClose: () => void;
+  onSelectPeer?: (uid: string) => void;
   onAddFriend: (peer: PeerProfile) => void;
   onCancelRequest: (peer: PeerProfile) => void;
   onAcceptRequest: (peer: PeerProfile) => void;
@@ -31,8 +33,10 @@ export function PeerProfileDrawer({
   relationship,
   context,
   myGoals,
+  allPeers = [],
   busy = false,
   onClose,
+  onSelectPeer,
   onAddFriend,
   onCancelRequest,
   onAcceptRequest,
@@ -64,6 +68,12 @@ export function PeerProfileDrawer({
     : [];
   const subtitleParts = isPublic
     ? [peer.subRole, peer.city].filter(Boolean)
+    : [];
+  const peerById = new Map(allPeers.map((p) => [p.uid, p]));
+  const resolvedFriends = isPublic
+    ? Array.from(new Set(peer.friendIds))
+        .map((fid) => peerById.get(fid))
+        .filter((p): p is PeerProfile => Boolean(p))
     : [];
 
   return (
@@ -98,9 +108,16 @@ export function PeerProfileDrawer({
               </span>
             )}
             <div className="min-w-0">
-              <h2 className="font-headline text-headline-md font-bold cm-text truncate">
-                {peer.displayName}
-              </h2>
+              <div className="flex flex-wrap items-center gap-sm">
+                <h2 className="font-headline text-headline-md font-bold cm-text truncate">
+                  {peer.displayName}
+                </h2>
+                {peer.isSample && (
+                  <span className="cm-pill !py-0.5 !px-sm text-label-sm cm-surface-2 cm-muted">
+                    Sample profile
+                  </span>
+                )}
+              </div>
               {subtitleParts.length > 0 && (
                 <p className="font-body text-body-md cm-muted truncate">
                   {subtitleParts.join(' · ')}
@@ -177,10 +194,14 @@ export function PeerProfileDrawer({
                       </span>
                     ))}
                   </div>
+                  {peer.headline && (
+                    <p className="font-label text-label-md cm-text">{peer.headline}</p>
+                  )}
                   {peer.bio ? (
                     <p className="font-body text-body-md cm-text">{peer.bio}</p>
                   ) : (
-                    !peer.interests.length && (
+                    !peer.interests.length &&
+                    !peer.headline && (
                       <p className="font-body text-body-md cm-muted">
                         No career track added yet.
                       </p>
@@ -188,6 +209,28 @@ export function PeerProfileDrawer({
                   )}
                 </div>
               </section>
+
+              {(peer.education || peer.experience) && (
+                <section className="flex flex-col gap-sm">
+                  <h3 className="font-label text-label-sm uppercase tracking-wider cm-muted">
+                    Education &amp; experience
+                  </h3>
+                  <div className="p-lg rounded-sm cm-surface-2 border cm-border flex flex-col gap-sm">
+                    {peer.education && (
+                      <div>
+                        <p className="font-label text-label-sm cm-muted">Education</p>
+                        <p className="font-body text-body-md cm-text mt-0.5">{peer.education}</p>
+                      </div>
+                    )}
+                    {peer.experience && (
+                      <div>
+                        <p className="font-label text-label-sm cm-muted">Experience</p>
+                        <p className="font-body text-body-md cm-text mt-0.5">{peer.experience}</p>
+                      </div>
+                    )}
+                  </div>
+                </section>
+              )}
 
               {/* Public Career Milestones */}
               <section className="flex flex-col gap-sm">
@@ -280,6 +323,41 @@ export function PeerProfileDrawer({
                           </span>
                         </div>
                         <span className="font-label text-label-sm cm-muted">{goal.category}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+
+              {/* Friend Connections */}
+              <section className="flex flex-col gap-sm">
+                <h3 className="font-label text-label-sm uppercase tracking-wider cm-muted">
+                  Friends ({peer.friendIds.length})
+                </h3>
+                {resolvedFriends.length === 0 ? (
+                  <p className="font-body text-body-md cm-muted">
+                    {peer.friendIds.length > 0
+                      ? `${peer.friendIds.length} connected peer(s)`
+                      : 'No friend connections yet.'}
+                  </p>
+                ) : (
+                  <ul className="flex flex-wrap gap-sm">
+                    {resolvedFriends.map((friend) => (
+                      <li key={friend.uid}>
+                        <button
+                          type="button"
+                          onClick={() => onSelectPeer?.(friend.uid)}
+                          className="cm-pill cursor-pointer hover:border-[color:var(--primary)]"
+                        >
+                          <span className="font-label text-label-sm cm-text">
+                            {friend.displayName}
+                          </span>
+                          {friend.subRole && (
+                            <span className="font-label text-label-sm cm-muted">
+                              · {friend.subRole.split('·')[0].trim()}
+                            </span>
+                          )}
+                        </button>
                       </li>
                     ))}
                   </ul>

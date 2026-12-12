@@ -170,32 +170,94 @@ export interface GroundingChunk {
 export const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
 
 export async function runGeminiJson<T>(
-  parts: Array<Record<string, unknown>>,
+  input: string | Array<Record<string, unknown>>,
   apiKey: string | undefined,
-): Promise<{ ok: true; data: T } | { ok: false; code: string; status: number; message: string }> {
+  options: { useSearch?: boolean } = {},
+): Promise<
+  | { ok: true; data: T; groundingUrls: { url: string; title: string }[] }
+  | { ok: false; code: string; status: number; message: string }
+> {
   if (!apiKey || !apiKey.trim()) {
-    return { ok: false, code: 'MISSING_GEMINI_KEY', status: 503, message: 'GEMINI_API_KEY is not configured.' };
+    return {
+      ok: false,
+      code: 'MISSING_GEMINI_KEY',
+      status: 503,
+      message: 'GEMINI_API_KEY is not configured in .env.',
+    };
   }
+
   try {
     const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${encodeURIComponent(apiKey.trim())}`;
+    const parts = Array.isArray(input) ? input : [{ text: input }];
+
+    const bodyPayload: Record<string, unknown> = {
+      contents: [{ role: 'user', parts }],
+      generationConfig: {
+        temperature: 0.25,
+      },
+    };
+    if (options.useSearch) {
+      bodyPayload.tools = [{ google_search: {} }];
+    }
+
     const response = await fetch(endpoint, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        contents: [{ role: 'user', parts }],
-        generationConfig: { temperature: 0.2, responseMimeType: 'application/json' },
-      }),
+      body: JSON.stringify(bodyPayload),
     });
-    if (!response.ok) return { ok: false, code: 'GEMINI_UPSTREAM_ERROR', status: response.status, message: `Gemini API returned ${response.status}: ${(await response.text()).slice(0, 220)}` };
-    const json = (await response.json()) as { candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }> };
-    const raw = json.candidates?.[0]?.content?.parts?.map((part) => part.text || '').join('') || '';
-    const cleaned = raw.replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim();
-    const start = cleaned.search(/[\[{]/);
-    const end = Math.max(cleaned.lastIndexOf('}'), cleaned.lastIndexOf(']'));
-    if (start < 0 || end < start) return { ok: false, code: 'PARSE_ERROR', status: 502, message: 'Gemini returned no valid JSON.' };
-    return { ok: true, data: JSON.parse(cleaned.slice(start, end + 1)) as T };
+
+    if (!response.ok) {
+      const errText = await response.text();
+      return {
+        ok: false,
+        code: 'GEMINI_UPSTREAM_ERROR',
+        status: response.status,
+        message: `Gemini API returned ${response.status}: ${errText.slice(0, 220)}`,
+      };
+    }
+
+    const json = (await response.json()) as {
+      candidates?: Array<{
+        content?: { parts?: Array<{ text?: string }> };
+        groundingMetadata?: { groundingChunks?: GroundingChunk[] };
+      }>;
+    };
+
+    const candidate = json.candidates?.[0];
+    const rawText = candidate?.content?.parts?.map((p) => p.text ?? '').join('\n') ?? '';
+    const groundingUrls = (candidate?.groundingMetadata?.groundingChunks ?? [])
+      .map((c) => ({
+        url: c.web?.uri ?? '',
+        title: c.web?.title ?? '',
+      }))
+      .filter((g) => g.url.startsWith('http'));
+
+    const cleaned = rawText
+      .replace(/^```json\s*/i, '')
+      .replace(/^```\s*/i, '')
+      .replace(/```\s*$/i, '')
+      .trim();
+
+    const firstBrace = cleaned.search(/[\[{]/);
+    const lastBrace = Math.max(cleaned.lastIndexOf('}'), cleaned.lastIndexOf(']'));
+    if (firstBrace === -1 || lastBrace === -1) {
+      return {
+        ok: false,
+        code: 'PARSE_ERROR',
+        status: 502,
+        message: 'Structured JSON could not be parsed from the AI response.',
+      };
+    }
+
+    const parsed = JSON.parse(cleaned.slice(firstBrace, lastBrace + 1)) as T;
+    return { ok: true, data: parsed, groundingUrls };
   } catch (error) {
-    return { ok: false, code: 'GEMINI_REQUEST_FAILED', status: 502, message: error instanceof Error ? error.message : 'Gemini request failed.' };
+    return {
+      ok: false,
+      code: 'GEMINI_REQUEST_FAILED',
+      status: 502,
+      message: error instanceof Error ? error.message : 'Gemini request failed.',
+    };
   }
 }
 
@@ -203,82 +265,5 @@ export async function runGroundedGeminiJson<T>(
   prompt: string,
   apiKey: string | undefined,
 ): Promise<{ ok: true; data: T; groundingUrls: { url: string; title: string }[] } | { ok: false; code: string; status: number; message: string }> {
-  if (!apiKey || !apiKey.trim()) {
-    return {
-      ok: false,
-      code: 'MISSING_GEMINI_KEY',
-      status: 503,
-      message: 'GEMINI_API_KEY is not configured in .env. Add GEMINI_API_KEY to enable live grounded discovery.',
-    };
-  }
-
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${encodeURIComponent(apiKey.trim())}`;
-
-  const response = await fetch(endpoint, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      contents: [{ role: 'user', parts: [{ text: prompt }] }],
-      tools: [{ google_search: {} }],
-      generationConfig: {
-        temperature: 0.2,
-      },
-    }),
-  });
-
-  if (!response.ok) {
-    const errText = await response.text();
-    return {
-      ok: false,
-      code: 'GEMINI_UPSTREAM_ERROR',
-      status: response.status,
-      message: `Gemini API returned ${response.status}: ${errText.slice(0, 220)}`,
-    };
-  }
-
-  const json = (await response.json()) as {
-    candidates?: Array<{
-      content?: { parts?: Array<{ text?: string }> };
-      groundingMetadata?: { groundingChunks?: GroundingChunk[] };
-    }>;
-  };
-
-  const candidate = json.candidates?.[0];
-  const rawText = candidate?.content?.parts?.map((p) => p.text ?? '').join('\n') ?? '';
-  const groundingUrls = (candidate?.groundingMetadata?.groundingChunks ?? [])
-    .map((c) => ({
-      url: c.web?.uri ?? '',
-      title: c.web?.title ?? '',
-    }))
-    .filter((g) => g.url.startsWith('http'));
-
-  // Extract JSON block from response
-  const cleaned = rawText
-    .replace(/^```json\s*/i, '')
-    .replace(/^```\s*/i, '')
-    .replace(/```\s*$/i, '')
-    .trim();
-
-  const firstBrace = cleaned.search(/[\[{]/);
-  const lastBrace = Math.max(cleaned.lastIndexOf('}'), cleaned.lastIndexOf(']'));
-  if (firstBrace === -1 || lastBrace === -1) {
-    return {
-      ok: false,
-      code: 'PARSE_ERROR',
-      status: 502,
-      message: 'Live search completed, but structured JSON could not be parsed from the response.',
-    };
-  }
-
-  try {
-    const parsed = JSON.parse(cleaned.slice(firstBrace, lastBrace + 1)) as T;
-    return { ok: true, data: parsed, groundingUrls };
-  } catch {
-    return {
-      ok: false,
-      code: 'PARSE_ERROR',
-      status: 502,
-      message: 'Live search returned malformed JSON.',
-    };
-  }
+  return runGeminiJson<T>(prompt, apiKey, { useSearch: true });
 }

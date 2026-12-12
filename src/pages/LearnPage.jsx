@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   collection,
   addDoc,
@@ -9,11 +9,20 @@ import {
   query,
   orderBy,
   limit,
+  setDoc,
 } from "firebase/firestore";
-import { auth, db } from "../lib/firebase";
+import { db } from "../lib/firebase";
+import { apiAuthHeaders } from "../lib/apiAuth";
 import { hasValidGeminiKey, generateGeminiJson } from "../lib/gemini";
 import { useAuth } from "../context/AuthContext";
 import { relativeDate } from "../lib/stages";
+import {
+  answerTopicDoubtLocally,
+  buildStructuredStudyPlan,
+  extractSyllabusFileText,
+  generateAdaptiveSyllabusQuiz,
+  generateDailyStudySchedule,
+} from "../lib/learningEngine";
 import AppShell from "../components/AppShell";
 import { Magnetic } from "../components/Magnetic";
 
@@ -23,6 +32,16 @@ const SAMPLE_QUESTIONS = [
   "How does Zara make money if its clothes are so cheap?",
   "What to check when buying a keyboard?",
 ];
+
+const SAMPLE_SYLLABUS = `Subject: Data Structures & Algorithms
+Unit 1: Foundations & Linear Structures
+- Variables, Pointers & Memory Allocation: stack vs heap, references, time complexity basics
+- Arrays & Strings: 1D/2D arrays, indexing, sliding window, two-pointer techniques
+- Linked Lists: singly linked list, doubly linked list, cycle detection
+Unit 2: Non-Linear Structures & Algorithms
+- Stacks & Queues: monotonic stack, circular queue, expression evaluation
+- Recursion & Backtracking: call stack, base cases, subsets, N-Queens
+- Binary Trees & BST: traversals, height, lowest common ancestor`;
 
 const KNOWLEDGE_BASE = {
   "how does a tv work": {
@@ -57,7 +76,7 @@ const KNOWLEDGE_BASE = {
   },
 };
 
-function buildAnswer(question) {
+function buildFallbackAnswer(question) {
   const key = question.trim().toLowerCase().replace(/\?+$/, "");
   for (const k of Object.keys(KNOWLEDGE_BASE)) {
     if (key.includes(k.replace(/\?+$/, "")) || k.includes(key)) {
@@ -138,9 +157,22 @@ Return ONLY valid JSON with this exact shape (no markdown fences):
   return generateGeminiJson(prompt, { temperature: 0.3 });
 }
 
+async function postLearnAi(payload) {
+  try {
+    const res = await fetch("/api/learn-ai", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...(await apiAuthHeaders()) },
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) return null;
+    return await res.json();
+  } catch {
+    return null;
+  }
+}
+
 export default function LearnPage() {
   const { user, profile, saveProfile, showToast, blockedIds, blockedByIds } = useAuth();
-  const hasSyllabus = profile?.stage === "child" || profile?.stage === "student";
 
   const [tab, setTab] = useState("explore");
   const [queryText, setQueryText] = useState("");
@@ -149,22 +181,30 @@ export default function LearnPage() {
   const [searching, setSearching] = useState(false);
   const [history, setHistory] = useState([]);
 
-  // Syllabus state
+  // Syllabus & Study Plan state
   const [syllabusText, setSyllabusText] = useState("");
-  const [syllabusFile, setSyllabusFile] = useState(null);
-  const [syllabusBusy, setSyllabusBusy] = useState(false);
+  const [uploadedFileName, setUploadedFileName] = useState("");
+  const [examDate, setExamDate] = useState("");
+  const [dailyMinutes, setDailyMinutes] = useState(60);
+  const [focusNote, setFocusNote] = useState("");
+  const [buildingPlan, setBuildingPlan] = useState(false);
+  const [syllabusError, setSyllabusError] = useState("");
   const [topics, setTopics] = useState([]);
+  const [studyPlan, setStudyPlan] = useState(null);
   const [activeTopic, setActiveTopic] = useState(null);
   const [doubtText, setDoubtText] = useState("");
   const [doubtReply, setDoubtReply] = useState("");
+  const [askingDoubt, setAskingDoubt] = useState(false);
+  const [loadingLearn, setLoadingLearn] = useState(true);
 
-  // Quiz state
+  // Adaptive Quiz state
+  const [quizQuestions, setQuizQuestions] = useState([]);
+  const [generatingQuiz, setGeneratingQuiz] = useState(false);
   const [quizIdx, setQuizIdx] = useState(0);
-  const [quizScore, setQuizScore] = useState(0);
+  const [selectedOption, setSelectedOption] = useState(null);
+  const [quizAnswers, setQuizAnswers] = useState([]);
   const [quizDone, setQuizDone] = useState(false);
   const [quizHistory, setQuizHistory] = useState([]);
-  const [quizQuestions, setQuizQuestions] = useState([]);
-  const [quizLoading, setQuizLoading] = useState(false);
 
   // Create Course state
   const [courseTitle, setCourseTitle] = useState("");
@@ -179,18 +219,29 @@ export default function LearnPage() {
   useEffect(() => {
     if (!user) return;
     let active = true;
+    setLoadingLearn(true);
     (async () => {
       try {
         const [histSnap, sylSnap, quizSnap, courseSnap] = await Promise.all([
           getDocs(query(collection(db, "users", user.uid, "learnHistory"), orderBy("createdAt", "desc"), limit(10))),
           getDocs(query(collection(db, "users", user.uid, "syllabus"), orderBy("createdAt", "desc"))),
-          getDocs(query(collection(db, "users", user.uid, "quizzes"), orderBy("createdAt", "desc"), limit(5))),
+          getDocs(query(collection(db, "users", user.uid, "quizzes"), orderBy("createdAt", "desc"), limit(10))),
           getDocs(collection(db, "courses")),
         ]);
         if (!active) return;
         const hidden = new Set([...blockedIds, ...blockedByIds]);
         setHistory(histSnap.docs.map((d) => ({ id: d.id, ...d.data() })));
-        setTopics(sylSnap.docs.map((d) => ({ id: d.id, ...d.data() })));
+
+        const allSylDocs = sylSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
+        const planDoc = allSylDocs.find((d) => d.docType === "study_plan") || null;
+        const topicDocs = allSylDocs
+          .filter((d) => d.docType !== "study_plan")
+          .sort((a, b) => (a.order || 999) - (b.order || 999));
+
+        setStudyPlan(planDoc);
+        setTopics(topicDocs);
+        if (planDoc?.examDate) setExamDate(planDoc.examDate);
+        if (planDoc?.dailyMinutes) setDailyMinutes(planDoc.dailyMinutes);
         setQuizHistory(quizSnap.docs.map((d) => ({ id: d.id, ...d.data() })));
         setMyCourses(
           courseSnap.docs
@@ -203,6 +254,8 @@ export default function LearnPage() {
         );
       } catch (err) {
         console.error("Failed to load Learn data:", err);
+      } finally {
+        if (active) setLoadingLearn(false);
       }
     })();
     return () => {
@@ -216,11 +269,15 @@ export default function LearnPage() {
     setQueryText(q);
     setSearching(true);
 
-    const fallback = buildAnswer(q);
+    const fallback = buildFallbackAnswer(q);
     let ans = fallback;
 
     try {
-      const wiki = await fetchWikipediaArticle(q).catch(() => null);
+      const [wiki, aiApi] = await Promise.all([
+        fetchWikipediaArticle(q).catch(() => null),
+        postLearnAi({ action: "explore", question: q }),
+      ]);
+
       const gemini = await fetchGeminiGroundedAnswer({
         question: q,
         stage: profile?.stage,
@@ -228,7 +285,8 @@ export default function LearnPage() {
       }).catch(() => null);
 
       if (gemini) {
-        const modelLabel = gemini._model === "gemini-3.5-flash-lite" ? "Gemini 3.5 Flash Lite" : gemini._model;
+        const modelLabel =
+          gemini._model === "gemini-3.5-flash-lite" ? "Gemini 3.5 Flash Lite" : gemini._model;
         ans = {
           title: gemini.title || wiki?.title || q,
           source: wiki ? `${modelLabel} + Wikipedia (${wiki.title})` : modelLabel,
@@ -240,18 +298,19 @@ export default function LearnPage() {
           compare: fallback.compare,
           compareTable: gemini.compareTable || null,
         };
+      } else if (aiApi?.answer?.title) {
+        ans = aiApi.answer;
       } else if (wiki && wiki.extract) {
         const sentences = wiki.extract.split(/(?<=[.!?])\s+/).filter(Boolean);
         ans = {
           title: wiki.title,
           source: `Wikipedia (${wiki.title})`,
-          tier: "Tier 1 · Live Wikipedia Fallback",
+          tier: "Tier 1 · Live Wikipedia",
           url: wiki.url,
           eli5: sentences.slice(0, 2).join(" ") || wiki.extract,
           technical: wiki.extract,
           steps: sentences.slice(0, 4).map((s, idx) => `${idx + 1}. ${s}`),
-          compare:
-            "Add your VITE_GEMINI_API_KEY in .env to unlock tailored side-by-side Comparison Tables via Gemini 3.5 Flash.",
+          compare: fallback.compare,
           compareTable: null,
         };
       }
@@ -278,63 +337,164 @@ export default function LearnPage() {
     }
   };
 
+  const handleFileUpload = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const extracted = await extractSyllabusFileText(file);
+      if (!extracted.trim()) {
+        showToast(
+          "Could not extract readable text from that file. Try pasting text or a .txt/.md file.",
+          "error"
+        );
+        return;
+      }
+      setUploadedFileName(file.name);
+      setSyllabusText(extracted.slice(0, 16000));
+      showToast(`Loaded syllabus from ${file.name}`);
+    } catch (err) {
+      console.error(err);
+      showToast("Could not read syllabus file.", "error");
+    }
+  };
+
+  const persistStudyPlanDoc = async (planPayload) => {
+    if (!user) return null;
+    if (studyPlan?.id) {
+      await setDoc(doc(db, "users", user.uid, "syllabus", studyPlan.id), planPayload, { merge: true });
+      const next = { id: studyPlan.id, ...planPayload };
+      setStudyPlan(next);
+      return next;
+    }
+    const ref = await addDoc(collection(db, "users", user.uid, "syllabus"), planPayload);
+    const next = { id: ref.id, ...planPayload };
+    setStudyPlan(next);
+    return next;
+  };
+
   const handleAddSyllabus = async (e) => {
     e.preventDefault();
     if (!user) return;
-    if (!syllabusText.trim() && !syllabusFile) {
-      showToast("Paste syllabus topics or choose a syllabus file.", "error");
+    const rawText = syllabusText.trim();
+    if (!rawText) {
+      setSyllabusError("Paste your syllabus or upload a syllabus file first.");
+      showToast("Paste or upload your syllabus first.", "error");
       return;
     }
-    setSyllabusBusy(true);
+
+    setBuildingPlan(true);
+    setSyllabusError("");
     try {
-      let text = syllabusText.trim();
-      let filePayload;
-      if (syllabusFile) {
-        if (syllabusFile.size > 6_000_000) throw new Error("Keep the syllabus file smaller than 6 MB.");
-        const dataUrl = await new Promise((resolve, reject) => {
-          const reader = new FileReader();
-          reader.onload = () => resolve(String(reader.result || ""));
-          reader.onerror = reject;
-          reader.readAsDataURL(syllabusFile);
-        });
-        filePayload = { dataUrl, mimeType: syllabusFile.type || "application/octet-stream", name: syllabusFile.name };
-        if (syllabusFile.type.startsWith("text/")) {
-          text = await syllabusFile.text();
-          filePayload = undefined;
-        }
-      }
-      const token = await auth.currentUser?.getIdToken();
-      const response = await fetch("/api/generate-syllabus-plan", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ text: text.slice(0, 30_000), file: filePayload }),
+      const aiData = await postLearnAi({
+        action: "parse-syllabus",
+        syllabusText: rawText,
+        examDate,
+        dailyMinutes,
+        stage: profile?.stage || "student",
+        focusNote,
       });
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(data.message || data.error || "Could not generate a study plan.");
-      const created = [];
-      for (const topic of data.plan?.topics || []) {
-        const item = {
-          title: topic.title,
-          description: topic.description || "",
-          prerequisites: topic.prerequisites || [],
-          successCheck: topic.successCheck || "Explain the concept and complete one practice problem.",
-          status: "Not Started",
-          minutes: topic.minutes || 25,
-          createdAt: new Date().toISOString(),
-        };
-        const ref = await addDoc(collection(db, "users", user.uid, "syllabus"), item);
-        created.push({ id: ref.id, ...item });
+
+      const structured =
+        aiData && Array.isArray(aiData.topics) && aiData.topics.length > 0
+          ? aiData
+          : buildStructuredStudyPlan({
+              syllabusText: rawText,
+              examDate,
+              dailyMinutes,
+              stage: profile?.stage || "student",
+            });
+
+      if (!structured.topics.length) {
+        setSyllabusError("Could not identify topics from that text. Try listing units/topics on separate lines.");
+        return;
       }
-      setTopics((prev) => [...created, ...prev]);
+
+      const now = new Date().toISOString();
+      const createdTopics = [];
+      for (const item of structured.topics.slice(0, 40)) {
+        const topicDoc = {
+          docType: "topic",
+          order: item.order || createdTopics.length + 1,
+          subject: String(item.subject || "Core Syllabus"),
+          chapter: String(item.chapter || "Unit 1"),
+          title: String(item.title || "").trim(),
+          subtopics: Array.isArray(item.subtopics) ? item.subtopics.slice(0, 15) : [],
+          prerequisites: Array.isArray(item.prerequisites) ? item.prerequisites.slice(0, 8) : [],
+          difficulty: ["Easy", "Medium", "Hard"].includes(item.difficulty) ? item.difficulty : "Medium",
+          estimatedMinutes: Number(item.estimatedMinutes) || 45,
+          status: "Not Started",
+          needsRevision: false,
+          incorrectCount: 0,
+          weakScore: 0,
+          lessonSummary: String(item.lessonSummary || ""),
+          keyPoints: Array.isArray(item.keyPoints) ? item.keyPoints.slice(0, 8) : [],
+          analogy: String(item.analogy || ""),
+          recommendedCourses: Array.isArray(item.recommendedCourses) ? item.recommendedCourses.slice(0, 3) : [],
+          recommendedVideos: Array.isArray(item.recommendedVideos) ? item.recommendedVideos.slice(0, 3) : [],
+          createdAt: now,
+        };
+        const ref = await addDoc(collection(db, "users", user.uid, "syllabus"), topicDoc);
+        createdTopics.push({ id: ref.id, ...topicDoc });
+      }
+
+      const mergedTopics = [...createdTopics, ...topics].sort((a, b) => (a.order || 999) - (b.order || 999));
+      const computedDailyPlan =
+        Array.isArray(structured.dailyPlan) && structured.dailyPlan.length > 0 && topics.length === 0
+          ? structured.dailyPlan.map((d, dIdx) => ({
+              ...d,
+              tasks: (d.tasks || []).map((task, tIdx) => ({
+                ...task,
+                id: task.id || `day-${dIdx + 1}-t-${tIdx + 1}`,
+                done: Boolean(task.done),
+              })),
+            }))
+          : generateDailyStudySchedule(mergedTopics, { examDate, dailyMinutes });
+
+      const planPayload = {
+        docType: "study_plan",
+        roadmapSummary:
+          structured.roadmapSummary ||
+          `Study roadmap for ${mergedTopics.length} topics (${dailyMinutes} min/day).`,
+        examDate: examDate || "",
+        dailyMinutes: Number(dailyMinutes) || 60,
+        subjects: Array.isArray(structured.subjects) ? structured.subjects : [],
+        dailyPlan: computedDailyPlan,
+        createdAt: studyPlan?.createdAt || now,
+        updatedAt: now,
+      };
+
+      await persistStudyPlanDoc(planPayload);
+      setTopics(mergedTopics);
+      setActiveTopic(createdTopics[0] || null);
       setSyllabusText("");
-      setSyllabusFile(null);
-      showToast(`Gemini made a study plan with ${created.length} ${created.length === 1 ? "topic" : "topics"}.`);
+      setUploadedFileName("");
+      showToast(
+        `Built study plan: ${createdTopics.length} topics & ${computedDailyPlan.length} daily sessions!`
+      );
     } catch (err) {
       console.error(err);
-      showToast(err.message || "Could not generate the study plan.", "error");
+      setSyllabusError("Could not build or save your study plan. Please try again.");
+      showToast("Could not save syllabus study plan.", "error");
     } finally {
-      setSyllabusBusy(false);
+      setBuildingPlan(false);
     }
+  };
+
+  const regenerateSchedule = async (updatedTopics = topics) => {
+    if (!user || updatedTopics.length === 0) return;
+    const nextDailyPlan = generateDailyStudySchedule(updatedTopics, { examDate, dailyMinutes });
+    await persistStudyPlanDoc({
+      docType: "study_plan",
+      roadmapSummary:
+        studyPlan?.roadmapSummary ||
+        `Updated study roadmap for ${updatedTopics.length} topics (${dailyMinutes} min/day).`,
+      examDate: examDate || "",
+      dailyMinutes: Number(dailyMinutes) || 60,
+      subjects: studyPlan?.subjects || [],
+      dailyPlan: nextDailyPlan,
+      createdAt: studyPlan?.createdAt || new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    });
   };
 
   const cycleTopicStatus = async (topic) => {
@@ -342,14 +502,66 @@ export default function LearnPage() {
     const order = ["Not Started", "In Progress", "Done"];
     const nextStatus = order[(order.indexOf(topic.status) + 1) % order.length];
     try {
-      await updateDoc(doc(db, "users", user.uid, "syllabus", topic.id), { status: nextStatus });
-      setTopics((prev) => prev.map((t) => (t.id === topic.id ? { ...t, status: nextStatus } : t)));
+      const patch = {
+        status: nextStatus,
+        needsRevision: nextStatus === "Done" ? false : topic.needsRevision,
+      };
+      await updateDoc(doc(db, "users", user.uid, "syllabus", topic.id), patch);
+      const nextTopics = topics.map((t) => (t.id === topic.id ? { ...t, ...patch } : t));
+      setTopics(nextTopics);
+      if (activeTopic?.id === topic.id) setActiveTopic({ ...activeTopic, ...patch });
       if (nextStatus === "Done") {
         await saveProfile({ xp: (profile?.xp || 0) + 20 }).catch(() => {});
         showToast("Topic completed! +20 XP");
       }
+      await regenerateSchedule(nextTopics);
     } catch {
       showToast("Could not update topic.", "error");
+    }
+  };
+
+  const cycleTopicDifficulty = async (topic) => {
+    if (!user) return;
+    const order = ["Easy", "Medium", "Hard"];
+    const nextDifficulty = order[(order.indexOf(topic.difficulty || "Medium") + 1) % order.length];
+    try {
+      await updateDoc(doc(db, "users", user.uid, "syllabus", topic.id), { difficulty: nextDifficulty });
+      const nextTopics = topics.map((t) =>
+        t.id === topic.id ? { ...t, difficulty: nextDifficulty } : t
+      );
+      setTopics(nextTopics);
+      if (activeTopic?.id === topic.id) {
+        setActiveTopic({ ...activeTopic, difficulty: nextDifficulty });
+      }
+      await regenerateSchedule(nextTopics);
+      showToast(`Marked "${topic.title}" as ${nextDifficulty}. Study plan & quiz targeting updated.`);
+    } catch {
+      showToast("Could not update difficulty.", "error");
+    }
+  };
+
+  const toggleDailyTask = async (dayNumber, taskId) => {
+    if (!user || !studyPlan) return;
+    let xpEarned = 0;
+    const nextDailyPlan = (studyPlan.dailyPlan || []).map((day) => {
+      if (day.day !== dayNumber) return day;
+      return {
+        ...day,
+        tasks: (day.tasks || []).map((task) => {
+          if (task.id !== taskId) return task;
+          if (!task.done) xpEarned = 10;
+          return { ...task, done: !task.done };
+        }),
+      };
+    });
+    try {
+      await persistStudyPlanDoc({ ...studyPlan, dailyPlan: nextDailyPlan, updatedAt: new Date().toISOString() });
+      if (xpEarned > 0) {
+        await saveProfile({ xp: (profile?.xp || 0) + xpEarned }).catch(() => {});
+        showToast("Daily task completed! +10 XP");
+      }
+    } catch {
+      showToast("Could not update task.", "error");
     }
   };
 
@@ -357,66 +569,167 @@ export default function LearnPage() {
     if (!user) return;
     try {
       await deleteDoc(doc(db, "users", user.uid, "syllabus", id));
-      setTopics((prev) => prev.filter((t) => t.id !== id));
+      const nextTopics = topics.filter((t) => t.id !== id);
+      setTopics(nextTopics);
       if (activeTopic?.id === id) setActiveTopic(null);
+      if (nextTopics.length > 0) {
+        await regenerateSchedule(nextTopics);
+      } else if (studyPlan?.id) {
+        await deleteDoc(doc(db, "users", user.uid, "syllabus", studyPlan.id));
+        setStudyPlan(null);
+      }
     } catch {
       showToast("Could not remove topic.", "error");
     }
   };
 
-  const generateSyllabusQuiz = async () => {
-    if (!topics.length || !auth.currentUser) return;
-    setQuizLoading(true);
-    try {
-      const token = await auth.currentUser.getIdToken();
-      const response = await fetch("/api/generate-syllabus-quiz", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ topics: topics.map(({ title, description }) => ({ title, description })) }),
-      });
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(data.message || data.error || "Could not generate the quiz.");
-      setQuizQuestions(data.quiz?.questions || []);
-      setQuizIdx(0);
-      setQuizScore(0);
-      setQuizDone(false);
-      showToast("Gemini made a quiz from your Syllabus.");
-    } catch (err) {
-      showToast(err.message || "Could not generate the quiz.", "error");
-    } finally {
-      setQuizLoading(false);
-    }
+  const handleAskDoubt = async (e) => {
+    e.preventDefault();
+    if (!doubtText.trim() || !activeTopic) return;
+    const q = doubtText.trim();
+    setAskingDoubt(true);
+    const aiRes = await postLearnAi({ action: "topic-doubt", topic: activeTopic, question: q });
+    setDoubtReply(aiRes?.answer || answerTopicDoubtLocally(activeTopic, q));
+    setDoubtText("");
+    setAskingDoubt(false);
   };
 
-  const handleAnswerQuiz = async (optionIdx) => {
-    const q = quizQuestions[quizIdx];
-    if (!q) return;
-    const correct = optionIdx === q.answer;
-    const nextScore = correct ? quizScore + 1 : quizScore;
-    setQuizScore(nextScore);
-
-    if (correct && user) {
-      const nextSkills = Array.from(new Set([...(profile?.skills || []), q.skill || q.topic]));
-      await saveProfile({ skills: nextSkills, xp: (profile?.xp || 0) + 10 }).catch(() => {});
-      showToast(`Correct! ${q.skill || q.topic} added to Skills. +10 XP`);
+  const startAdaptiveQuiz = async () => {
+    if (topics.length === 0) {
+      showToast("Add or upload your syllabus first so quizzes come from your syllabus.", "error");
+      return;
     }
+    setGeneratingQuiz(true);
+    setQuizDone(false);
+    setQuizIdx(0);
+    setSelectedOption(null);
+    setQuizAnswers([]);
+
+    const aiRes = await postLearnAi({
+      action: "generate-quiz",
+      topics: topics.map((t) => ({
+        id: t.id,
+        title: t.title,
+        subject: t.subject,
+        chapter: t.chapter,
+        subtopics: t.subtopics,
+        difficulty: t.difficulty,
+        status: t.status,
+        needsRevision: Boolean(t.needsRevision),
+        incorrectCount: t.incorrectCount || 0,
+      })),
+      quizHistory: quizHistory.slice(0, 5),
+      count: Math.min(8, Math.max(4, topics.length)),
+    });
+
+    const questions =
+      aiRes && Array.isArray(aiRes.questions) && aiRes.questions.length > 0
+        ? aiRes.questions
+        : generateAdaptiveSyllabusQuiz(topics, quizHistory, Math.min(6, Math.max(4, topics.length)));
+
+    setQuizQuestions(questions);
+    setGeneratingQuiz(false);
+  };
+
+  const handleSelectOption = (optionIdx) => {
+    if (selectedOption !== null) return;
+    setSelectedOption(optionIdx);
+  };
+
+  const handleNextQuizStep = async () => {
+    const q = quizQuestions[quizIdx];
+    if (!q || selectedOption === null) return;
+    const isCorrect = selectedOption === q.correctIndex;
+    const nextAnswers = [
+      ...quizAnswers,
+      {
+        question: q.question,
+        topicId: q.topicId,
+        topicTitle: q.topicTitle,
+        difficulty: q.difficulty,
+        selectedOption,
+        correctIndex: q.correctIndex,
+        options: q.options,
+        isCorrect,
+        explanation: q.explanation,
+      },
+    ];
+    setQuizAnswers(nextAnswers);
+    setSelectedOption(null);
 
     if (quizIdx + 1 < quizQuestions.length) {
       setQuizIdx(quizIdx + 1);
-    } else {
-      setQuizDone(true);
-      if (user) {
-        try {
-          const entry = {
-            score: nextScore,
-            total: quizQuestions.length,
-            createdAt: new Date().toISOString(),
-          };
-          const ref = await addDoc(collection(db, "users", user.uid, "quizzes"), entry);
-          setQuizHistory((prev) => [{ id: ref.id, ...entry }, ...prev].slice(0, 5));
+      return;
+    }
 
-          showToast(`Quiz finished: ${nextScore}/${quizQuestions.length}.`);
-        } catch {}
+    setQuizDone(true);
+    const totalScore = nextAnswers.filter((a) => a.isCorrect).length;
+    const missedTopicNames = Array.from(
+      new Set(nextAnswers.filter((a) => !a.isCorrect).map((a) => a.topicTitle))
+    );
+    const masteredTopicNames = Array.from(
+      new Set(
+        nextAnswers
+          .filter((a) => a.isCorrect && !missedTopicNames.includes(a.topicTitle))
+          .map((a) => a.topicTitle)
+      )
+    );
+
+    if (user) {
+      try {
+        const entry = {
+          score: totalScore,
+          total: nextAnswers.length,
+          missedTopics: missedTopicNames,
+          testedTopics: Array.from(new Set(nextAnswers.map((a) => a.topicTitle))),
+          createdAt: new Date().toISOString(),
+        };
+        const ref = await addDoc(collection(db, "users", user.uid, "quizzes"), entry);
+        setQuizHistory((prev) => [{ id: ref.id, ...entry }, ...prev].slice(0, 10));
+
+        const updatedTopics = await Promise.all(
+          topics.map(async (t) => {
+            const wasMissed = missedTopicNames.includes(t.title);
+            const wasMastered = masteredTopicNames.includes(t.title);
+            if (!wasMissed && !wasMastered) return t;
+            const patch = wasMissed
+              ? {
+                  needsRevision: true,
+                  incorrectCount: (t.incorrectCount || 0) + 1,
+                  weakScore: (t.weakScore || 0) + 1,
+                  lastReviewedAt: new Date().toISOString(),
+                }
+              : {
+                  needsRevision: false,
+                  weakScore: Math.max(0, (t.weakScore || 0) - 1),
+                  lastReviewedAt: new Date().toISOString(),
+                };
+            await updateDoc(doc(db, "users", user.uid, "syllabus", t.id), patch).catch(() => {});
+            return { ...t, ...patch };
+          })
+        );
+
+        setTopics(updatedTopics);
+        await regenerateSchedule(updatedTopics);
+
+        const currentSkills = (profile?.skills || []).slice();
+        if (totalScore >= Math.ceil(nextAnswers.length / 2)) {
+          masteredTopicNames.slice(0, 3).forEach((s) => {
+            if (!currentSkills.includes(s)) currentSkills.push(s);
+          });
+        }
+        await saveProfile({
+          xp: (profile?.xp || 0) + totalScore * 15 + 10,
+          skills: currentSkills,
+        }).catch(() => {});
+
+        showToast(
+          missedTopicNames.length > 0
+            ? `Quiz complete (${totalScore}/${nextAnswers.length}). Weak topics added back to your study plan!`
+            : `Great score (${totalScore}/${nextAnswers.length})! +${totalScore * 15 + 10} XP`
+        );
+      } catch (err) {
+        console.error("Failed to save quiz results:", err);
       }
     }
   };
@@ -434,8 +747,16 @@ export default function LearnPage() {
         category: courseCategory,
         description: courseDesc.trim(),
         level: courseLevel,
-        learningOutcomes: courseOutcomes.split(/\n|,/).map((item) => item.trim()).filter(Boolean).slice(0, 12),
-        prerequisites: coursePrerequisites.split(/\n|,/).map((item) => item.trim()).filter(Boolean).slice(0, 12),
+        learningOutcomes: courseOutcomes
+          .split(/\n|,/)
+          .map((item) => item.trim())
+          .filter(Boolean)
+          .slice(0, 12),
+        prerequisites: coursePrerequisites
+          .split(/\n|,/)
+          .map((item) => item.trim())
+          .filter(Boolean)
+          .slice(0, 12),
         creatorId: user.uid,
         creatorName: profile?.displayName || "Creator",
         status: "pending_verification",
@@ -445,6 +766,8 @@ export default function LearnPage() {
       setMyCourses((prev) => [{ id: ref.id, ...payload }, ...prev]);
       setCourseTitle("");
       setCourseDesc("");
+      setCourseOutcomes("");
+      setCoursePrerequisites("");
       showToast("Course submitted! It must be verified before publishing.");
     } catch (err) {
       console.error(err);
@@ -454,37 +777,60 @@ export default function LearnPage() {
     }
   };
 
+  const groupedSyllabus = useMemo(() => {
+    const groups = new Map();
+    for (const t of topics) {
+      const subj = t.subject || "Core Syllabus";
+      if (!groups.has(subj)) groups.set(subj, []);
+      groups.get(subj).push(t);
+    }
+    return Array.from(groups.entries());
+  }, [topics]);
+
+  const planStats = useMemo(() => {
+    const doneTopics = topics.filter((t) => t.status === "Done").length;
+    const weakCount = topics.filter((t) => t.needsRevision || (t.weakScore || 0) > 0).length;
+    const allTasks = (studyPlan?.dailyPlan || []).flatMap((d) => d.tasks || []);
+    const doneTasks = allTasks.filter((t) => t.done).length;
+    return {
+      totalTopics: topics.length,
+      doneTopics,
+      weakCount,
+      totalTasks: allTasks.length,
+      doneTasks,
+      pct: topics.length ? Math.round((doneTopics / topics.length) * 100) : 0,
+    };
+  }, [topics, studyPlan]);
+
   return (
     <AppShell
       active="learn"
       headerTitle="Learn"
-      headerSubtitle="Verified answers, syllabus plans, and practice quizzes"
+      headerSubtitle="AI syllabus study plans, courses & videos, and adaptive quizzes"
     >
       {/* Tabs */}
       <div className="flex flex-wrap gap-sm border-b cm-border pb-md">
         {[
-          { id: "explore", label: "Explore", icon: "search", show: true },
-          { id: "syllabus", label: "Syllabus", icon: "menu_book", show: hasSyllabus },
-          { id: "quiz", label: "Quizzes", icon: "quiz", show: hasSyllabus },
-          { id: "courses", label: "Courses", icon: "library_books", show: true },
-          { id: "create-course", label: "Create Course", icon: "add_circle", show: true },
-        ]
-          .filter((t) => t.show)
-          .map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              onClick={() => setTab(t.id)}
-              className={`cm-btn !min-h-[44px] !py-sm !px-lg ${
-                tab === t.id ? "cm-btn-primary" : "cm-btn-secondary"
-              }`}
-            >
-              <span className="material-symbols-outlined text-headline-md" aria-hidden="true">
-                {t.icon}
-              </span>
-              <span>{t.label}</span>
-            </button>
-          ))}
+          { id: "explore", label: "Explore", icon: "search" },
+          { id: "syllabus", label: `Syllabus (${topics.length})`, icon: "menu_book" },
+          { id: "quiz", label: "Quizzes", icon: "quiz" },
+          { id: "courses", label: "Courses", icon: "library_books" },
+          { id: "create-course", label: "Create Course", icon: "add_circle" },
+        ].map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            onClick={() => setTab(t.id)}
+            className={`cm-btn !min-h-[44px] !py-sm !px-lg ${
+              tab === t.id ? "cm-btn-primary" : "cm-btn-secondary"
+            }`}
+          >
+            <span className="material-symbols-outlined text-headline-md" aria-hidden="true">
+              {t.icon}
+            </span>
+            <span>{t.label}</span>
+          </button>
+        ))}
       </div>
 
       {tab === "explore" && (
@@ -497,7 +843,7 @@ export default function LearnPage() {
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
-                  handleExplore();
+                  void handleExplore();
                 }}
                 className="flex flex-col sm:flex-row gap-sm"
               >
@@ -520,7 +866,7 @@ export default function LearnPage() {
                   <button
                     key={q}
                     type="button"
-                    onClick={() => handleExplore(q)}
+                    onClick={() => void handleExplore(q)}
                     className="cm-pill hover:[border-color:var(--primary)] cursor-pointer text-left"
                   >
                     <span className="font-label text-label-sm cm-text">{q}</span>
@@ -569,11 +915,13 @@ export default function LearnPage() {
                 <div className="font-body text-body-lg cm-text leading-relaxed">
                   {format === "steps" ? (
                     <ul className="flex flex-col gap-sm">
-                      {currentAnswer.steps.map((s) => (
+                      {(currentAnswer.steps || []).map((s) => (
                         <li key={s}>{s}</li>
                       ))}
                     </ul>
-                  ) : format === "compare" && currentAnswer.compareTable?.headers && currentAnswer.compareTable?.rows ? (
+                  ) : format === "compare" &&
+                    currentAnswer.compareTable?.headers &&
+                    currentAnswer.compareTable?.rows ? (
                     <div className="overflow-x-auto border cm-border rounded-md">
                       <table className="w-full text-left border-collapse">
                         <thead className="cm-surface-2 border-b cm-border">
@@ -637,7 +985,7 @@ export default function LearnPage() {
                   <li key={item.id}>
                     <button
                       type="button"
-                      onClick={() => handleExplore(item.question)}
+                      onClick={() => void handleExplore(item.question)}
                       className="w-full text-left p-md rounded-sm cm-surface-2 border cm-border hover:[border-color:var(--primary)]"
                     >
                       <p className="font-label text-label-md cm-text truncate">{item.question}</p>
@@ -656,82 +1004,308 @@ export default function LearnPage() {
       {tab === "syllabus" && (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-2xl items-start">
           <div className="lg:col-span-2 flex flex-col gap-2xl">
-            <section className="cm-card p-2xl flex flex-col gap-md">
-              <h2 className="font-headline text-headline-md font-bold cm-text">Add your syllabus</h2>
-              <p className="font-body text-body-md cm-muted">
-                Upload a PDF/text syllabus or paste its topics. Gemini will read it, split it into a complete study plan, add prerequisites, and give each topic a clear completion check.
-              </p>
+            <section className="cm-card cm-shadow-1 p-2xl flex flex-col gap-md">
+              <div className="flex flex-wrap items-center justify-between gap-sm">
+                <div>
+                  <h2 className="font-headline text-headline-md font-bold cm-text">
+                    Upload or paste your syllabus
+                  </h2>
+                  <p className="font-body text-body-md cm-muted">
+                    CareerMitra identifies subjects, chapters, topics, and subtopics to build a daily study plan with courses and concept videos.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSyllabusText(SAMPLE_SYLLABUS)}
+                  className="cm-pill cursor-pointer hover:[border-color:var(--primary)] font-label text-label-sm cm-text"
+                >
+                  Load example syllabus
+                </button>
+              </div>
+
               <form onSubmit={handleAddSyllabus} className="flex flex-col gap-md">
+                <div className="flex flex-wrap items-center gap-sm">
+                  <label className="cm-btn cm-btn-secondary !min-h-[40px] !py-xs !px-md cursor-pointer">
+                    <span className="material-symbols-outlined text-headline-sm" aria-hidden="true">
+                      upload_file
+                    </span>
+                    <span>Upload syllabus (.txt, .md, .pdf)</span>
+                    <input
+                      type="file"
+                      accept=".txt,.md,.csv,.json,.pdf"
+                      className="hidden"
+                      onChange={handleFileUpload}
+                    />
+                  </label>
+                  {uploadedFileName && (
+                    <span className="cm-pill font-label text-label-sm cm-text">
+                      Loaded: {uploadedFileName}
+                    </span>
+                  )}
+                </div>
+
                 <textarea
-                  rows={3}
+                  rows={6}
                   className="cm-input"
-                  placeholder="Thermodynamics&#10;Electrostatics&#10;Organic Chemistry Basics"
+                  placeholder={"Subject: Computer Science\nUnit 1: Arrays & Pointers\n- Arrays: indexing, traversal, two-pointer problems\n- Linked Lists: singly linked list, cycle detection"}
                   value={syllabusText}
                   onChange={(e) => setSyllabusText(e.target.value)}
                 />
-                <label className="cm-label" htmlFor="syllabus-file">Or upload syllabus file (PDF, TXT, MD)</label>
-                <input id="syllabus-file" type="file" accept=".pdf,.txt,.md,.csv,text/plain,application/pdf" onChange={(e) => setSyllabusFile(e.target.files?.[0] || null)} className="cm-input" />
-                {syllabusFile && <p className="font-body text-body-sm cm-muted">Selected: {syllabusFile.name}</p>}
-                <button type="submit" disabled={syllabusBusy} className="cm-btn cm-btn-primary self-start">
-                  {syllabusBusy ? "Making study plan…" : "Make study plan"}
-                </button>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-md">
+                  <div>
+                    <label className="cm-label" htmlFor="syl-exam-date">
+                      Exam / target date (optional)
+                    </label>
+                    <input
+                      id="syl-exam-date"
+                      type="date"
+                      className="cm-input"
+                      value={examDate}
+                      onChange={(e) => setExamDate(e.target.value)}
+                    />
+                  </div>
+                  <div>
+                    <label className="cm-label" htmlFor="syl-daily-mins">
+                      Available time / day
+                    </label>
+                    <select
+                      id="syl-daily-mins"
+                      className="cm-input"
+                      value={dailyMinutes}
+                      onChange={(e) => setDailyMinutes(Number(e.target.value))}
+                    >
+                      <option value={30}>30 mins / day</option>
+                      <option value={45}>45 mins / day</option>
+                      <option value={60}>1 hour / day</option>
+                      <option value={90}>1.5 hours / day</option>
+                      <option value={120}>2 hours / day</option>
+                      <option value={180}>3 hours / day</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="cm-label" htmlFor="syl-focus">
+                      Focus / weak area note
+                    </label>
+                    <input
+                      id="syl-focus"
+                      type="text"
+                      className="cm-input"
+                      placeholder="e.g. Recursion feels tough"
+                      value={focusNote}
+                      onChange={(e) => setFocusNote(e.target.value)}
+                    />
+                  </div>
+                </div>
+
+                {syllabusError && (
+                  <p className="font-body text-body-md cm-danger-ink">{syllabusError}</p>
+                )}
+
+                <div className="flex flex-wrap items-center gap-sm">
+                  <button type="submit" disabled={buildingPlan} className="cm-btn cm-btn-primary">
+                    {buildingPlan ? "Analyzing syllabus & building plan…" : "Generate study plan"}
+                  </button>
+                  {topics.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setTab("quiz")}
+                      className="cm-btn cm-btn-secondary"
+                    >
+                      Take syllabus quiz →
+                    </button>
+                  )}
+                </div>
               </form>
             </section>
 
+            {loadingLearn ? (
+              <div className="cm-card p-2xl">
+                <p className="font-body text-body-md cm-muted">Loading your syllabus & study plan…</p>
+              </div>
+            ) : studyPlan && (studyPlan.dailyPlan || []).length > 0 ? (
+              <section className="cm-card p-2xl flex flex-col gap-lg">
+                <div className="flex flex-wrap items-start justify-between gap-md">
+                  <div>
+                    <h2 className="font-headline text-headline-md font-bold cm-text">
+                      Daily Study Roadmap
+                    </h2>
+                    <p className="font-body text-body-md cm-muted mt-xs">
+                      {studyPlan.roadmapSummary}
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap gap-sm">
+                    <span className="cm-pill font-mono text-label-sm cm-text">
+                      {planStats.doneTopics}/{planStats.totalTopics} topics ({planStats.pct}%)
+                    </span>
+                    <span className="cm-pill font-mono text-label-sm cm-text">
+                      {planStats.doneTasks}/{planStats.totalTasks} daily tasks
+                    </span>
+                    {planStats.weakCount > 0 && (
+                      <span className="cm-pill font-label text-label-sm cm-warning-ink">
+                        {planStats.weakCount} to revisit
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                <div className="w-full h-2.5 rounded-full cm-surface-2 overflow-hidden">
+                  <div
+                    className="h-full rounded-full cm-primary transition-all duration-300"
+                    style={{ width: `${planStats.pct}%` }}
+                  />
+                </div>
+
+                <div className="flex flex-col gap-md">
+                  {(studyPlan.dailyPlan || []).map((day) => (
+                    <div key={day.day} className="p-lg rounded-sm cm-surface-2 border cm-border flex flex-col gap-sm">
+                      <div className="flex flex-wrap items-center justify-between gap-sm">
+                        <h3 className="font-headline text-headline-sm font-bold cm-text">
+                          Day {day.day} {day.date ? `· ${day.date}` : ""}
+                        </h3>
+                        <span className="font-label text-label-sm cm-muted">
+                          ~{day.totalMinutes || 45} mins
+                        </span>
+                      </div>
+                      <ul className="flex flex-col gap-xs">
+                        {(day.tasks || []).map((task) => (
+                          <li key={task.id} className="flex items-start gap-sm">
+                            <input
+                              type="checkbox"
+                              checked={Boolean(task.done)}
+                              onChange={() => void toggleDailyTask(day.day, task.id)}
+                              className="mt-1 w-4 h-4 accent-cm-primary cursor-pointer"
+                              aria-label={task.taskTitle}
+                            />
+                            <div className="min-w-0 flex-1">
+                              <span
+                                className={`font-body text-body-md ${
+                                  task.done ? "line-through cm-muted" : "cm-text"
+                                }`}
+                              >
+                                {task.taskTitle}
+                              </span>
+                              <div className="flex flex-wrap gap-xs mt-0.5">
+                                <span className="font-label text-label-sm cm-muted">
+                                  {task.subject} · {task.minutes} min
+                                </span>
+                                {task.isRevision && (
+                                  <span className="cm-pill !py-0 !px-xs font-label text-label-sm cm-warning-ink">
+                                    Revisit weak area
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            ) : null}
+
             <section className="flex flex-col gap-md">
               <h2 className="font-headline text-headline-md font-bold cm-text">
-                Your topics ({topics.length})
+                Syllabus Topics &amp; Subtopics ({topics.length})
               </h2>
               {topics.length === 0 ? (
                 <div className="cm-card p-2xl">
                   <p className="font-body text-body-md cm-muted">
-                    No syllabus topics added yet.
+                    No syllabus topics added yet. Upload or paste your syllabus above to generate a structured roadmap, course picks, and concept videos.
                   </p>
                 </div>
               ) : (
-                <div className="flex flex-col gap-sm">
-                  {topics.map((topic) => (
-                    <div
-                      key={topic.id}
-                      className="cm-card p-lg flex flex-wrap items-center justify-between gap-md"
-                    >
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setActiveTopic(topic);
-                          setDoubtReply("");
-                        }}
-                        className="text-left min-w-0 flex-1"
-                      >
-                        <p className="font-headline text-headline-sm font-bold cm-text">
-                          {topic.title}
-                        </p>
-                        <p className="font-body text-body-md cm-muted">
-                          Est. {topic.minutes || 25} mins · {topic.status} · Tap to open lesson
-                        </p>
-                        {topic.description && <p className="font-body text-body-sm cm-muted mt-xs">{topic.description}</p>}
-                        {topic.successCheck && <p className="font-body text-body-sm cm-muted mt-xs"><strong className="cm-text">Done when:</strong> {topic.successCheck}</p>}
-                      </button>
+                <div className="flex flex-col gap-lg">
+                  {groupedSyllabus.map(([subjectName, subjectTopics]) => (
+                    <div key={subjectName} className="flex flex-col gap-sm">
+                      <h3 className="font-label text-label-lg uppercase tracking-wider cm-muted">
+                        {subjectName} ({subjectTopics.length})
+                      </h3>
+                      {subjectTopics.map((topic) => (
+                        <div
+                          key={topic.id}
+                          className={`cm-card p-lg flex flex-col gap-sm border ${
+                            activeTopic?.id === topic.id
+                              ? "border-[color:var(--primary)]"
+                              : "cm-border"
+                          }`}
+                        >
+                          <div className="flex flex-wrap items-start justify-between gap-md">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setActiveTopic(topic);
+                                setDoubtReply("");
+                              }}
+                              className="text-left min-w-0 flex-1"
+                            >
+                              <div className="flex flex-wrap items-center gap-xs mb-xs">
+                                {topic.chapter && (
+                                  <span className="font-label text-label-sm cm-muted">
+                                    {topic.chapter}
+                                  </span>
+                                )}
+                                {topic.needsRevision && (
+                                  <span className="cm-pill !py-0 !px-sm font-label text-label-sm cm-warning-ink">
+                                    Needs revision
+                                  </span>
+                                )}
+                              </div>
+                              <p className="font-headline text-headline-sm font-bold cm-text">
+                                {topic.title}
+                              </p>
+                              <p className="font-body text-body-md cm-muted">
+                                Est. {topic.estimatedMinutes || topic.minutes || 45} mins · Click for lesson, courses &amp; videos
+                              </p>
+                            </button>
 
-                      <div className="flex items-center gap-sm">
-                        <button
-                          type="button"
-                          onClick={() => cycleTopicStatus(topic)}
-                          className="cm-pill cursor-pointer hover:[border-color:var(--primary)]"
-                        >
-                          <span className="font-label text-label-sm">{topic.status}</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteTopic(topic.id)}
-                          aria-label={`Remove ${topic.title}`}
-                          className="cm-muted hover:[color:var(--danger)] p-xs"
-                        >
-                          <span className="material-symbols-outlined text-headline-md" aria-hidden="true">
-                            delete
-                          </span>
-                        </button>
-                      </div>
+                            <div className="flex flex-wrap items-center gap-xs">
+                              <button
+                                type="button"
+                                onClick={() => void cycleTopicDifficulty(topic)}
+                                title="Click to change difficulty"
+                                className="cm-pill cursor-pointer hover:[border-color:var(--primary)]"
+                              >
+                                <span className="font-label text-label-sm">
+                                  {topic.difficulty || "Medium"}
+                                </span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => void cycleTopicStatus(topic)}
+                                title="Click to update progress status"
+                                className="cm-pill cursor-pointer hover:[border-color:var(--primary)]"
+                              >
+                                <span className="font-label text-label-sm">{topic.status}</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => void handleDeleteTopic(topic.id)}
+                                aria-label={`Remove ${topic.title}`}
+                                className="cm-muted hover:[color:var(--danger)] p-xs"
+                              >
+                                <span className="material-symbols-outlined text-headline-md" aria-hidden="true">
+                                  delete
+                                </span>
+                              </button>
+                            </div>
+                          </div>
+
+                          {Array.isArray(topic.subtopics) && topic.subtopics.length > 0 && (
+                            <div className="flex flex-wrap gap-xs pt-xs border-t cm-border">
+                              {topic.subtopics.map((sub) => (
+                                <span
+                                  key={sub}
+                                  className="px-sm py-0.5 rounded-sm cm-surface-2 border cm-border font-label text-label-sm cm-muted"
+                                >
+                                  {sub}
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      ))}
                     </div>
                   ))}
                 </div>
@@ -739,27 +1313,104 @@ export default function LearnPage() {
             </section>
           </div>
 
-          <aside className="cm-card p-2xl flex flex-col gap-md">
+          <aside className="cm-card p-2xl flex flex-col gap-lg sticky top-24">
             <h2 className="font-headline text-headline-md font-bold cm-text">
-              {activeTopic ? activeTopic.title : "Lesson & Doubts"}
+              {activeTopic ? activeTopic.title : "Topic Guide, Courses & Videos"}
             </h2>
             {activeTopic ? (
               <>
-                <p className="font-body text-body-md cm-muted">
-                  Focus on the core definition, one solved example, and 2 practice questions for{" "}
-                  <strong>{activeTopic.title}</strong>.
-                </p>
-                <form
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    if (!doubtText.trim()) return;
-                    setDoubtReply(
-                      `In the context of ${activeTopic.title}: "${doubtText.trim()}" connects directly to the core principle — verify the formula and test with a boundary case.`
-                    );
-                    setDoubtText("");
-                  }}
-                  className="flex flex-col gap-sm"
-                >
+                <div className="flex flex-wrap gap-xs">
+                  {activeTopic.subject && (
+                    <span className="cm-pill font-label text-label-sm">{activeTopic.subject}</span>
+                  )}
+                  <span className="cm-pill font-label text-label-sm">
+                    {activeTopic.difficulty || "Medium"}
+                  </span>
+                </div>
+
+                {(activeTopic.lessonSummary || activeTopic.description) && (
+                  <p className="font-body text-body-md cm-text">
+                    {activeTopic.lessonSummary || activeTopic.description}
+                  </p>
+                )}
+
+                {Array.isArray(activeTopic.prerequisites) && activeTopic.prerequisites.length > 0 && (
+                  <div className="p-md rounded-sm cm-surface-2 border cm-border">
+                    <p className="font-label text-label-sm cm-muted">Prerequisites</p>
+                    <p className="font-body text-body-md cm-text mt-xs">
+                      {activeTopic.prerequisites.join(" → ")}
+                    </p>
+                  </div>
+                )}
+
+                {Array.isArray(activeTopic.keyPoints) && activeTopic.keyPoints.length > 0 && (
+                  <div className="flex flex-col gap-xs">
+                    <p className="font-label text-label-sm cm-muted uppercase tracking-wider">
+                      Key study points
+                    </p>
+                    <ul className="flex flex-col gap-xs font-body text-body-md cm-text list-disc pl-lg">
+                      {activeTopic.keyPoints.map((kp) => (
+                        <li key={kp}>{kp}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                {Array.isArray(activeTopic.recommendedCourses) &&
+                  activeTopic.recommendedCourses.length > 0 && (
+                    <div className="flex flex-col gap-sm pt-sm border-t cm-border">
+                      <p className="font-label text-label-sm cm-muted uppercase tracking-wider">
+                        Recommended courses
+                      </p>
+                      {activeTopic.recommendedCourses.map((course, idx) => (
+                        <a
+                          key={`${course.title}-${idx}`}
+                          href={course.url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="p-md rounded-sm cm-surface-2 border cm-border hover:[border-color:var(--primary)] flex flex-col gap-xs"
+                        >
+                          <div className="flex items-center justify-between gap-sm">
+                            <span className="font-label text-label-md cm-ink">{course.title}</span>
+                            {course.free && (
+                              <span className="cm-pill !py-0 !px-xs font-label text-label-sm cm-success-ink">
+                                Free
+                              </span>
+                            )}
+                          </div>
+                          <span className="font-body text-body-sm cm-muted">{course.reason}</span>
+                        </a>
+                      ))}
+                    </div>
+                  )}
+
+                {Array.isArray(activeTopic.recommendedVideos) &&
+                  activeTopic.recommendedVideos.length > 0 && (
+                    <div className="flex flex-col gap-sm pt-sm border-t cm-border">
+                      <p className="font-label text-label-sm cm-muted uppercase tracking-wider">
+                        Concept-explanation videos
+                      </p>
+                      {activeTopic.recommendedVideos.map((vid, idx) => (
+                        <a
+                          key={`${vid.title}-${idx}`}
+                          href={vid.url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="p-md rounded-sm cm-surface-2 border cm-border hover:[border-color:var(--primary)] flex flex-col gap-xs"
+                        >
+                          <span className="font-label text-label-md cm-text">{vid.title}</span>
+                          <span className="font-label text-label-sm cm-muted">
+                            {vid.channel} · {vid.duration || "10–20 min"}
+                          </span>
+                          {vid.focus && (
+                            <span className="font-body text-body-sm cm-muted">{vid.focus}</span>
+                          )}
+                        </a>
+                      ))}
+                    </div>
+                  )}
+
+                <form onSubmit={handleAskDoubt} className="flex flex-col gap-sm pt-sm border-t cm-border">
                   <label className="cm-label" htmlFor="doubt-input">
                     Ask a doubt mid-lesson
                   </label>
@@ -767,12 +1418,12 @@ export default function LearnPage() {
                     id="doubt-input"
                     type="text"
                     className="cm-input"
-                    placeholder="Type your question…"
+                    placeholder={`Ask about ${activeTopic.title}…`}
                     value={doubtText}
                     onChange={(e) => setDoubtText(e.target.value)}
                   />
-                  <button type="submit" className="cm-btn cm-btn-secondary">
-                    Ask doubt
+                  <button type="submit" disabled={askingDoubt} className="cm-btn cm-btn-secondary">
+                    {askingDoubt ? "Thinking…" : "Ask doubt"}
                   </button>
                 </form>
                 {doubtReply && (
@@ -783,7 +1434,7 @@ export default function LearnPage() {
               </>
             ) : (
               <p className="font-body text-body-md cm-muted">
-                Select any topic from your syllabus list to view its lesson and ask doubts.
+                Select any topic from your syllabus to inspect subtopics, prerequisites, recommended external courses, concept videos, and ask doubts.
               </p>
             )}
           </aside>
@@ -793,63 +1444,182 @@ export default function LearnPage() {
       {tab === "quiz" && (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-2xl items-start">
           <div className="lg:col-span-2 cm-card cm-shadow-1 p-2xl flex flex-col gap-lg">
-            {!quizQuestions.length ? (
-              <div className="flex flex-col gap-md">
-                <h2 className="font-headline text-headline-md font-bold cm-text">Syllabus quiz</h2>
-                <p className="font-body text-body-md cm-muted">These quizzes are generated from your uploaded Syllabus, not a generic sample bank. Answering correctly adds the question’s skill to your profile and awards XP.</p>
-                <button type="button" onClick={generateSyllabusQuiz} disabled={quizLoading || !topics.length} className="cm-btn cm-btn-primary self-start">
-                  {quizLoading ? "Generating quiz…" : topics.length ? "Generate quiz from Syllabus" : "Add a Syllabus first"}
+            {topics.length === 0 ? (
+              <div className="flex flex-col items-center text-center gap-md py-lg">
+                <span className="material-symbols-outlined text-[48px] cm-muted" aria-hidden="true">
+                  menu_book
+                </span>
+                <h2 className="font-headline text-headline-md font-bold cm-text">
+                  Upload your syllabus to unlock adaptive quizzes
+                </h2>
+                <p className="font-body text-body-md cm-muted max-w-md">
+                  Quiz questions are generated strictly from your syllabus topics and target weak or unstudied areas.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setTab("syllabus")}
+                  className="cm-btn cm-btn-primary"
+                >
+                  Go to Syllabus
+                </button>
+              </div>
+            ) : quizQuestions.length === 0 ? (
+              <div className="flex flex-col items-center text-center gap-md py-lg">
+                <span className="material-symbols-outlined text-[48px] cm-ink" aria-hidden="true">
+                  quiz
+                </span>
+                <h2 className="font-headline text-headline-md font-bold cm-text">
+                  Adaptive Syllabus Quiz Ready
+                </h2>
+                <p className="font-body text-body-md cm-muted max-w-lg">
+                  Generates mixed-difficulty questions strictly from your {topics.length} syllabus topics — prioritizing weak areas, topics marked Hard, and topics not yet studied.
+                </p>
+                <button
+                  type="button"
+                  disabled={generatingQuiz}
+                  onClick={() => void startAdaptiveQuiz()}
+                  className="cm-btn cm-btn-primary"
+                >
+                  {generatingQuiz ? "Generating syllabus quiz…" : "Start syllabus quiz"}
                 </button>
               </div>
             ) : !quizDone ? (
               <>
-                <div className="flex items-center justify-between">
-                  <span className="cm-pill font-label text-label-sm">
-                    {quizQuestions[quizIdx].topic}
-                  </span>
+                <div className="flex flex-wrap items-center justify-between gap-sm">
+                  <div className="flex flex-wrap items-center gap-xs">
+                    <span className="cm-pill font-label text-label-sm">
+                      {quizQuestions[quizIdx].topicTitle}
+                    </span>
+                    <span className="cm-pill font-label text-label-sm">
+                      {quizQuestions[quizIdx].difficulty}
+                    </span>
+                    {quizQuestions[quizIdx].targetReason && (
+                      <span className="cm-pill font-label text-label-sm cm-warning-ink">
+                        {quizQuestions[quizIdx].targetReason}
+                      </span>
+                    )}
+                  </div>
                   <span className="font-mono text-label-md cm-muted">
                     Question {quizIdx + 1} of {quizQuestions.length}
                   </span>
                 </div>
+
                 <h2 className="font-headline text-headline-md font-bold cm-text">
                   {quizQuestions[quizIdx].question}
                 </h2>
+
                 <div className="flex flex-col gap-sm">
-                  {quizQuestions[quizIdx].options.map((opt, idx) => (
-                    <button
-                      key={opt}
-                      type="button"
-                      onClick={() => handleAnswerQuiz(idx)}
-                      className="cm-btn cm-btn-secondary w-full justify-start text-left"
-                    >
-                      {opt}
-                    </button>
-                  ))}
+                  {(quizQuestions[quizIdx].options || []).map((opt, idx) => {
+                    const isPicked = selectedOption === idx;
+                    const isRight = idx === quizQuestions[quizIdx].correctIndex;
+                    const revealed = selectedOption !== null;
+                    let extraCls = "cm-btn-secondary";
+                    if (revealed && isRight) {
+                      extraCls = "cm-primary-soft border-[color:var(--primary)]";
+                    } else if (revealed && isPicked && !isRight) {
+                      extraCls = "border-[color:var(--danger)] cm-danger-ink";
+                    }
+                    return (
+                      <button
+                        key={`${idx}-${opt}`}
+                        type="button"
+                        disabled={revealed}
+                        onClick={() => handleSelectOption(idx)}
+                        className={`cm-btn ${extraCls} w-full justify-start text-left`}
+                      >
+                        {opt}
+                      </button>
+                    );
+                  })}
                 </div>
+
+                {selectedOption !== null && (
+                  <div className="p-lg rounded-sm cm-surface-2 border cm-border flex flex-col gap-sm">
+                    <p
+                      className={`font-label text-label-md ${
+                        selectedOption === quizQuestions[quizIdx].correctIndex
+                          ? "cm-success-ink"
+                          : "cm-danger-ink"
+                      }`}
+                    >
+                      {selectedOption === quizQuestions[quizIdx].correctIndex
+                        ? "Correct!"
+                        : `Not quite — Correct answer: ${
+                            quizQuestions[quizIdx].options[quizQuestions[quizIdx].correctIndex]
+                          }`}
+                    </p>
+                    <p className="font-body text-body-md cm-text">
+                      {quizQuestions[quizIdx].explanation}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => void handleNextQuizStep()}
+                      className="cm-btn cm-btn-primary self-start mt-xs"
+                    >
+                      {quizIdx + 1 < quizQuestions.length
+                        ? "Next question →"
+                        : "Finish & update study plan"}
+                    </button>
+                  </div>
+                )}
               </>
             ) : (
-              <div className="flex flex-col items-center text-center gap-md py-lg">
-                <span className="material-symbols-outlined text-[48px] cm-success-ink" aria-hidden="true">
-                  check_circle
-                </span>
-                <h2 className="font-headline text-headline-lg font-bold cm-text">
-                  Score: {quizScore} / {quizQuestions.length}
-                </h2>
-                <p className="font-body text-body-md cm-muted">
-                  Your score is saved. Review any missed topics in Explore or Syllabus.
-                </p>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setQuizIdx(0);
-                    setQuizScore(0);
-                    setQuizDone(false);
-                  }}
-                  className="cm-btn cm-btn-primary"
-                >
-                  Retake quiz
-                </button>
-                <button type="button" onClick={generateSyllabusQuiz} className="cm-btn cm-btn-secondary">Generate a fresh Syllabus quiz</button>
+              <div className="flex flex-col gap-lg">
+                <div className="flex flex-col items-center text-center gap-sm py-md">
+                  <span className="material-symbols-outlined text-[48px] cm-success-ink" aria-hidden="true">
+                    check_circle
+                  </span>
+                  <h2 className="font-headline text-headline-lg font-bold cm-text">
+                    Score: {quizAnswers.filter((a) => a.isCorrect).length} / {quizAnswers.length}
+                  </h2>
+                  <p className="font-body text-body-md cm-muted">
+                    Results have been fed back into your study plan so any missed topics are scheduled for revision.
+                  </p>
+                </div>
+
+                <div className="flex flex-col gap-sm">
+                  {quizAnswers.map((ans, idx) => (
+                    <div
+                      key={idx}
+                      className="p-md rounded-sm cm-surface-2 border cm-border flex flex-col gap-xs"
+                    >
+                      <div className="flex items-center justify-between gap-sm">
+                        <span className="font-label text-label-sm cm-muted">
+                          {ans.topicTitle} · {ans.difficulty}
+                        </span>
+                        <span
+                          className={`font-label text-label-sm ${
+                            ans.isCorrect ? "cm-success-ink" : "cm-danger-ink"
+                          }`}
+                        >
+                          {ans.isCorrect ? "Correct" : "Needs revision"}
+                        </span>
+                      </div>
+                      <p className="font-label text-label-md cm-text">{ans.question}</p>
+                      <p className="font-body text-body-sm cm-muted">
+                        <strong>Answer:</strong> {ans.options[ans.correctIndex]} — {ans.explanation}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="flex flex-wrap gap-sm">
+                  <button
+                    type="button"
+                    disabled={generatingQuiz}
+                    onClick={() => void startAdaptiveQuiz()}
+                    className="cm-btn cm-btn-primary"
+                  >
+                    {generatingQuiz ? "Generating…" : "Generate next adaptive quiz"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setTab("syllabus")}
+                    className="cm-btn cm-btn-secondary"
+                  >
+                    View updated study plan
+                  </button>
+                </div>
               </div>
             )}
           </div>
@@ -857,17 +1627,24 @@ export default function LearnPage() {
           <aside className="cm-card p-2xl flex flex-col gap-md">
             <h2 className="font-headline text-headline-md font-bold cm-text">Score history</h2>
             {quizHistory.length === 0 ? (
-              <p className="font-body text-body-md cm-muted">Complete a quiz to track scores.</p>
+              <p className="font-body text-body-md cm-muted">Complete a syllabus quiz to track scores.</p>
             ) : (
               <ul className="flex flex-col gap-sm">
                 {quizHistory.map((h) => (
-                  <li key={h.id} className="p-md rounded-sm cm-surface-2 border cm-border flex justify-between">
-                    <span className="font-mono font-bold cm-text">
-                      {h.score}/{h.total}
-                    </span>
-                    <span className="font-label text-label-sm cm-muted">
-                      {relativeDate(h.createdAt)}
-                    </span>
+                  <li key={h.id} className="p-md rounded-sm cm-surface-2 border cm-border flex flex-col gap-xs">
+                    <div className="flex justify-between">
+                      <span className="font-mono font-bold cm-text">
+                        {h.score}/{h.total}
+                      </span>
+                      <span className="font-label text-label-sm cm-muted">
+                        {relativeDate(h.createdAt)}
+                      </span>
+                    </div>
+                    {Array.isArray(h.missedTopics) && h.missedTopics.length > 0 && (
+                      <p className="font-label text-label-sm cm-warning-ink">
+                        Revisit: {h.missedTopics.join(", ")}
+                      </p>
+                    )}
                   </li>
                 ))}
               </ul>
@@ -880,17 +1657,45 @@ export default function LearnPage() {
         <section className="flex flex-col gap-lg">
           <div>
             <h2 className="font-headline text-headline-md font-bold cm-text">Courses</h2>
-            <p className="font-body text-body-md cm-muted mt-xs">Courses are structured learning paths made of lessons, practice, and a clear outcome. Verified courses can become opportunities and teach skills through completion.</p>
+            <p className="font-body text-body-md cm-muted mt-xs">
+              Courses are structured learning paths made of lessons, practice, and a clear outcome. Verified courses can become opportunities and teach skills through completion.
+            </p>
           </div>
-          {myCourses.length === 0 ? <div className="cm-card p-2xl"><p className="font-body text-body-md cm-muted">No published courses yet. You can create one for admin verification.</p></div> : (
+          {myCourses.length === 0 ? (
+            <div className="cm-card p-2xl">
+              <p className="font-body text-body-md cm-muted">
+                No published courses yet. You can create one for admin verification.
+              </p>
+            </div>
+          ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-md">
               {myCourses.map((course) => (
                 <article key={course.id} className="cm-card p-lg flex flex-col gap-sm">
-                  <div className="flex items-start justify-between gap-md"><h3 className="font-headline text-headline-sm font-bold cm-text">{course.title}</h3><span className="cm-pill font-label text-label-sm">{course.level || "Beginner"}</span></div>
-                  <p className="font-label text-label-sm cm-muted">{course.category || "General"} · {course.status === "verified" ? "Verified" : "Pending verification"}</p>
-                  <p className="font-body text-body-md cm-muted">{course.description || "A structured path with lessons and practice."}</p>
-                  {course.learningOutcomes?.length > 0 && <p className="font-body text-body-sm cm-muted"><strong className="cm-text">You will learn:</strong> {course.learningOutcomes.join(", ")}</p>}
-                  {course.prerequisites?.length > 0 && <p className="font-body text-body-sm cm-muted"><strong className="cm-text">Prerequisites:</strong> {course.prerequisites.join(", ")}</p>}
+                  <div className="flex items-start justify-between gap-md">
+                    <h3 className="font-headline text-headline-sm font-bold cm-text">{course.title}</h3>
+                    <span className="cm-pill font-label text-label-sm">
+                      {course.level || "Beginner"}
+                    </span>
+                  </div>
+                  <p className="font-label text-label-sm cm-muted">
+                    {course.category || "General"} ·{" "}
+                    {course.status === "verified" ? "Verified" : "Pending verification"}
+                  </p>
+                  <p className="font-body text-body-md cm-muted">
+                    {course.description || "A structured path with lessons and practice."}
+                  </p>
+                  {course.learningOutcomes?.length > 0 && (
+                    <p className="font-body text-body-sm cm-muted">
+                      <strong className="cm-text">You will learn:</strong>{" "}
+                      {course.learningOutcomes.join(", ")}
+                    </p>
+                  )}
+                  {course.prerequisites?.length > 0 && (
+                    <p className="font-body text-body-sm cm-muted">
+                      <strong className="cm-text">Prerequisites:</strong>{" "}
+                      {course.prerequisites.join(", ")}
+                    </p>
+                  )}
                 </article>
               ))}
             </div>
@@ -906,7 +1711,7 @@ export default function LearnPage() {
                 Submit a course for verification
               </h2>
               <p className="font-body text-body-md cm-muted mt-xs">
-                A course is a structured set of lessons and practice that leads to a stated outcome. Add enough detail that a beginner knows what they will learn, what they need first, and what they can do afterward. New courses enter a verification queue before they are published.
+                A course is a structured set of lessons and practice that leads to a stated outcome. Add enough detail that a beginner knows what they will learn, what they need first, and what they can do afterward.
               </p>
             </div>
             <form onSubmit={handleCreateCourse} className="flex flex-col gap-md">
@@ -936,9 +1741,18 @@ export default function LearnPage() {
                 />
               </div>
               <div>
-                <label className="cm-label" htmlFor="course-level">Learner level</label>
-                <select id="course-level" className="cm-input" value={courseLevel} onChange={(e) => setCourseLevel(e.target.value)}>
-                  <option>Beginner</option><option>Intermediate</option><option>Advanced</option>
+                <label className="cm-label" htmlFor="course-level">
+                  Learner level
+                </label>
+                <select
+                  id="course-level"
+                  className="cm-input"
+                  value={courseLevel}
+                  onChange={(e) => setCourseLevel(e.target.value)}
+                >
+                  <option>Beginner</option>
+                  <option>Intermediate</option>
+                  <option>Advanced</option>
                 </select>
               </div>
               <div>
@@ -955,12 +1769,30 @@ export default function LearnPage() {
                 />
               </div>
               <div>
-                <label className="cm-label" htmlFor="course-outcomes">Learning outcomes (one per line)</label>
-                <textarea id="course-outcomes" rows={3} className="cm-input" placeholder="Build a small React app\nUse state and effects safely" value={courseOutcomes} onChange={(e) => setCourseOutcomes(e.target.value)} />
+                <label className="cm-label" htmlFor="course-outcomes">
+                  Learning outcomes (one per line)
+                </label>
+                <textarea
+                  id="course-outcomes"
+                  rows={3}
+                  className="cm-input"
+                  placeholder={"Build a small React app\nUse state and effects safely"}
+                  value={courseOutcomes}
+                  onChange={(e) => setCourseOutcomes(e.target.value)}
+                />
               </div>
               <div>
-                <label className="cm-label" htmlFor="course-prerequisites">Prerequisites (optional)</label>
-                <textarea id="course-prerequisites" rows={2} className="cm-input" placeholder="Basic JavaScript\nA code editor" value={coursePrerequisites} onChange={(e) => setCoursePrerequisites(e.target.value)} />
+                <label className="cm-label" htmlFor="course-prerequisites">
+                  Prerequisites (optional)
+                </label>
+                <textarea
+                  id="course-prerequisites"
+                  rows={2}
+                  className="cm-input"
+                  placeholder={"Basic JavaScript\nA code editor"}
+                  value={coursePrerequisites}
+                  onChange={(e) => setCoursePrerequisites(e.target.value)}
+                />
               </div>
               <button type="submit" disabled={savingCourse} className="cm-btn cm-btn-primary self-start">
                 {savingCourse ? "Submitting…" : "Submit for verification"}

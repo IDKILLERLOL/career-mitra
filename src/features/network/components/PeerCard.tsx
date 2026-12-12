@@ -67,6 +67,11 @@ export function PeerCard({
             <h3 className="font-headline text-headline-sm font-bold cm-text truncate group-hover:[color:var(--primary)] transition-colors">
               {peer.displayName}
             </h3>
+            {peer.isSample && (
+              <span className="cm-pill !py-0.5 !px-sm text-label-sm cm-surface-2 cm-muted">
+                Sample
+              </span>
+            )}
             {activeTrack && (
               <span className="cm-pill !py-0.5 !px-sm text-label-sm cm-primary-soft cm-on-primary-soft border-transparent">
                 {activeTrack}
@@ -74,8 +79,24 @@ export function PeerCard({
             )}
           </div>
 
-          {courseOrStage && (
-            <p className="font-body text-body-md cm-muted truncate">{courseOrStage}</p>
+          {(peer.headline || courseOrStage) && (
+            <p className="font-body text-body-md cm-muted line-clamp-2">
+              {peer.headline || courseOrStage}
+            </p>
+          )}
+
+          {(courseOrStage || peer.city || peer.friendIds.length > 0) && (
+            <p className="font-label text-label-sm cm-muted truncate">
+              {[
+                peer.headline && courseOrStage ? courseOrStage : '',
+                peer.city || '',
+                peer.friendIds.length > 0
+                  ? `${peer.friendIds.length} ${peer.friendIds.length === 1 ? 'friend' : 'friends'}`
+                  : '',
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </p>
           )}
 
           {(context.primaryTag || context.secondaryTag) && (

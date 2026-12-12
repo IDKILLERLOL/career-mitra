@@ -78,7 +78,6 @@ export default function DashboardPage() {
     const onKeyDown = (e) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
-        setShowSearch((prev) => !prev);
       }
     };
     window.addEventListener("keydown", onKeyDown);
@@ -264,7 +263,6 @@ export default function DashboardPage() {
             type="button"
             onClick={() => {
               setShowNotifs((p) => !p);
-              setShowSearch(false);
             }}
             aria-label="Notifications"
             className="relative inline-flex items-center justify-center min-h-5xl min-w-5xl rounded-full cm-surface border cm-border hover:[background-color:var(--surface-2)]"

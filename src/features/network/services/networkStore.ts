@@ -51,6 +51,7 @@ export async function savePrivacySettings(settings: PrivacySettings): Promise<vo
 
 function normalizePeerProfile(uid: string, raw: Record<string, unknown>): PeerProfile {
   const discoverable = raw.communityDiscoverable === true;
+  const resolvedUid = typeof raw.uid === 'string' && raw.uid ? raw.uid : uid;
   const rawGoals = Array.isArray(raw.publicGoals) ? raw.publicGoals : [];
   const publicGoals: PublicGoalSummary[] = discoverable
     ? rawGoals
@@ -63,14 +64,28 @@ function normalizePeerProfile(uid: string, raw: Record<string, unknown>): PeerPr
         .filter((g) => g.title.length > 0)
     : [];
 
+  const dedupedFriendIds =
+    discoverable && Array.isArray(raw.friendIds)
+      ? Array.from(
+          new Set(
+            raw.friendIds.filter(
+              (x): x is string => typeof x === 'string' && x.trim().length > 0 && x !== resolvedUid,
+            ),
+          ),
+        )
+      : [];
+
   return {
-    uid: typeof raw.uid === 'string' && raw.uid ? raw.uid : uid,
+    uid: resolvedUid,
     displayName:
       typeof raw.displayName === 'string' && raw.displayName.trim()
         ? raw.displayName.trim()
         : 'CareerMitra Member',
     photoURL: typeof raw.photoURL === 'string' ? raw.photoURL : '',
     subRole: discoverable && typeof raw.subRole === 'string' ? raw.subRole : '',
+    headline: discoverable && typeof raw.headline === 'string' ? raw.headline : '',
+    education: discoverable && typeof raw.education === 'string' ? raw.education : '',
+    experience: discoverable && typeof raw.experience === 'string' ? raw.experience : '',
     stage: discoverable && typeof raw.stage === 'string' ? raw.stage : '',
     city: discoverable && typeof raw.city === 'string' ? raw.city : '',
     state: discoverable && typeof raw.state === 'string' ? raw.state : '',
@@ -78,20 +93,18 @@ function normalizePeerProfile(uid: string, raw: Record<string, unknown>): PeerPr
     bio: discoverable && typeof raw.bio === 'string' ? raw.bio : '',
     interests:
       discoverable && Array.isArray(raw.interests)
-        ? raw.interests.filter((x): x is string => typeof x === 'string' && x.trim().length > 0)
+        ? Array.from(new Set(raw.interests.filter((x): x is string => typeof x === 'string' && x.trim().length > 0)))
         : [],
     skills:
       discoverable && Array.isArray(raw.skills)
-        ? raw.skills.filter((x): x is string => typeof x === 'string' && x.trim().length > 0)
+        ? Array.from(new Set(raw.skills.filter((x): x is string => typeof x === 'string' && x.trim().length > 0)))
         : [],
     xp: discoverable && typeof raw.xp === 'number' && raw.xp >= 0 ? raw.xp : 0,
     streak: discoverable && typeof raw.streak === 'number' && raw.streak >= 0 ? raw.streak : 0,
     publicGoals,
-    friendIds:
-      discoverable && Array.isArray(raw.friendIds)
-        ? raw.friendIds.filter((x): x is string => typeof x === 'string')
-        : [],
+    friendIds: dedupedFriendIds,
     communityDiscoverable: discoverable,
+    isSample: raw.isSample === true,
     updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt : undefined,
   };
 }
@@ -154,6 +167,9 @@ export async function syncPeerProfile(
           photoURL: String(profileData.photoURL || '').slice(0, 2048),
           stage: String(profileData.stage || 'student').slice(0, 32),
           subRole: String(profileData.subRole || '').slice(0, 120),
+          headline: String(profileData.headline || '').slice(0, 200),
+          education: String(profileData.education || '').slice(0, 300),
+          experience: String(profileData.experience || '').slice(0, 1000),
           country: String(profileData.country || '').slice(0, 120),
           state: String(profileData.state || '').slice(0, 120),
           city: String(profileData.city || '').slice(0, 120),
@@ -165,8 +181,9 @@ export async function syncPeerProfile(
           xp: Math.max(0, Math.floor(Number(profileData.xp) || 0)),
           streak: Math.max(0, Math.floor(Number(profileData.streak) || 0)),
           publicGoals,
-          friendIds,
+          friendIds: Array.from(new Set(friendIds.filter((id) => id && id !== uid))),
           communityDiscoverable: true,
+          ...(profileData.isSample === true ? { isSample: true } : {}),
           updatedAt: new Date().toISOString(),
         }
       : {
@@ -175,6 +192,9 @@ export async function syncPeerProfile(
           photoURL: String(profileData.photoURL || '').slice(0, 2048),
           stage: '',
           subRole: '',
+          headline: '',
+          education: '',
+          experience: '',
           country: '',
           state: '',
           city: '',

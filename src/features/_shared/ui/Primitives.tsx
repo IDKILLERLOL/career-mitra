@@ -119,14 +119,15 @@ export function SourceCredibilityChip({
   source: SourceRef;
   showLink?: boolean;
 }) {
-  const meta = getSourceTierMeta(source.tier);
+  const meta = getSourceTierMeta(source?.tier) ?? getSourceTierMeta('T4');
+  const hasUrl = Boolean(source?.url && source.url.startsWith('http'));
   return (
     <span className="inline-flex flex-wrap items-center gap-1.5 font-label text-label-sm text-cm-muted">
       <span className={`w-2 h-2 rounded-full shrink-0 ${meta.dotClass}`} aria-hidden="true" />
       <Icon name={meta.icon} size="sm" className={meta.textClass} />
       <span className="text-cm-text font-medium">{meta.label}</span>
       <span aria-hidden="true">·</span>
-      {showLink ? (
+      {showLink && hasUrl ? (
         <a
           href={source.url}
           target="_blank"
@@ -137,9 +138,9 @@ export function SourceCredibilityChip({
           <Icon name="open_in_new" size="sm" />
         </a>
       ) : (
-        <span>{source.name}</span>
+        <span>{source?.name || 'CareerMitra'}</span>
       )}
-      <span className="text-cm-muted">({source.tier} · {source.asOf})</span>
+      <span className="text-cm-muted">({source?.tier || 'T2'}{source?.asOf ? ` · ${source.asOf}` : ''})</span>
     </span>
   );
 }

@@ -52,18 +52,18 @@ export function SavedTrackerPage() {
             <Icon name="arrow_back" size="sm" />
             <span>Back to Opportunities</span>
           </Link>
-          <h1 className="font-headline text-headline-lg text-cm-text">Saved & Applied Tracker</h1>
+          <h1 className="font-headline text-headline-lg text-cm-text">Saved Opportunities</h1>
         </div>
       </div>
 
       {tracked.length === 0 ? (
         <EmptyState
           icon="bookmarks"
-          title="No saved or applied opportunities yet"
-          body="Save opportunities from live search or submit an application with your profile to track progress here."
+          title="No saved opportunities yet"
+          body="Save opportunities from the Opportunities directory to keep track of deadlines and details here."
           action={
             <Link to="/opportunities">
-              <Button>Search live opportunities</Button>
+              <Button>Browse opportunities</Button>
             </Link>
           }
         />

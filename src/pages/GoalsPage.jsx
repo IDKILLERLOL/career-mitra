@@ -11,50 +11,77 @@ import {
   orderBy,
 } from "firebase/firestore";
 import { db } from "../lib/firebase";
+import { apiAuthHeaders } from "../lib/apiAuth";
 import { useAuth } from "../context/AuthContext";
+import { generateGoalRoadmap as buildLocalGoalRoadmap } from "../lib/goalEngine";
 import { syncPeerProfile } from "../features/network/services/networkStore";
 import AppShell from "../components/AppShell";
 import GoalCompletionModal from "../components/GoalCompletionModal";
 import GoalRoadmap, { GoalRecommendations } from "../components/GoalRoadmap";
-import { generateGoalRoadmap } from "../services/goals/goalRoadmap";
+import { generateGoalRoadmap as fetchDualRouteRoadmap } from "../services/goals/goalRoadmap";
 import { monitorGoalProgress } from "../services/goals/goalMonitor";
 
 const CATEGORIES = ["All", "Learning", "Career", "Financial", "Health", "Personal"];
+const SKILL_LEVELS = ["Beginner", "Intermediate", "Advanced"];
 
-function suggestSteps(title, category) {
-  if (category === "Financial") {
-    return {
-      steps: [
-        `Set a monthly target for "${title}"`,
-        "Log all fixed bills and subscriptions in Finance",
-        "Review savings pace at the end of each week",
-      ],
-      tip: "Automating a small transfer on payday is usually faster and cheaper than relying on leftover cash.",
-      linkTo: "/app/finance",
-      linkLabel: "Open Finance tracker",
-    };
+async function requestGoalRoadmap(payload) {
+  try {
+    const res = await fetch("/api/goal-roadmap", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...(await apiAuthHeaders()) },
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) return null;
+    const data = await res.json();
+    return data?.roadmap || null;
+  } catch {
+    return null;
   }
-  if (category === "Career") {
-    return {
-      steps: [
-        `List 3 required skills for "${title}" in your Profile`,
-        "Shortlist 2 matching opportunities in World",
-        "Reach out to 1 mentor or peer in Network",
-      ],
-      tip: "Warm introductions from peers in your domain shorten job searches significantly.",
-      linkTo: "/app/world",
-      linkLabel: "Explore Opportunities",
-    };
+}
+
+function normalizeRoadmapResponse(aiRoadmap, category) {
+  if (!aiRoadmap || !Array.isArray(aiRoadmap.milestones) || aiRoadmap.milestones.length === 0) {
+    return null;
   }
+  const linkTo =
+    category === "Financial"
+      ? "/app/finance"
+      : category === "Career"
+      ? "/opportunities"
+      : "/app/learn";
+  const linkLabel =
+    category === "Financial"
+      ? "Open Finance tracker"
+      : category === "Career"
+      ? "Explore Opportunities"
+      : "Open Learn";
+
+  const milestones = aiRoadmap.milestones.map((m, mIdx) => ({
+    id: `m-${mIdx + 1}-${Date.now()}`,
+    phase: String(m.phase || `Milestone ${mIdx + 1}`),
+    title: String(m.title || `Milestone ${mIdx + 1}`),
+    whyThisOrder: String(m.whyThisOrder || ""),
+    measurableOutcome: String(m.measurableOutcome || ""),
+    done: false,
+    tasks: (Array.isArray(m.tasks) ? m.tasks : []).map((t, tIdx) => ({
+      id: `m-${mIdx + 1}-t-${tIdx + 1}-${Date.now()}`,
+      title: String(t.title || t),
+      exercise: String(t.exercise || ""),
+      resourceTitle: String(t.resourceTitle || ""),
+      resourceUrl: String(t.resourceUrl || ""),
+      done: false,
+    })),
+  }));
+
   return {
-    steps: [
-      `Break "${title}" into 25-minute focused sessions`,
-      "Track each topic in Learn → Syllabus",
-      "Test yourself weekly to lock it in",
-    ],
-    tip: "Short daily sessions with spaced repetition beat cramming and cost nothing extra.",
-    linkTo: "/app/learn",
-    linkLabel: "Open Learn",
+    overview: String(aiRoadmap.overview || ""),
+    prerequisitesIntro: String(aiRoadmap.prerequisitesIntro || ""),
+    prerequisites: Array.isArray(aiRoadmap.prerequisites) ? aiRoadmap.prerequisites : [],
+    milestones,
+    steps: milestones.flatMap((m) => m.tasks.map((t) => `${m.phase}: ${t.title}`)),
+    tip: String(aiRoadmap.tip || ""),
+    linkTo,
+    linkLabel,
   };
 }
 
@@ -62,10 +89,14 @@ export default function GoalsPage() {
   const { user, profile, saveProfile, showToast } = useAuth();
   const [goals, setGoals] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
   const [filter, setFilter] = useState("All");
+  const [showCompleted, setShowCompleted] = useState(false);
 
   const [title, setTitle] = useState("");
   const [category, setCategory] = useState("Learning");
+  const [skillLevel, setSkillLevel] = useState("Beginner");
+  const [currentContext, setCurrentContext] = useState("");
   const [deadline, setDeadline] = useState("");
   const [saving, setSaving] = useState(false);
   const [completingGoal, setCompletingGoal] = useState(null);
@@ -74,6 +105,8 @@ export default function GoalsPage() {
   useEffect(() => {
     if (!user) return;
     let active = true;
+    setLoading(true);
+    setLoadError("");
     (async () => {
       try {
         const q = query(collection(db, "users", user.uid, "goals"), orderBy("createdAt", "desc"));
@@ -82,6 +115,7 @@ export default function GoalsPage() {
         setGoals(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
       } catch (err) {
         console.error(err);
+        if (active) setLoadError("Could not load your goals. Please try refreshing.");
       } finally {
         if (active) setLoading(false);
       }
@@ -90,6 +124,18 @@ export default function GoalsPage() {
       active = false;
     };
   }, [user]);
+
+  const syncGoalsToPeer = (nextGoals) => {
+    if (profile?.communityDiscoverable && user) {
+      void syncPeerProfile(user.uid, profile, {
+        publicGoals: nextGoals.slice(0, 20).map((g) => ({
+          title: g.title,
+          category: g.category || "General",
+          progress: g.progress || 0,
+        })),
+      });
+    }
+  };
 
   const handleCreate = async (e) => {
     e.preventDefault();
@@ -101,40 +147,102 @@ export default function GoalsPage() {
     }
     setSaving(true);
     try {
-      const plan = suggestSteps(t, category);
-      const roadmap = await generateGoalRoadmap({ title: t, category, deadline, stage: profile?.stage });
+      const [aiRaw, dualRoadmap] = await Promise.all([
+        requestGoalRoadmap({
+          title: t,
+          category,
+          skillLevel,
+          currentContext,
+          deadline,
+          stage: profile?.stage || "student",
+          existingSkills: profile?.skills || [],
+        }),
+        fetchDualRouteRoadmap({ title: t, category, deadline, stage: profile?.stage }).catch(() => null),
+      ]);
+
+      const plan =
+        normalizeRoadmapResponse(aiRaw, category) ||
+        buildLocalGoalRoadmap({
+          title: t,
+          category,
+          skillLevel,
+          existingSkills: profile?.skills || [],
+        });
+
       const item = {
         title: t,
         category,
+        skillLevel,
+        currentContext: currentContext.trim(),
         deadline: deadline || "",
         progress: 0,
+        overview: plan.overview,
+        prerequisitesIntro: plan.prerequisitesIntro,
+        prerequisites: plan.prerequisites,
+        milestones: plan.milestones,
         steps: plan.steps,
         tip: plan.tip,
         linkTo: plan.linkTo,
         linkLabel: plan.linkLabel,
-        roadmap,
+        ...(dualRoadmap ? { roadmap: dualRoadmap } : {}),
         createdAt: new Date().toISOString(),
       };
       const ref = await addDoc(collection(db, "users", user.uid, "goals"), item);
       const nextGoals = [{ id: ref.id, ...item }, ...goals];
       setGoals(nextGoals);
-      if (profile?.communityDiscoverable) {
-        void syncPeerProfile(user.uid, profile, {
-          publicGoals: nextGoals.slice(0, 20).map((g) => ({
-            title: g.title,
-            category: g.category || "General",
-            progress: g.progress || 0,
-          })),
-        });
-      }
+      syncGoalsToPeer(nextGoals);
+
       setTitle("");
+      setCurrentContext("");
       setDeadline("");
-      showToast("Goal created with weekly steps!");
+      setShowCompleted(false);
+      showToast("Goal created with personalised prerequisites & milestones!");
     } catch (err) {
       console.error(err);
       showToast("Could not create goal.", "error");
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleToggleTask = async (goal, milestoneId, taskId) => {
+    if (!user || !Array.isArray(goal.milestones)) return;
+    let xpDelta = 0;
+    const nextMilestones = goal.milestones.map((m) => {
+      if (m.id !== milestoneId) return m;
+      const tasks = (m.tasks || []).map((task) => {
+        if (task.id !== taskId) return task;
+        if (!task.done) xpDelta = 15;
+        return { ...task, done: !task.done };
+      });
+      const allDone = tasks.length > 0 && tasks.every((t) => t.done);
+      return { ...m, tasks, done: allDone };
+    });
+
+    const allTasks = nextMilestones.flatMap((m) => m.tasks || []);
+    const doneTasks = allTasks.filter((t) => t.done).length;
+    const nextProgress = allTasks.length
+      ? Math.round((doneTasks / allTasks.length) * 100)
+      : goal.progress || 0;
+
+    try {
+      await updateDoc(doc(db, "users", user.uid, "goals", goal.id), {
+        milestones: nextMilestones,
+        progress: nextProgress,
+      });
+      const nextGoals = goals.map((g) =>
+        g.id === goal.id ? { ...g, milestones: nextMilestones, progress: nextProgress } : g
+      );
+      setGoals(nextGoals);
+      syncGoalsToPeer(nextGoals);
+      if (xpDelta > 0) {
+        await saveProfile({ xp: (profile?.xp || 0) + xpDelta }).catch(() => {});
+        showToast(
+          nextProgress === 100 ? "Goal completed! +15 XP" : `Task completed! +${xpDelta} XP`
+        );
+      }
+    } catch {
+      showToast("Could not update task progress.", "error");
     }
   };
 
@@ -150,17 +258,13 @@ export default function GoalsPage() {
       const nextGoals = goals.map((g) => (g.id === goal.id ? { ...g, progress: next } : g));
       setGoals(nextGoals);
       void monitorGoalProgress({ ...goal, progress: next }).then((monitor) => {
-        if (monitor) setGoals((current) => current.map((g) => (g.id === goal.id ? { ...g, aiMonitor: monitor } : g)));
+        if (monitor) {
+          setGoals((current) =>
+            current.map((g) => (g.id === goal.id ? { ...g, aiMonitor: monitor } : g))
+          );
+        }
       });
-      if (profile?.communityDiscoverable) {
-        void syncPeerProfile(user.uid, profile, {
-          publicGoals: nextGoals.slice(0, 20).map((g) => ({
-            title: g.title,
-            category: g.category || "General",
-            progress: g.progress || 0,
-          })),
-        });
-      }
+      syncGoalsToPeer(nextGoals);
       setProgressDrafts((prev) => ({ ...prev, [goal.id]: next }));
       showToast("Progress updated.");
     } catch {
@@ -171,8 +275,10 @@ export default function GoalsPage() {
   const handleSelectGoalPath = async (goal, path) => {
     if (!user || goal.selectedPathId === path.id) return;
     try {
-      const learningSteps = (path.steps || []).filter((step) =>
-        step.requiresLearning === true || (typeof step.requiresLearning !== "boolean" && path.requiresLearning === true),
+      const learningSteps = (path.steps || []).filter(
+        (step) =>
+          step.requiresLearning === true ||
+          (typeof step.requiresLearning !== "boolean" && path.requiresLearning === true)
       );
       const syllabusTopicIds = [];
       for (const step of learningSteps) {
@@ -193,8 +299,18 @@ export default function GoalsPage() {
         selectedPathTitle: path.title,
         syllabusTopicIds,
       });
-      setGoals((current) => current.map((item) => (item.id === goal.id ? { ...item, selectedPathId: path.id, selectedPathTitle: path.title, syllabusTopicIds } : item)));
-      showToast(learningSteps.length ? "Path selected and learning steps added to Syllabus." : "Path selected.");
+      setGoals((current) =>
+        current.map((item) =>
+          item.id === goal.id
+            ? { ...item, selectedPathId: path.id, selectedPathTitle: path.title, syllabusTopicIds }
+            : item
+        )
+      );
+      showToast(
+        learningSteps.length
+          ? "Path selected and learning steps added to Syllabus."
+          : "Path selected."
+      );
     } catch (err) {
       console.error("Failed to select roadmap path:", err);
       showToast("Could not select that path.", "error");
@@ -204,20 +320,12 @@ export default function GoalsPage() {
   const handleVerifiedCompletion = async (result) => {
     if (!completingGoal) return;
     const nextGoals = goals.map((g) =>
-      g.id === completingGoal.id ? { ...g, ...result } : g,
+      g.id === completingGoal.id ? { ...g, ...result } : g
     );
     setGoals(nextGoals);
     setCompletingGoal(null);
     await saveProfile({ xp: (profile?.xp || 0) + 25 }).catch(() => {});
-    if (profile?.communityDiscoverable) {
-      void syncPeerProfile(user.uid, profile, {
-        publicGoals: nextGoals.slice(0, 20).map((g) => ({
-          title: g.title,
-          category: g.category || "General",
-          progress: g.progress || 0,
-        })),
-      });
-    }
+    syncGoalsToPeer(nextGoals);
     showToast("Goal verified and completed! +25 XP");
   };
 
@@ -227,15 +335,7 @@ export default function GoalsPage() {
       await deleteDoc(doc(db, "users", user.uid, "goals", id));
       const nextGoals = goals.filter((g) => g.id !== id);
       setGoals(nextGoals);
-      if (profile?.communityDiscoverable) {
-        void syncPeerProfile(user.uid, profile, {
-          publicGoals: nextGoals.slice(0, 20).map((g) => ({
-            title: g.title,
-            category: g.category || "General",
-            progress: g.progress || 0,
-          })),
-        });
-      }
+      syncGoalsToPeer(nextGoals);
       showToast("Goal removed.");
     } catch {
       showToast("Could not remove goal.", "error");
@@ -243,25 +343,27 @@ export default function GoalsPage() {
   };
 
   const visibleGoals = goals.filter((g) => {
-    if ((g.progress || 0) >= 100) return false;
+    const isCompleted = (g.progress || 0) >= 100;
+    if (showCompleted ? !isCompleted : isCompleted) return false;
     if (filter !== "All" && g.category !== filter) return false;
     return true;
   });
 
+  const completedCount = goals.filter((g) => (g.progress || 0) >= 100).length;
+
   return (
     <>
       <AppShell
-      active="goals"
-      headerTitle="Goals"
-      headerSubtitle="Break big milestones into calm weekly steps"
-      headerRight={null}
-    >
-      {/* Create Goal */}
-      {(
+        active="goals"
+        headerTitle="Goals"
+        headerSubtitle="Personalised, prerequisite-ordered roadmaps with concrete milestones"
+        headerRight={null}
+      >
+        {/* Create Goal */}
         <section className="cm-card cm-shadow-1 p-2xl">
           <h2 className="font-headline text-headline-md font-bold cm-text mb-md">Create a goal</h2>
-          <form onSubmit={handleCreate} className="grid grid-cols-1 md:grid-cols-4 gap-md items-end">
-            <div className="md:col-span-2">
+          <form onSubmit={handleCreate} className="grid grid-cols-1 md:grid-cols-6 gap-md items-end">
+            <div className="md:col-span-3">
               <label className="cm-label" htmlFor="goals-title">
                 Goal name
               </label>
@@ -269,8 +371,8 @@ export default function GoalsPage() {
                 id="goals-title"
                 type="text"
                 className="cm-input"
-                maxLength={80}
-                placeholder="e.g. Save ₹1,00,000 emergency fund"
+                maxLength={120}
+                placeholder="e.g. Learn Arrays in Programming, or Save ₹1,00,000 emergency fund"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
               />
@@ -293,6 +395,23 @@ export default function GoalsPage() {
               </select>
             </div>
             <div>
+              <label className="cm-label" htmlFor="goals-level">
+                Your skill level
+              </label>
+              <select
+                id="goals-level"
+                className="cm-input"
+                value={skillLevel}
+                onChange={(e) => setSkillLevel(e.target.value)}
+              >
+                {SKILL_LEVELS.map((lvl) => (
+                  <option key={lvl} value={lvl}>
+                    {lvl}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
               <label className="cm-label" htmlFor="goals-date">
                 Deadline
               </label>
@@ -305,97 +424,264 @@ export default function GoalsPage() {
               />
             </div>
             <div className="md:col-span-4">
-              <button type="submit" disabled={saving} className="cm-btn cm-btn-primary">
-                {saving ? "Creating…" : "Create goal with steps"}
+              <label className="cm-label" htmlFor="goals-context">
+                What do you already know? (optional)
+              </label>
+              <input
+                id="goals-context"
+                type="text"
+                className="cm-input"
+                maxLength={200}
+                placeholder="e.g. Complete beginner, or I know basic variables and loops in Python"
+                value={currentContext}
+                onChange={(e) => setCurrentContext(e.target.value)}
+              />
+            </div>
+            <div className="md:col-span-2 flex justify-end">
+              <button type="submit" disabled={saving} className="cm-btn cm-btn-primary w-full">
+                {saving ? "Building roadmap…" : "Build personalised roadmap"}
               </button>
             </div>
           </form>
         </section>
-      )}
 
-      {/* Category Filter Chips */}
-      <div className="flex flex-wrap gap-sm">
-        {CATEGORIES.map((c) => (
+        {/* Category & Status Filter Chips */}
+        <div className="flex flex-wrap items-center justify-between gap-md">
+          <div className="flex flex-wrap gap-sm">
+            {CATEGORIES.map((c) => (
+              <button
+                key={c}
+                type="button"
+                onClick={() => setFilter(c)}
+                className={`cm-pill cursor-pointer ${
+                  filter === c ? "cm-primary-soft cm-on-primary-soft border-[color:var(--primary)]" : ""
+                }`}
+              >
+                <span className="font-label text-label-md">{c}</span>
+              </button>
+            ))}
+          </div>
           <button
-            key={c}
             type="button"
-            onClick={() => setFilter(c)}
+            onClick={() => setShowCompleted((p) => !p)}
             className={`cm-pill cursor-pointer ${
-              filter === c ? "cm-primary-soft cm-on-primary-soft border-[color:var(--primary)]" : ""
+              showCompleted ? "cm-primary-soft cm-on-primary-soft border-[color:var(--primary)]" : ""
             }`}
           >
-            <span className="font-label text-label-md">{c}</span>
+            <span className="font-label text-label-md">
+              {showCompleted ? "Viewing Completed" : `Completed (${completedCount})`}
+            </span>
           </button>
-        ))}
-      </div>
-
-      {/* Goals List */}
-      {loading ? (
-        <div className="cm-card p-2xl">
-          <p className="font-body text-body-md cm-muted">Loading goals…</p>
         </div>
-      ) : visibleGoals.length === 0 ? (
-        <div className="cm-card p-3xl text-center">
-          <p className="font-body text-body-lg cm-muted">
-            No active goals here yet. Create one above to get started.
-          </p>
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-xl">
-          {visibleGoals.map((g) => {
-            const plan = suggestSteps(g.title, g.category);
-            const steps = g.steps || plan.steps;
-            const tip = g.tip || plan.tip;
-            const linkTo = g.linkTo || plan.linkTo;
-            const linkLabel = g.linkLabel || plan.linkLabel;
 
-            return (
-              <article key={g.id} className="cm-card cm-shadow-1 p-2xl flex flex-col gap-lg">
-                <div className="flex items-start justify-between gap-md">
-                  <div>
-                    <span className="cm-pill font-label text-label-sm mb-sm">{g.category}</span>
-                    <h3 className="font-headline text-headline-md font-bold cm-text">{g.title}</h3>
-                    {g.deadline && (
-                      <p className="font-body text-body-md cm-muted mt-xs">Target: {g.deadline}</p>
-                    )}
-                  </div>
-                  <span className="font-mono text-headline-sm font-bold cm-ink cm-num">
-                    {g.progress || 0}%
-                  </span>
-                </div>
+        {/* Goals List */}
+        {loading ? (
+          <div className="cm-card p-2xl">
+            <p className="font-body text-body-md cm-muted">Loading goals…</p>
+          </div>
+        ) : loadError ? (
+          <div className="cm-card p-2xl">
+            <p className="font-body text-body-md cm-danger-ink">{loadError}</p>
+          </div>
+        ) : visibleGoals.length === 0 ? (
+          <div className="cm-card p-3xl text-center">
+            <p className="font-body text-body-lg cm-muted">
+              {showCompleted
+                ? "No completed goals yet."
+                : "No active goals here yet. Create one above to generate a personalised roadmap."}
+            </p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 gap-xl">
+            {visibleGoals.map((g) => {
+              const fallbackPlan = !Array.isArray(g.milestones)
+                ? buildLocalGoalRoadmap({
+                    title: g.title,
+                    category: g.category || "Learning",
+                    skillLevel: g.skillLevel || "Beginner",
+                    existingSkills: profile?.skills || [],
+                  })
+                : null;
+              const milestones = Array.isArray(g.milestones) ? g.milestones : fallbackPlan.milestones;
+              const prerequisites = Array.isArray(g.prerequisites)
+                ? g.prerequisites
+                : fallbackPlan?.prerequisites || [];
+              const prerequisitesIntro = g.prerequisitesIntro || fallbackPlan?.prerequisitesIntro || "";
+              const overview = g.overview || fallbackPlan?.overview || "";
+              const tip = g.tip || fallbackPlan?.tip || "";
+              const linkTo = g.linkTo || fallbackPlan?.linkTo || "/app/learn";
+              const linkLabel = g.linkLabel || fallbackPlan?.linkLabel || "Open Learn";
 
-                <div className="w-full h-2.5 rounded-full cm-surface-2 overflow-hidden">
-                  <div
-                    className="h-full rounded-full cm-primary transition-all duration-300"
-                    style={{ width: `${g.progress || 0}%` }}
-                  />
-                </div>
-
-                <div className="flex flex-col gap-xs">
-                  <p className="font-label text-label-md cm-text">Weekly steps</p>
-                  <ul className="flex flex-col gap-xs font-body text-body-md cm-muted">
-                    {steps.map((s) => (
-                      <li key={s} className="flex items-start gap-sm">
-                        <span className="material-symbols-outlined text-body-lg cm-ink shrink-0 mt-xs" aria-hidden="true">
-                          arrow_right
+              return (
+                <article key={g.id} className="cm-card cm-shadow-1 p-2xl flex flex-col gap-lg">
+                  <div className="flex flex-wrap items-start justify-between gap-md">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-xs mb-sm">
+                        <span className="cm-pill font-label text-label-sm">{g.category}</span>
+                        <span className="cm-pill font-label text-label-sm">
+                          {g.skillLevel || "Beginner"}
                         </span>
-                        <span>{s}</span>
-                      </li>
+                      </div>
+                      <h3 className="font-headline text-headline-md font-bold cm-text">{g.title}</h3>
+                      {overview && (
+                        <p className="font-body text-body-md cm-muted mt-xs">{overview}</p>
+                      )}
+                      {g.deadline && (
+                        <p className="font-body text-label-sm cm-muted mt-xs">Target: {g.deadline}</p>
+                      )}
+                    </div>
+                    <span className="font-mono text-headline-sm font-bold cm-ink cm-num">
+                      {g.progress || 0}%
+                    </span>
+                  </div>
+
+                  <div className="w-full h-2.5 rounded-full cm-surface-2 overflow-hidden">
+                    <div
+                      className="h-full rounded-full cm-primary transition-all duration-300"
+                      style={{ width: `${g.progress || 0}%` }}
+                    />
+                  </div>
+
+                  {/* Prerequisites & Why They Matter */}
+                  {prerequisites.length > 0 && (
+                    <div className="p-lg rounded-sm cm-surface-2 border cm-border flex flex-col gap-sm">
+                      <p className="font-label text-label-md cm-text">
+                        Prerequisites &amp; why they come first
+                      </p>
+                      {prerequisitesIntro && (
+                        <p className="font-body text-body-md cm-muted">{prerequisitesIntro}</p>
+                      )}
+                      <ul className="grid grid-cols-1 md:grid-cols-2 gap-sm mt-xs">
+                        {prerequisites.map((pre, idx) => (
+                          <li
+                            key={`${pre.concept}-${idx}`}
+                            className="p-md rounded-sm cm-surface border cm-border flex flex-col gap-xs"
+                          >
+                            <div className="flex items-center justify-between gap-sm">
+                              <span className="font-label text-label-md cm-text">{pre.concept}</span>
+                              <span
+                                className={`font-label text-label-sm ${
+                                  pre.alreadyCovered ? "cm-success-ink" : "cm-warning-ink"
+                                }`}
+                              >
+                                {pre.alreadyCovered ? "Covered" : "Needed first"}
+                              </span>
+                            </div>
+                            <p className="font-body text-body-sm cm-muted">{pre.whyNeeded}</p>
+                            {pre.resourceUrl && (
+                              <a
+                                href={pre.resourceUrl}
+                                target={pre.resourceUrl.startsWith("/") ? undefined : "_blank"}
+                                rel={pre.resourceUrl.startsWith("/") ? undefined : "noreferrer"}
+                                className="font-label text-label-sm cm-ink hover:underline self-start"
+                              >
+                                {pre.resourceTitle || "Open resource"} →
+                              </a>
+                            )}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+
+                  {/* Logical Milestones & Concrete Tasks */}
+                  <div className="flex flex-col gap-md">
+                    <p className="font-label text-label-md cm-text">
+                      Actionable Roadmap ({milestones.length} phases)
+                    </p>
+                    {milestones.map((m) => (
+                      <div
+                        key={m.id}
+                        className="p-lg rounded-sm cm-surface-2 border cm-border flex flex-col gap-sm"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-sm">
+                          <div>
+                            <span className="font-label text-label-sm cm-ink">{m.phase}</span>
+                            <h4 className="font-headline text-headline-sm font-bold cm-text">
+                              {m.title}
+                            </h4>
+                          </div>
+                          {m.done && (
+                            <span className="cm-pill font-label text-label-sm cm-success-ink">
+                              Phase complete
+                            </span>
+                          )}
+                        </div>
+                        {m.whyThisOrder && (
+                          <p className="font-body text-body-sm cm-muted">{m.whyThisOrder}</p>
+                        )}
+
+                        <ul className="flex flex-col gap-sm mt-xs">
+                          {(m.tasks || []).map((task) => (
+                            <li
+                              key={task.id}
+                              className="p-md rounded-sm cm-surface border cm-border flex items-start gap-sm"
+                            >
+                              <input
+                                type="checkbox"
+                                checked={Boolean(task.done)}
+                                onChange={() => void handleToggleTask(g, m.id, task.id)}
+                                disabled={!Array.isArray(g.milestones)}
+                                className="mt-1 w-4 h-4 accent-cm-primary cursor-pointer"
+                                aria-label={task.title}
+                              />
+                              <div className="min-w-0 flex-1 flex flex-col gap-xs">
+                                <span
+                                  className={`font-label text-label-md ${
+                                    task.done ? "line-through cm-muted" : "cm-text"
+                                  }`}
+                                >
+                                  {task.title}
+                                </span>
+                                {task.exercise && (
+                                  <p className="font-body text-body-sm cm-muted">
+                                    <strong>Exercise:</strong> {task.exercise}
+                                  </p>
+                                )}
+                                {task.resourceUrl && (
+                                  <a
+                                    href={task.resourceUrl}
+                                    target={task.resourceUrl.startsWith("/") ? undefined : "_blank"}
+                                    rel={task.resourceUrl.startsWith("/") ? undefined : "noreferrer"}
+                                    className="font-label text-label-sm cm-ink hover:underline self-start"
+                                  >
+                                    {task.resourceTitle || "Resource"} →
+                                  </a>
+                                )}
+                              </div>
+                            </li>
+                          ))}
+                        </ul>
+
+                        {m.measurableOutcome && (
+                          <p className="font-body text-body-sm cm-text pt-xs border-t cm-border">
+                            <strong>Measurable milestone:</strong> {m.measurableOutcome}
+                          </p>
+                        )}
+                      </div>
                     ))}
-                  </ul>
-                </div>
+                  </div>
 
-                <div className="p-md rounded-sm cm-surface-2 border cm-border font-body text-body-md cm-muted">
-                  <strong className="cm-text">Faster / cheaper tip:</strong> {tip}
-                </div>
+                  <GoalRoadmap
+                    roadmap={g.roadmap}
+                    goal={g}
+                    onSelectPath={(path) => handleSelectGoalPath(g, path)}
+                  />
+                  <GoalRecommendations monitor={g.aiMonitor} />
 
-                <GoalRoadmap roadmap={g.roadmap} goal={g} onSelectPath={(path) => handleSelectGoalPath(g, path)} />
-                <GoalRecommendations monitor={g.aiMonitor} />
+                  {tip && (
+                    <div className="p-md rounded-sm cm-surface-2 border cm-border font-body text-body-md cm-muted">
+                      <strong className="cm-text">Practical tip:</strong> {tip}
+                    </div>
+                  )}
 
-                <div className="mt-auto pt-md border-t cm-border flex flex-wrap items-center justify-between gap-sm">
-                  <div className="flex items-center gap-sm">
-                    <div className="flex min-w-[220px] flex-col gap-xs">
-                        <label className="font-label text-label-sm cm-muted" htmlFor={`goal-progress-${g.id}`}>
+                  <div className="mt-auto pt-md border-t cm-border flex flex-wrap items-center justify-between gap-sm">
+                    <div className="flex flex-wrap items-center gap-sm">
+                      <div className="flex min-w-[220px] flex-col gap-xs">
+                        <label
+                          className="font-label text-label-sm cm-muted"
+                          htmlFor={`goal-progress-${g.id}`}
+                        >
                           Progress: {progressDrafts[g.id] ?? g.progress ?? 0}%
                         </label>
                         <input
@@ -405,12 +691,19 @@ export default function GoalsPage() {
                           max="99"
                           step="1"
                           value={progressDrafts[g.id] ?? g.progress ?? 0}
-                          onChange={(event) => setProgressDrafts((prev) => ({ ...prev, [g.id]: Number(event.target.value) }))}
+                          onChange={(event) =>
+                            setProgressDrafts((prev) => ({
+                              ...prev,
+                              [g.id]: Number(event.target.value),
+                            }))
+                          }
                         />
                         <div className="flex flex-wrap gap-sm">
                           <button
                             type="button"
-                            onClick={() => handleSetProgress(g, progressDrafts[g.id] ?? g.progress ?? 0)}
+                            onClick={() =>
+                              handleSetProgress(g, progressDrafts[g.id] ?? g.progress ?? 0)
+                            }
                             className="cm-btn cm-btn-primary !min-h-[40px] !py-xs !px-md font-label text-label-md"
                           >
                             Save progress
@@ -423,24 +716,24 @@ export default function GoalsPage() {
                             Submit completion proof
                           </button>
                         </div>
+                      </div>
+                      <Link to={linkTo} className="font-label text-label-md cm-ink hover:underline px-sm">
+                        {linkLabel}
+                      </Link>
                     </div>
-                    <Link to={linkTo} className="font-label text-label-md cm-ink hover:underline px-sm">
-                      {linkLabel}
-                    </Link>
+                    <button
+                      type="button"
+                      onClick={() => handleDelete(g.id)}
+                      className="font-label text-label-sm cm-muted hover:[color:var(--danger)]"
+                    >
+                      Remove
+                    </button>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => handleDelete(g.id)}
-                    className="font-label text-label-sm cm-muted hover:[color:var(--danger)]"
-                  >
-                    Remove
-                  </button>
-                </div>
-              </article>
-            );
-          })}
-        </div>
-      )}
+                </article>
+              );
+            })}
+          </div>
+        )}
       </AppShell>
       {completingGoal && (
         <GoalCompletionModal

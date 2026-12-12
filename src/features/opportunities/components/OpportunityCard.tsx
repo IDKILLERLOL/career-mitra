@@ -8,6 +8,14 @@ import { Icon } from '../../_shared/ui/Icon';
 import { Badge, Button, Card, SourceCredibilityChip } from '../../_shared/ui/Primitives';
 import { Magnetic } from '../../../components/Magnetic';
 
+const CATEGORY_BADGES: Record<string, string> = {
+  scholarship: 'Scholarship',
+  job: 'Internship / Job',
+  course: 'Course',
+  event: 'Event',
+  financial: 'Financial',
+};
+
 export function OpportunityCard({
   opportunity,
   match,
@@ -25,12 +33,22 @@ export function OpportunityCard({
 }) {
   const t = useCopy();
   const days = opportunity.deadline ? daysUntil(opportunity.deadline) : null;
+  const awardOrStipend =
+    opportunity.category === 'scholarship'
+      ? opportunity.award
+      : opportunity.stipend;
 
   return (
     <Card className="flex flex-col gap-4 transition-colors hover:border-cm-primary/50">
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0 flex-1">
-          <SourceCredibilityChip source={opportunity.source} showLink />
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge tone="neutral">{CATEGORY_BADGES[opportunity.category] ?? opportunity.category}</Badge>
+            {opportunity.status === 'pending_verification' && (
+              <Badge tone="warning">Pending review</Badge>
+            )}
+            <SourceCredibilityChip source={opportunity.source} showLink />
+          </div>
           <h2 className="font-headline text-headline-md text-cm-text mt-1.5">
             <Link
               to={`/opportunities/${opportunity.id}`}
@@ -42,6 +60,7 @@ export function OpportunityCard({
           <p className="font-label text-label-md text-cm-muted mt-0.5">
             {opportunity.org}
             {opportunity.city ? ` · ${opportunity.city}` : opportunity.remote ? ' · Remote / Pan-India' : ''}
+            {awardOrStipend ? ` · ${awardOrStipend}` : ''}
           </p>
         </div>
 
@@ -51,6 +70,13 @@ export function OpportunityCard({
       </div>
 
       <p className="font-body text-body-lg text-cm-muted">{opportunity.summary}</p>
+
+      {opportunity.eligibilitySummary && (
+        <p className="font-body text-body-md text-cm-text bg-cm-surface-2 px-3 py-2 rounded-sm border border-cm-border">
+          <span className="font-label text-label-sm text-cm-muted mr-1.5">Eligibility:</span>
+          {opportunity.eligibilitySummary}
+        </p>
+      )}
 
       {/* Explainable reasons */}
       <div className="flex flex-wrap gap-2">

@@ -1,8 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
-import { collection, doc, getDocs, updateDoc } from "firebase/firestore";
+import { collection, doc, getDocs, setDoc, updateDoc, writeBatch } from "firebase/firestore";
 import { db } from "../../lib/firebase";
 import { auth } from "../../lib/firebase";
 import { useAuth } from "../../context/AuthContext";
+import {
+  buildSampleFriendships,
+  enrichSampleUserFields,
+  isExistingSampleUser,
+} from "../../lib/sampleNetworkHelper";
 import AdminShell from "../../components/AdminShell";
 import Avatar from "../../components/Avatar";
 import {
@@ -38,6 +43,76 @@ export default function AdminUsersPage() {
   const [sort, setSort] = useState("newest");
   const [amount, setAmount] = useState(25);
   const [busyId, setBusyId] = useState(null);
+  const [syncingSamples, setSyncingSamples] = useState(false);
+
+  const syncSampleProfiles = async () => {
+    setSyncingSamples(true);
+    try {
+      const [userSnap, friendshipSnap] = await Promise.all([
+        getDocs(collection(db, "users")),
+        getDocs(collection(db, "friendships")).catch(() => null),
+      ]);
+      const sampleDocs = userSnap.docs
+        .map((d) => ({ id: d.id, data: d.data() }))
+        .filter((u) => isExistingSampleUser(u.id, u.data));
+
+      if (sampleDocs.length === 0) {
+        showToast("No sample user accounts found in Firestore.", "info");
+        return;
+      }
+
+      const sampleIds = sampleDocs.map((u) => u.id);
+      const sampleSet = new Set(sampleIds);
+      const adj = new Map(sampleIds.map((id) => [id, new Set()]));
+
+      if (friendshipSnap) {
+        for (const fDoc of friendshipSnap.docs) {
+          const f = fDoc.data();
+          if (f.status === "accepted" && Array.isArray(f.users) && f.users.length === 2) {
+            const [a, b] = f.users;
+            if (sampleSet.has(a) && sampleSet.has(b) && a !== b) {
+              adj.get(a)?.add(b);
+              adj.get(b)?.add(a);
+            }
+          }
+        }
+      }
+
+      const { friendships, friendIdsByUid } = buildSampleFriendships(sampleIds);
+      for (const [uid, fids] of Object.entries(friendIdsByUid)) {
+        for (const fid of fids) {
+          adj.get(uid)?.add(fid);
+          adj.get(fid)?.add(uid);
+        }
+      }
+
+      const batch = writeBatch(db);
+      sampleDocs.forEach((entry, idx) => {
+        const { userPatch, peerProfile } = enrichSampleUserFields(entry.id, entry.data, idx);
+        const friendIds = Array.from(adj.get(entry.id) || []);
+        batch.set(doc(db, "users", entry.id), userPatch, { merge: true });
+        batch.set(
+          doc(db, "peerProfiles", entry.id),
+          { ...peerProfile, friendIds },
+          { merge: true },
+        );
+      });
+
+      for (const f of friendships) {
+        batch.set(doc(db, "friendships", f.id), f.data, { merge: true });
+      }
+      await batch.commit();
+
+      showToast(
+        `Published ${sampleDocs.length} sample profiles and ${friendships.length} symmetric connections!`,
+      );
+    } catch (err) {
+      console.error("Failed to sync sample profiles:", err);
+      showToast("Could not sync sample profiles. Deploy updated firestore.rules first.", "error");
+    } finally {
+      setSyncingSamples(false);
+    }
+  };
 
   useEffect(() => {
     let active = true;
@@ -160,17 +235,27 @@ export default function AdminUsersPage() {
         title={`Users (${filtered.length}${filtered.length !== users.length ? ` of ${users.length}` : ""})`}
         description="Search by display name or email. XP can never drop below zero."
         actions={
-          <label className="flex items-center gap-sm font-label text-label-sm cm-muted">
-            <span className="whitespace-nowrap">XP amount</span>
-            <input
-              type="number"
-              min={1}
-              max={10000}
-              value={amount}
-              onChange={(e) => setAmount(e.target.value)}
-              className="w-[96px] min-h-[42px] px-sm rounded-sm cm-surface border cm-border cm-text font-label text-label-sm"
-            />
-          </label>
+          <div className="flex flex-wrap items-center gap-sm">
+            <button
+              type="button"
+              disabled={syncingSamples}
+              onClick={() => void syncSampleProfiles()}
+              className="cm-btn cm-btn-secondary !min-h-[42px] !py-xs !px-md"
+            >
+              {syncingSamples ? "Syncing network…" : "Make sample profiles public"}
+            </button>
+            <label className="flex items-center gap-sm font-label text-label-sm cm-muted">
+              <span className="whitespace-nowrap">XP amount</span>
+              <input
+                type="number"
+                min={1}
+                max={10000}
+                value={amount}
+                onChange={(e) => setAmount(e.target.value)}
+                className="w-[96px] min-h-[42px] px-sm rounded-sm cm-surface border cm-border cm-text font-label text-label-sm"
+              />
+            </label>
+          </div>
         }
       >
         <div className="flex flex-wrap items-center gap-sm">

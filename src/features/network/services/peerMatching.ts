@@ -187,9 +187,16 @@ export function filterPeers(
 
   return peers.filter((peer) => {
     if (q) {
-      const nameMatch = peer.displayName.toLowerCase().includes(q);
-      const branchMatch = (peer.subRole ?? '').toLowerCase().includes(q);
-      if (!nameMatch && !branchMatch) return false;
+      const haystack = [
+        peer.displayName,
+        peer.subRole ?? '',
+        peer.headline ?? '',
+        peer.education ?? '',
+        peer.city ?? '',
+        ...peer.skills,
+        ...peer.interests,
+      ];
+      if (!haystack.some((val) => val.toLowerCase().includes(q))) return false;
     }
 
     if (filters.sameBranch) {

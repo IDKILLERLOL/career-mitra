@@ -525,8 +525,16 @@ export function NetworkPage() {
             : null
         }
         myGoals={snapshot.myGoals}
+        allPeers={[
+          ...(snapshot.myProfile ? [snapshot.myProfile] : []),
+          ...snapshot.friends,
+          ...snapshot.discoverPeers,
+        ]}
         busy={selectedPeer ? busyUid === selectedPeer.uid : false}
         onClose={() => setSelectedPeerUid(null)}
+        onSelectPeer={(uid) => {
+          if (uid !== currentUid) setSelectedPeerUid(uid);
+        }}
         onAddFriend={(p) => void handleAddFriend(p)}
         onCancelRequest={(p) => void handleCancelRequest(p)}
         onAcceptRequest={(p) => void handleAcceptRequest(p)}

@@ -19,12 +19,11 @@ import {
   ProgressBar,
   SourceCredibilityChip,
 } from '../../_shared/ui/Primitives';
-import { ApplyDrawer } from '../components/ApplyDrawer';
 import { downloadEventIcs } from '../services/icsExport';
 import { computeOpportunityMatch } from '../services/matchEngine';
 import {
+  fetchOpportunityById,
   getCourseProgressMap,
-  getDiscoveredOpportunities,
   getEventInterestIds,
   getSavedIds,
   toggleEventInterest,
@@ -40,16 +39,15 @@ export function OpportunityDetailPage() {
   const [savedIds, setSavedIds] = useState<string[]>([]);
   const [courseMap, setCourseMap] = useState<Record<string, CourseProgress>>({});
   const [eventInterestIds, setEventInterestIds] = useState<string[]>([]);
-  const [applyOpen, setApplyOpen] = useState(false);
 
   useEffect(() => {
     void Promise.all([
-      getDiscoveredOpportunities(),
+      id ? fetchOpportunityById(id) : Promise.resolve(null),
       getSavedIds(),
       getCourseProgressMap(),
       getEventInterestIds(),
-    ]).then(([all, saved, courses, evtIds]) => {
-      setOpportunity(all.find((o) => o.id === id) ?? null);
+    ]).then(([found, saved, courses, evtIds]) => {
+      setOpportunity(found);
       setSavedIds(saved);
       setCourseMap(courses);
       setEventInterestIds(evtIds);
@@ -66,7 +64,7 @@ export function OpportunityDetailPage() {
       <EmptyState
         icon="search_off"
         title="Opportunity not found"
-        body="This opportunity may have been cleared from local storage. Run a live search to fetch it again."
+        body="This opportunity could not be found in your loaded opportunities."
         action={
           <Link to="/opportunities">
             <Button>Back to Opportunities</Button>
@@ -102,10 +100,18 @@ export function OpportunityDetailPage() {
             <Icon name="bookmark" filled={isSaved} size="sm" />
             <span>{isSaved ? 'Saved' : 'Save'}</span>
           </Button>
-          <Button onClick={() => setApplyOpen(true)}>
-            <Icon name="edit_document" size="sm" />
-            <span>Apply with profile</span>
-          </Button>
+          {opportunity.source.url && (
+            <a
+              href={opportunity.source.url}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <Button>
+                <span>Open official source</span>
+                <Icon name="open_in_new" size="sm" />
+              </Button>
+            </a>
+          )}
         </div>
       </div>
 
@@ -113,26 +119,38 @@ export function OpportunityDetailPage() {
       <Card className="flex flex-col gap-4">
         <div className="flex items-start justify-between gap-4">
           <div>
-            <SourceCredibilityChip source={opportunity.source} showLink />
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge tone="neutral" className="capitalize">{opportunity.category}</Badge>
+              {opportunity.status === 'pending_verification' && (
+                <Badge tone="warning">Pending review</Badge>
+              )}
+              <SourceCredibilityChip source={opportunity.source} showLink />
+            </div>
             <h1 className="font-headline text-headline-lg text-cm-text mt-2">
               {opportunity.title}
             </h1>
-            <p className="font-label text-label-md text-cm-muted mt-1">{opportunity.org}</p>
+            <p className="font-label text-label-md text-cm-muted mt-1">
+              {opportunity.org}
+              {opportunity.city ? ` · ${opportunity.city}` : opportunity.remote ? ' · Remote / Pan-India' : ''}
+              {opportunity.deadline ? ` · Deadline: ${opportunity.deadline}` : ''}
+            </p>
           </div>
           <Badge tone={match.eligible ? 'primary' : 'warning'}>{match.score}% match</Badge>
         </div>
         <p className="font-body text-body-lg text-cm-text">{opportunity.summary}</p>
-        <div className="flex flex-wrap gap-2">
-          <a
-            href={opportunity.source.url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="cm-focus-ring inline-flex items-center gap-1.5 px-3 py-2 rounded-sm bg-cm-surface-2 border border-cm-border hover:border-cm-primary font-label text-label-sm"
-          >
-            <span>Open official source</span>
-            <Icon name="open_in_new" size="sm" />
-          </a>
-        </div>
+        {opportunity.eligibilitySummary && opportunity.category !== 'scholarship' && (
+          <div className="p-3 rounded-sm bg-cm-surface-2 border border-cm-border font-body text-body-md text-cm-text">
+            <span className="font-label text-label-sm text-cm-muted mr-2">Eligibility:</span>
+            {opportunity.eligibilitySummary}
+          </div>
+        )}
+        {opportunity.tags.length > 0 && (
+          <div className="flex flex-wrap gap-2">
+            {opportunity.tags.map((tag) => (
+              <Badge key={tag} tone="neutral">{tag}</Badge>
+            ))}
+          </div>
+        )}
       </Card>
 
       {/* Why Matched */}
@@ -270,14 +288,6 @@ export function OpportunityDetailPage() {
         </Card>
       )}
 
-      <ApplyDrawer
-        opportunity={opportunity}
-        open={applyOpen}
-        onClose={() => setApplyOpen(false)}
-        onSubmitted={() => {
-          void getSavedIds().then(setSavedIds);
-        }}
-      />
     </div>
   );
 }

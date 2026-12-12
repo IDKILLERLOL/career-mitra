@@ -9,6 +9,9 @@ export interface PeerProfile {
   displayName: string;
   photoURL?: string;
   subRole?: string;
+  headline?: string;
+  education?: string;
+  experience?: string;
   stage?: string;
   city?: string;
   state?: string;
@@ -21,6 +24,7 @@ export interface PeerProfile {
   publicGoals: PublicGoalSummary[];
   friendIds: string[];
   communityDiscoverable: boolean;
+  isSample?: boolean;
   updatedAt?: string;
 }
 

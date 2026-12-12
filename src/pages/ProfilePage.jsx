@@ -32,6 +32,9 @@ export default function ProfilePage({ view = "profile" }) {
     state: "",
     city: "",
     subRole: "",
+    headline: "",
+    education: "",
+    experience: "",
     bio: "",
     interests: [],
     stage: "student",
@@ -55,6 +58,9 @@ export default function ProfilePage({ view = "profile" }) {
       state: profile.state || "",
       city: profile.city || "",
       subRole: profile.subRole || "",
+      headline: profile.headline || "",
+      education: profile.education || "",
+      experience: profile.experience || "",
       bio: profile.bio || "",
       interests: (profile.interests || []).slice(),
       stage: profile.stage || "student",
@@ -73,6 +79,9 @@ export default function ProfilePage({ view = "profile" }) {
       state: profile.state || "",
       city: profile.city || "",
       subRole: profile.subRole || "",
+      headline: profile.headline || "",
+      education: profile.education || "",
+      experience: profile.experience || "",
       bio: profile.bio || "",
       interests: (profile.interests || []).slice(),
       stage: profile.stage || "student",
@@ -104,6 +113,9 @@ export default function ProfilePage({ view = "profile" }) {
         state: draft.state,
         city: draft.city,
         subRole: draft.subRole.trim(),
+        headline: draft.headline.trim(),
+        education: draft.education.trim(),
+        experience: draft.experience.trim(),
         bio: draft.bio.trim(),
         interests: draft.interests.slice(0, 20),
         stage: draft.stage,
@@ -406,6 +418,24 @@ export default function ProfilePage({ view = "profile" }) {
                     </dd>
                   </div>
                   <div className="sm:col-span-2">
+                    <dt className="font-label text-label-sm cm-muted">Headline</dt>
+                    <dd className="font-body text-body-lg cm-text mt-xs">
+                      {profile?.headline || "Not added yet"}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="font-label text-label-sm cm-muted">Education</dt>
+                    <dd className="font-body text-body-lg cm-text mt-xs">
+                      {profile?.education || "Not added yet"}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="font-label text-label-sm cm-muted">Experience</dt>
+                    <dd className="font-body text-body-lg cm-text mt-xs">
+                      {profile?.experience || "Not added yet"}
+                    </dd>
+                  </div>
+                  <div className="sm:col-span-2">
                     <dt className="font-label text-label-sm cm-muted">About</dt>
                     <dd className="font-body text-body-lg cm-text mt-xs">
                       {profile?.bio || "Not added yet"}
@@ -523,6 +553,52 @@ export default function ProfilePage({ view = "profile" }) {
                       onChange={(e) => setDraft((p) => ({ ...p, subRole: e.target.value }))}
                     />
                     <p className="font-body text-body-md cm-muted mt-xs">A few words is plenty.</p>
+                  </div>
+
+                  <div>
+                    <label className="cm-label" htmlFor="field-headline">
+                      Headline
+                    </label>
+                    <input
+                      className="cm-input"
+                      id="field-headline"
+                      type="text"
+                      maxLength={140}
+                      placeholder="e.g. Final-year CS student building accessible web apps"
+                      value={draft.headline}
+                      onChange={(e) => setDraft((p) => ({ ...p, headline: e.target.value }))}
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-md">
+                    <div>
+                      <label className="cm-label" htmlFor="field-education">
+                        Education
+                      </label>
+                      <input
+                        className="cm-input"
+                        id="field-education"
+                        type="text"
+                        maxLength={200}
+                        placeholder="e.g. B.Tech CSE, Pune University"
+                        value={draft.education}
+                        onChange={(e) => setDraft((p) => ({ ...p, education: e.target.value }))}
+                      />
+                    </div>
+                    <div>
+                      <label className="cm-label" htmlFor="field-experience">
+                        Experience
+                      </label>
+                      <input
+                        className="cm-input"
+                        id="field-experience"
+                        type="text"
+                        maxLength={300}
+                        placeholder="e.g. Software Intern, Open Source Contributor"
+                        value={draft.experience}
+                        onChange={(e) => setDraft((p) => ({ ...p, experience: e.target.value }))}
+                      />
+                    </div>
                   </div>
 
                   <div>

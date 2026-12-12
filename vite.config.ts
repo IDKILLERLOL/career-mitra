@@ -36,6 +36,8 @@ function localApiMiddleware(): Plugin {
         '/api/verify-goal-proof': './api/verify-goal-proof.ts',
         '/api/generate-syllabus-plan': './api/generate-syllabus-plan.ts',
         '/api/generate-syllabus-quiz': './api/generate-syllabus-quiz.ts',
+        '/api/learn-ai': './api/learn-ai.ts',
+        '/api/goal-roadmap': './api/goal-roadmap.ts',
       };
 
       server.middlewares.use(async (req, res, next) => {
