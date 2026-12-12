@@ -44,7 +44,7 @@ export async function generateGoalRoadmap({ title, category, deadline, stage }) 
     const currentUser = auth.currentUser;
     if (!currentUser) return fallback;
     const token = await currentUser.getIdToken();
-    const response = await fetch("/api/generate-goal-roadmap", {
+    const response = await fetch("/api/goal-ai?action=roadmap", {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
       body: JSON.stringify({ title, category, deadline, stage }),

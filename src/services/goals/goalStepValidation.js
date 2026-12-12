@@ -4,7 +4,7 @@ export async function validateGoalStep({ goalTitle, goalCategory, pathTitle, ste
   try {
     if (!auth.currentUser) return null;
     const token = await auth.currentUser.getIdToken();
-    const response = await fetch("/api/validate-goal-step", {
+    const response = await fetch("/api/goal-ai?action=validate-step", {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
       body: JSON.stringify({ goalTitle, goalCategory, pathTitle, step }),

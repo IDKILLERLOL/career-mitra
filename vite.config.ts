@@ -32,10 +32,8 @@ function localApiMiddleware(): Plugin {
         '/api/admin-set-role': './api/admin-set-role.ts',
         '/api/admin-delete-account': './api/admin-delete-account.ts',
         '/api/send-verification-email': './api/send-verification-email.ts',
-        '/api/generate-goal-roadmap': './api/generate-goal-roadmap.ts',
-        '/api/monitor-goal-progress': './api/monitor-goal-progress.ts',
+        '/api/goal-ai': './api/goal-ai.ts',
         '/api/verify-goal-proof': './api/verify-goal-proof.ts',
-        '/api/validate-goal-step': './api/validate-goal-step.ts',
         '/api/generate-syllabus-plan': './api/generate-syllabus-plan.ts',
         '/api/generate-syllabus-quiz': './api/generate-syllabus-quiz.ts',
       };

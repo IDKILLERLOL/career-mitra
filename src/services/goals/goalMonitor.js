@@ -4,7 +4,7 @@ export async function monitorGoalProgress(goal) {
   try {
     if (!auth.currentUser) return null;
     const token = await auth.currentUser.getIdToken();
-    const response = await fetch("/api/monitor-goal-progress", {
+    const response = await fetch("/api/goal-ai?action=monitor", {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
       body: JSON.stringify({
