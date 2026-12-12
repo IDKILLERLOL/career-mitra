@@ -14,7 +14,7 @@ export class ApiAuthError extends Error {
   }
 }
 
-function adminApp() {
+export function adminApp() {
   if (getApps().length) return getApps()[0];
   const encoded = process.env.FIREBASE_SERVICE_ACCOUNT_B64;
   if (!encoded) throw new ApiAuthError(503, "AUTH_NOT_CONFIGURED");

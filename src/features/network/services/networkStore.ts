@@ -215,7 +215,7 @@ export async function loadNetworkingSnapshot(
   try {
     const [friendshipsSnap, discoverSnap, goalsSnap] = await Promise.all([
       getDocs(query(collection(db, 'friendships'), where('users', 'array-contains', currentUid))),
-      getDocs(query(collection(db, 'peerProfiles'), where('communityDiscoverable', '==', true))),
+      getDocs(collection(db, 'peerProfiles')),
       getDocs(collection(db, 'users', currentUid, 'goals')).catch(() => null),
     ]);
 
@@ -333,7 +333,7 @@ export async function loadNetworkingSnapshot(
       .filter((x): x is { friendship: FriendshipRecord; peer: PeerProfile } => Boolean(x));
 
     const discoverPeers = Array.from(peerMap.values())
-      .filter((p) => p.communityDiscoverable && p.uid !== currentUid)
+      .filter((p) => p.uid !== currentUid)
       .sort((a, b) => a.displayName.localeCompare(b.displayName));
 
     const myProfile: PeerProfile | null = currentUserProfile

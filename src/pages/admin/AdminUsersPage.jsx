@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { collection, doc, getDocs, updateDoc } from "firebase/firestore";
 import { db } from "../../lib/firebase";
+import { auth } from "../../lib/firebase";
 import { useAuth } from "../../context/AuthContext";
 import AdminShell from "../../components/AdminShell";
 import Avatar from "../../components/Avatar";
@@ -120,6 +121,35 @@ export default function AdminUsersPage() {
     }
   };
 
+  const deleteAccount = async (entry) => {
+    if (!isSuperAdmin || entry.isSuperAdmin) return;
+    const confirmed = window.confirm(`Delete ${entry.name}'s account permanently? This removes their profile and all saved data.`);
+    if (!confirmed) return;
+    const currentUser = auth.currentUser;
+    if (!currentUser) {
+      showToast("Please sign in again before deleting an account.", "error");
+      return;
+    }
+    setBusyId(entry.id);
+    try {
+      const token = await currentUser.getIdToken();
+      const response = await fetch("/api/admin-delete-account", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ uid: entry.id }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.message || data.error || "DELETE_FAILED");
+      setUsers((prev) => prev.filter((user) => user.id !== entry.id));
+      showToast(`${entry.name}'s account was deleted.`);
+    } catch (error) {
+      console.error(error);
+      showToast(error.message === "PROTECTED_ACCOUNT" ? "That protected account cannot be deleted." : "Could not delete the account.", "error");
+    } finally {
+      setBusyId(null);
+    }
+  };
+
   return (
     <AdminShell
       active="users"
@@ -227,6 +257,16 @@ export default function AdminUsersPage() {
                     >
                       Reduce XP
                     </button>
+                    {isSuperAdmin && !entry.isSuperAdmin && (
+                      <button
+                        type="button"
+                        disabled={busyId === entry.id}
+                        onClick={() => void deleteAccount(entry)}
+                        className="cm-btn cm-btn-danger !min-h-[36px] !py-xs !px-md"
+                      >
+                        Delete account
+                      </button>
+                    )}
                   </div>
                 </div>
               </div>

@@ -500,6 +500,36 @@ textarea:focus-visible {
   scroll-margin-top: 88px;
 }
 
+.cm-roadmap {
+  border-radius: 2px;
+}
+
+.cm-roadmap-node {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  border-left: 3px solid var(--primary);
+  padding: 8px 12px;
+}
+
+.cm-roadmap-path {
+  position: relative;
+  border-radius: 2px;
+}
+
+.cm-roadmap-step-number {
+  display: inline-flex;
+  width: 24px;
+  height: 24px;
+  flex: 0 0 24px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--primary);
+  border-radius: 9999px;
+  color: var(--primary);
+  font: 600 12px/1 "Manrope", sans-serif;
+}
+
 [data-theme="dark"] .cm-liquid-thumb {
   border: 1px solid #ffffff;
 }

@@ -133,7 +133,12 @@ service cloud.firestore {
 
       match /goals/{goalId} {
         allow read, delete: if isOwner(userId);
-        allow create, update: if isOwner(userId) && isBoundedDoc(request.resource.data);
+        // Completion is written only by the authenticated server-side AI verifier.
+        // Clients may create/update goals below 100%, but cannot self-complete for XP.
+        allow create, update: if isOwner(userId)
+          && isBoundedDoc(request.resource.data)
+          && request.resource.data.progress is number
+          && request.resource.data.progress < 100;
       }
 
       match /learnHistory/{entryId} {

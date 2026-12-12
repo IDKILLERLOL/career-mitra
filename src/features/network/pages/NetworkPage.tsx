@@ -25,7 +25,7 @@ import {
 } from '../services/peerMatching';
 import type { NetworkingSnapshot, PeerFilterState, PeerProfile } from '../types';
 
-type NetworkTab = 'friends' | 'requests' | 'discover';
+type NetworkTab = 'friends' | 'incoming' | 'outgoing' | 'discover';
 
 interface NetworkBridge {
   getNetworkContext?: () => {
@@ -227,11 +227,10 @@ export function NetworkPage() {
     }
   };
 
-  const requestCount = snapshot.incomingRequests.length + snapshot.outgoingRequests.length;
-
   const tabs: { id: NetworkTab; label: string; count: number }[] = [
     { id: 'friends', label: 'My Friends', count: snapshot.friends.length },
-    { id: 'requests', label: 'Requests', count: requestCount },
+    { id: 'incoming', label: 'Incoming', count: snapshot.incomingRequests.length },
+    { id: 'outgoing', label: 'Outgoing', count: snapshot.outgoingRequests.length },
     { id: 'discover', label: 'Discover Peers', count: snapshot.discoverPeers.length },
   ];
 
@@ -310,7 +309,7 @@ export function NetworkPage() {
       )}
 
       {/* Search & Filter Pills (shown on Friends & Discover) */}
-      {activeTab !== 'requests' && (
+      {activeTab !== 'incoming' && activeTab !== 'outgoing' && (
         <section className="cm-card p-lg flex flex-col gap-md" aria-label="Search and filter peers">
           <div className="relative">
             <span
@@ -436,12 +435,16 @@ export function NetworkPage() {
             ))}
           </div>
         )
-      ) : activeTab === 'requests' ? (
-        snapshot.incomingRequests.length === 0 && snapshot.outgoingRequests.length === 0 ? (
+      ) : activeTab === 'incoming' || activeTab === 'outgoing' ? (
+        (activeTab === 'incoming' ? snapshot.incomingRequests : snapshot.outgoingRequests).length === 0 ? (
           <EmptyState
             icon="mark_email_unread"
-            title="No pending friend requests"
-            body="Incoming requests from peers and requests you send will appear here."
+            title={activeTab === 'incoming' ? 'No incoming requests' : 'No outgoing requests'}
+            body={
+              activeTab === 'incoming'
+                ? 'When someone sends you a friend request, it will appear here.'
+                : 'Friend requests you send will appear here until they are accepted or cancelled.'
+            }
             action={
               <button
                 type="button"
@@ -453,59 +456,30 @@ export function NetworkPage() {
             }
           />
         ) : (
-          <div className="flex flex-col gap-2xl">
-            {snapshot.incomingRequests.length > 0 && (
-              <section className="flex flex-col gap-md">
-                <h2 className="font-headline text-headline-sm font-bold cm-text">
-                  Incoming requests ({snapshot.incomingRequests.length})
-                </h2>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-lg">
-                  {snapshot.incomingRequests.map(({ peer }) => (
-                    <PeerCard
-                      key={peer.uid}
-                      peer={peer}
-                      relationship="incoming"
-                      context={computePeerContext(currentProfile, peer, snapshot.friendIds)}
-                      busy={busyUid === peer.uid}
-                      onOpenProfile={(p) => setSelectedPeerUid(p.uid)}
-                      onAcceptRequest={(p) => void handleAcceptRequest(p)}
-                      onDeclineRequest={(p) => void handleDeclineRequest(p)}
-                    />
-                  ))}
-                </div>
-              </section>
-            )}
-
-            {snapshot.outgoingRequests.length > 0 && (
-              <section className="flex flex-col gap-md">
-                <h2 className="font-headline text-headline-sm font-bold cm-text">
-                  Sent requests ({snapshot.outgoingRequests.length})
-                </h2>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-lg">
-                  {snapshot.outgoingRequests.map(({ peer }) => (
-                    <PeerCard
-                      key={peer.uid}
-                      peer={peer}
-                      relationship="outgoing"
-                      context={computePeerContext(currentProfile, peer, snapshot.friendIds)}
-                      busy={busyUid === peer.uid}
-                      onOpenProfile={(p) => setSelectedPeerUid(p.uid)}
-                      onCancelRequest={(p) => void handleCancelRequest(p)}
-                    />
-                  ))}
-                </div>
-              </section>
-            )}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-lg">
+            {(activeTab === 'incoming' ? snapshot.incomingRequests : snapshot.outgoingRequests).map(({ peer }) => (
+              <PeerCard
+                key={peer.uid}
+                peer={peer}
+                relationship={activeTab === 'incoming' ? 'incoming' : 'outgoing'}
+                context={computePeerContext(currentProfile, peer, snapshot.friendIds)}
+                busy={busyUid === peer.uid}
+                onOpenProfile={(p) => setSelectedPeerUid(p.uid)}
+                onAcceptRequest={activeTab === 'incoming' ? (p) => void handleAcceptRequest(p) : undefined}
+                onDeclineRequest={activeTab === 'incoming' ? (p) => void handleDeclineRequest(p) : undefined}
+                onCancelRequest={activeTab === 'outgoing' ? (p) => void handleCancelRequest(p) : undefined}
+              />
+            ))}
           </div>
         )
       ) : filteredDiscover.length === 0 ? (
         <EmptyState
           icon="person_search"
-          title={hasActiveFilters ? 'No peers match your filters' : 'No discoverable peers yet'}
+          title={hasActiveFilters ? 'No peers match your filters' : 'No other users yet'}
           body={
             hasActiveFilters
               ? 'Try removing a filter pill or broadening your search.'
-              : 'Registered users who enable Discoverable in their Profile privacy settings will appear here.'
+              : 'People related through interests, stage, city, or the wider CareerMitra community will appear here.'
           }
           action={
             hasActiveFilters ? (

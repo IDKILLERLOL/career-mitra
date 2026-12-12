@@ -17,6 +17,10 @@ import { getStage, timeGreeting, relativeDate } from "../lib/stages";
 import AppShell from "../components/AppShell";
 import Avatar from "../components/Avatar";
 import { Magnetic } from "../components/Magnetic";
+import GoalCompletionModal from "../components/GoalCompletionModal";
+import GoalRoadmap, { GoalRecommendations } from "../components/GoalRoadmap";
+import { generateGoalRoadmap } from "../services/goals/goalRoadmap";
+import { monitorGoalProgress } from "../services/goals/goalMonitor";
 
 const GOAL_CATEGORIES = ["Learning", "Career", "Financial", "Health", "Personal"];
 
@@ -31,6 +35,8 @@ export default function DashboardPage() {
   const [goalCategory, setGoalCategory] = useState("Learning");
   const [goalDeadline, setGoalDeadline] = useState("");
   const [savingGoal, setSavingGoal] = useState(false);
+  const [completingGoal, setCompletingGoal] = useState(null);
+  const [progressDrafts, setProgressDrafts] = useState({});
 
   const [showNotifs, setShowNotifs] = useState(false);
   const [notificationDismissed, setNotificationDismissed] = useState(() => {
@@ -95,6 +101,7 @@ export default function DashboardPage() {
         deadline: goalDeadline || "",
         progress: 0,
         createdAt: new Date().toISOString(),
+        roadmap: await generateGoalRoadmap({ title, category: goalCategory, deadline: goalDeadline, stage: profile?.stage }),
       };
       const ref = await addDoc(collection(db, "users", user.uid, "goals"), newGoal);
       const nextGoals = [{ id: ref.id, ...newGoal }, ...goals];
@@ -120,9 +127,13 @@ export default function DashboardPage() {
     }
   };
 
-  const handleStepGoal = async (goal) => {
+  const handleSetGoalProgress = async (goal, rawProgress) => {
     if (!user) return;
-    const nextProgress = Math.min(100, (goal.progress || 0) + 25);
+    const nextProgress = Math.max(0, Math.min(100, Number(rawProgress)));
+    if (nextProgress >= 100) {
+      setCompletingGoal({ ...goal, progress: 99 });
+      return;
+    }
     try {
       await updateDoc(doc(db, "users", user.uid, "goals", goal.id), {
         progress: nextProgress,
@@ -140,14 +151,68 @@ export default function DashboardPage() {
         }
         return nextGoals;
       });
-      if (nextProgress > (goal.progress || 0)) {
-        await saveProfile({ xp: (profile?.xp || 0) + 25 }).catch(() => {});
-        showToast(nextProgress === 100 ? "Goal completed! +25 XP" : "Progress updated! +25 XP");
-      }
+      void monitorGoalProgress({ ...goal, progress: nextProgress }).then((monitor) => {
+        if (monitor) setGoals((current) => current.map((g) => (g.id === goal.id ? { ...g, aiMonitor: monitor } : g)));
+      });
+      setProgressDrafts((prev) => ({ ...prev, [goal.id]: nextProgress }));
+      showToast("Progress updated.");
     } catch (err) {
       console.error("Failed to update goal:", err);
       showToast("Could not update goal.", "error");
     }
+  };
+
+  const handleSelectGoalPath = async (goal, path) => {
+    if (!user || goal.selectedPathId === path.id) return;
+    try {
+      const learningSteps = (path.steps || []).filter((step) =>
+        step.requiresLearning === true || (typeof step.requiresLearning !== "boolean" && path.requiresLearning === true),
+      );
+      const syllabusTopicIds = [];
+      for (const step of learningSteps) {
+        const ref = await addDoc(collection(db, "users", user.uid, "syllabus"), {
+          title: step.title,
+          description: step.description || "",
+          status: "Not Started",
+          minutes: Math.max(15, Math.min(120, Number(step.estimatedDays || 1) * 10)),
+          source: "goal-roadmap",
+          sourceGoalId: goal.id,
+          sourcePathId: path.id,
+          createdAt: new Date().toISOString(),
+        });
+        syllabusTopicIds.push(ref.id);
+      }
+      await updateDoc(doc(db, "users", user.uid, "goals", goal.id), {
+        selectedPathId: path.id,
+        selectedPathTitle: path.title,
+        syllabusTopicIds,
+      });
+      setGoals((current) => current.map((item) => (item.id === goal.id ? { ...item, selectedPathId: path.id, selectedPathTitle: path.title, syllabusTopicIds } : item)));
+      showToast(learningSteps.length ? "Path selected and learning steps added to Syllabus." : "Path selected.");
+    } catch (err) {
+      console.error("Failed to select roadmap path:", err);
+      showToast("Could not select that path.", "error");
+    }
+  };
+
+  const handleVerifiedCompletion = async (result) => {
+    if (!completingGoal) return;
+    setGoals((prev) => {
+      const nextGoals = prev.map((g) => (g.id === completingGoal.id ? { ...g, ...result } : g));
+      if (profile?.communityDiscoverable) {
+        void syncPeerProfile(user.uid, profile, {
+          publicGoals: nextGoals.slice(0, 20).map((g) => ({
+            title: g.title,
+            category: g.category || "General",
+            progress: g.progress || 0,
+          })),
+        });
+      }
+      return nextGoals;
+    });
+    setCompletingGoal(null);
+    await saveProfile({ xp: (profile?.xp || 0) + 25 }).catch(() => {});
+    showToast("Goal verified and completed! +25 XP");
   };
 
   const handleDeleteGoal = async (goalId) => {
@@ -188,7 +253,8 @@ export default function DashboardPage() {
   const activeGoals = goals.filter((g) => (g.progress || 0) < 100);
 
   return (
-    <AppShell
+    <>
+      <AppShell
       active="home"
       headerTitle={`${timeGreeting()}, ${firstName}`}
       headerSubtitle={subtitle}
@@ -508,15 +574,46 @@ export default function DashboardPage() {
                         />
                       </div>
 
-                      <div className="flex items-center justify-between gap-md">
-                        <button
-                          type="button"
-                          disabled={(g.progress || 0) >= 100}
-                          onClick={() => handleStepGoal(g)}
-                          className="cm-btn cm-btn-secondary !min-h-[40px] !py-xs !px-md font-label text-label-md"
-                        >
-                          {(g.progress || 0) >= 100 ? "Completed" : "+25% progress"}
-                        </button>
+                      <GoalRoadmap roadmap={g.roadmap} goal={g} onSelectPath={(path) => handleSelectGoalPath(g, path)} />
+                      <GoalRecommendations monitor={g.aiMonitor} />
+
+                      <div className="flex flex-col gap-sm">
+                        {(g.progress || 0) >= 100 ? <span className="font-label text-label-md cm-success-ink">Completed and verified</span> : (
+                          <>
+                            <label className="font-label text-label-sm cm-muted" htmlFor={`dashboard-progress-${g.id}`}>
+                              Adjust progress from 0% to 99%
+                            </label>
+                            <input
+                              id={`dashboard-progress-${g.id}`}
+                              type="range"
+                              min="0"
+                              max="99"
+                              step="1"
+                              value={progressDrafts[g.id] ?? g.progress ?? 0}
+                              onChange={(event) => setProgressDrafts((prev) => ({ ...prev, [g.id]: Number(event.target.value) }))}
+                              className="w-full"
+                            />
+                            <div className="flex items-center justify-between gap-md">
+                              <span className="font-mono text-label-md cm-ink">{progressDrafts[g.id] ?? g.progress ?? 0}%</span>
+                              <div className="flex flex-wrap justify-end gap-sm">
+                                <button
+                                  type="button"
+                                  onClick={() => handleSetGoalProgress(g, progressDrafts[g.id] ?? g.progress ?? 0)}
+                                  className="cm-btn cm-btn-secondary !min-h-[40px] !py-xs !px-md font-label text-label-md"
+                                >
+                                  Save progress
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setCompletingGoal({ ...g, progress: 99 })}
+                                  className="cm-btn cm-btn-primary !min-h-[40px] !py-xs !px-md font-label text-label-md"
+                                >
+                                  Submit completion proof
+                                </button>
+                              </div>
+                            </div>
+                          </>
+                        )}
                         <button
                           type="button"
                           onClick={() => handleDeleteGoal(g.id)}
@@ -660,6 +757,14 @@ export default function DashboardPage() {
           </div>
         </div>
       )}
-    </AppShell>
+      </AppShell>
+      {completingGoal && (
+        <GoalCompletionModal
+          goal={completingGoal}
+          onClose={() => setCompletingGoal(null)}
+          onVerified={handleVerifiedCompletion}
+        />
+      )}
+    </>
   );
 }

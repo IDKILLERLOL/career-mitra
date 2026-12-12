@@ -29,7 +29,12 @@ function localApiMiddleware(): Plugin {
         '/api/news': './api/news.ts',
         '/api/github': './api/github.ts',
         '/api/admin-set-role': './api/admin-set-role.ts',
+        '/api/admin-delete-account': './api/admin-delete-account.ts',
         '/api/send-verification-email': './api/send-verification-email.ts',
+        '/api/generate-goal-roadmap': './api/generate-goal-roadmap.ts',
+        '/api/monitor-goal-progress': './api/monitor-goal-progress.ts',
+        '/api/verify-goal-proof': './api/verify-goal-proof.ts',
+        '/api/validate-goal-step': './api/validate-goal-step.ts',
       };
 
       server.middlewares.use(async (req, res, next) => {

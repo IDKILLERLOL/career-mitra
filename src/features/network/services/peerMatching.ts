@@ -162,6 +162,10 @@ export function computePeerContext(
     primaryTag = 'Same Branch';
   } else if (sameCity && peer.city) {
     primaryTag = `Same City: ${peer.city}`;
+  } else if (peer.interests.length > 0) {
+    primaryTag = `Interest: ${peer.interests[0]}`;
+  } else {
+    primaryTag = 'Suggested for you';
   }
 
   return {
