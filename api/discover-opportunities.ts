@@ -41,6 +41,7 @@ interface RawOppItem {
 }
 
 export default async function handler(req: ApiRequest, res: ApiResponse) {
+  try {
   if (req.method !== 'POST') {
     res.status(405).json({ error: 'METHOD_NOT_ALLOWED', message: 'Use POST' });
     return;
@@ -183,4 +184,11 @@ Schema per item:
     });
 
   res.status(200).json({ items, asOf: today, groundingCount: result.groundingUrls.length });
+  } catch (err) {
+    console.error('[discover-opportunities] unhandled error:', err);
+    res.status(500).json({
+      error: 'INTERNAL_ERROR',
+      message: err instanceof Error ? err.message : 'Live search failed on the server.',
+    });
+  }
 }

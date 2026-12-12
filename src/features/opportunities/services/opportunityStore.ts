@@ -49,11 +49,23 @@ export async function discoverLiveOpportunities(params: {
       headers: { 'Content-Type': 'application/json', ...(await apiAuthHeaders()) },
       body: JSON.stringify(params),
     });
-    const payload = (await res.json()) as {
+    const raw = await res.text();
+    let payload: {
       items?: Opportunity[];
       error?: string;
       message?: string;
-    };
+    } = {};
+    try {
+      payload = raw ? JSON.parse(raw) : {};
+    } catch {
+      return {
+        ok: false,
+        error: {
+          code: 'SERVER_ERROR',
+          message: 'Live search is temporarily unavailable. Please try again later.',
+        },
+      };
+    }
     if (!res.ok) {
       return {
         ok: false,
