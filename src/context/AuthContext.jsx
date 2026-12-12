@@ -297,7 +297,7 @@ export function AuthProvider({ children }) {
   const ownerEmail = String(claims.email || user?.email || "").toLowerCase();
   const isOwner = ownerEmail === OWNER_EMAIL;
   const isSuperAdmin = claims.superAdmin === true || isOwner;
-  const isAdmin = isSuperAdmin || claims.admin === true;
+  const isAdmin = isSuperAdmin || claims.admin === true || Boolean(profile?.isAdmin);
 
   return (
     <AuthContext.Provider

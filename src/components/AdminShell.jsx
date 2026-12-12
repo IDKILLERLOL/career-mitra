@@ -70,9 +70,9 @@ export default function AdminShell({ active, title, subtitle, children }) {
       >
         <div className="cm-sidebar-top flex w-full flex-col gap-xl min-h-0 flex-1 overflow-y-auto pb-md">
           <Link to="/app/admin/courses" className="cm-logo-link flex w-full items-center gap-sm px-sm">
-            <span className="inline-flex items-center gap-2">
+            <span className="inline-flex items-center gap-0">
               <img src="/plain logo no bg.png" alt="" className="h-9 w-auto object-contain" />
-              <img src="/plain text no bg.png" alt="CareerMitra" className="h-16 -ml-3 w-auto object-contain" />
+              <img src="/plain text no bg.png" alt="CareerMitra" className="h-24 -ml-11 w-auto object-contain" />
             </span>
             <span className="font-label text-label-sm cm-muted uppercase tracking-wide">Admin</span>
           </Link>
@@ -189,9 +189,9 @@ export default function AdminShell({ active, title, subtitle, children }) {
               <div>
               <div className="flex items-center justify-between p-lg border-b cm-border">
                 <Link to="/app/admin/courses" onClick={() => setNavOpen(false)} className="cm-logo-link flex items-center gap-sm">
-                  <span className="inline-flex items-center gap-2">
+                  <span className="inline-flex items-center gap-0">
               <img src="/plain logo no bg.png" alt="" className="h-9 w-auto object-contain" />
-              <img src="/plain text no bg.png" alt="CareerMitra" className="h-16 -ml-3 w-auto object-contain" />
+              <img src="/plain text no bg.png" alt="CareerMitra" className="h-24 -ml-11 w-auto object-contain" />
             </span>
                   <span className="font-label text-label-sm cm-muted uppercase tracking-wide">Admin</span>
                 </Link>

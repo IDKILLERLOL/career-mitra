@@ -18,9 +18,9 @@ export default function LandingPage() {
       <header className="cm-landing-header z-40 w-full cm-surface border-b cm-border">
         <div className="max-w-[1200px] mx-auto px-lg md:px-2xl h-16 flex items-center justify-between gap-lg">
           <Link to="/" className="cm-logo-link flex items-center shrink-0">
-            <span className="inline-flex items-center gap-2">
+            <span className="inline-flex items-center gap-0">
               <img src="/plain logo no bg.png" alt="" className="h-10 w-auto object-contain" />
-              <img src="/plain text no bg.png" alt="CareerMitra" className="h-16 -ml-3 w-auto object-contain" />
+              <img src="/plain text no bg.png" alt="CareerMitra" className="h-24 -ml-11 w-auto object-contain" />
             </span>
           </Link>
 
@@ -352,9 +352,9 @@ export default function LandingPage() {
         <div className="max-w-[1200px] mx-auto px-lg md:px-2xl py-3xl">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-lg">
             <div className="flex items-center gap-md">
-              <span className="inline-flex items-center gap-2">
+              <span className="inline-flex items-center gap-0">
                 <img src="/plain logo no bg.png" alt="" className="h-9 w-auto object-contain" />
-                <img src="/plain text no bg.png" alt="CareerMitra" className="h-16 -ml-3 w-auto object-contain" />
+                <img src="/plain text no bg.png" alt="CareerMitra" className="h-24 -ml-11 w-auto object-contain" />
               </span>
               <span className="font-body text-body-md cm-muted">Made for India.</span>
             </div>
