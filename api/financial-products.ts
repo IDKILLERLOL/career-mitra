@@ -2,9 +2,11 @@ import type { FinancialProduct } from '../src/features/_shared/types';
 import {
   classifyUrlTier,
   runGroundedGeminiJson,
+  enforceRateLimit,
   type ApiRequest,
   type ApiResponse,
 } from './_geminiGrounding';
+import { guardApi } from './_auth';
 
 interface RawFinancialItem {
   title: string;
@@ -31,6 +33,9 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     res.status(405).json({ error: 'METHOD_NOT_ALLOWED', message: 'Use POST' });
     return;
   }
+  const user = await guardApi(req, res);
+  if (!user) return;
+  if (!(await enforceRateLimit(req, res, 'financial-products', 20, 60_000, user.uid))) return;
 
   const body = (req.body ?? {}) as {
     product?: 'credit-card' | 'savings' | 'investment';

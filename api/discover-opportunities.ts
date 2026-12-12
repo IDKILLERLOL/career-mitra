@@ -3,9 +3,11 @@ import {
   classifyUrlTier,
   normalizeDomain,
   runGroundedGeminiJson,
+  enforceRateLimit,
   type ApiRequest,
   type ApiResponse,
-} from './_geminiGrounding';
+} from './_geminiGrounding.js';
+import { guardApi } from './_auth.js';
 
 interface RawOppItem {
   title: string;
@@ -39,10 +41,14 @@ interface RawOppItem {
 }
 
 export default async function handler(req: ApiRequest, res: ApiResponse) {
+  try {
   if (req.method !== 'POST') {
     res.status(405).json({ error: 'METHOD_NOT_ALLOWED', message: 'Use POST' });
     return;
   }
+  const user = await guardApi(req, res);
+  if (!user) return;
+  if (!(await enforceRateLimit(req, res, 'discover-opportunities', 20, 60_000, user.uid))) return;
 
   const body = (req.body ?? {}) as {
     category?: OpportunityCategory;
@@ -178,4 +184,11 @@ Schema per item:
     });
 
   res.status(200).json({ items, asOf: today, groundingCount: result.groundingUrls.length });
+  } catch (err) {
+    console.error('[discover-opportunities] unhandled error:', err);
+    res.status(500).json({
+      error: 'INTERNAL_ERROR',
+      message: err instanceof Error ? err.message : 'Live search failed on the server.',
+    });
+  }
 }

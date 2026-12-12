@@ -1,39 +1,43 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import { Magnetic } from "../components/Magnetic";
 
 export default function LandingPage() {
   const { user, theme, setTheme } = useAuth();
+  const [activeNav, setActiveNav] = useState(null);
 
   const scrollTo = (id) => (e) => {
     e.preventDefault();
+    setActiveNav(id);
     document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
   return (
-    <div className="cm-bg cm-text font-body antialiased min-h-screen flex flex-col">
-      <a className="cm-skip" href="#main">
-        Skip to content
-      </a>
-
-      {/* 1. Sticky Top Header */}
-      <header className="sticky top-0 z-40 w-full cm-surface border-b cm-border">
+    <div className="cm-landing-root cm-bg cm-text font-body antialiased min-h-screen flex flex-col">
+      <header className="cm-landing-header z-40 w-full cm-surface border-b cm-border">
         <div className="max-w-[1200px] mx-auto px-lg md:px-2xl h-16 flex items-center justify-between gap-lg">
-          <Link to="/" className="flex items-center shrink-0">
-            <img src="/logo.jpg" alt="CareerMitra" className="h-10 w-auto rounded-sm object-contain" />
+          <Link to="/" className="cm-logo-link flex items-center shrink-0">
+            <span className="inline-flex items-center gap-0">
+              <img src="/plain logo no bg.png" alt="" className="h-10 w-auto object-contain" />
+              <img src="/plain text no bg.png" alt="CareerMitra" className="h-24 -ml-11 w-auto object-contain" />
+            </span>
           </Link>
 
           <nav aria-label="Main" className="hidden md:flex items-center gap-3xl">
             <a
               href="#stages"
               onClick={scrollTo("stages")}
-              className="font-label text-label-lg font-medium cm-muted hover:[color:var(--primary)] py-sm transition-colors"
+              data-active={activeNav === "stages"}
+              className="cm-nav-link font-label text-label-lg font-medium cm-muted py-xs"
             >
               Life stages
             </a>
             <a
               href="#how"
               onClick={scrollTo("how")}
-              className="font-label text-label-lg font-medium cm-muted hover:[color:var(--primary)] py-sm transition-colors"
+              data-active={activeNav === "how"}
+              className="cm-nav-link font-label text-label-lg font-medium cm-muted py-xs"
             >
               How it works
             </a>
@@ -44,7 +48,7 @@ export default function LandingPage() {
               type="button"
               onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
               aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
-              className="inline-flex items-center justify-center min-h-[48px] min-w-[48px] rounded-sm cm-surface border cm-border cm-text hover:[background-color:var(--surface-2)] transition-colors"
+              className="cm-theme-toggle cm-surface border cm-border cm-text"
             >
               <span className="material-symbols-outlined text-headline-md" aria-hidden="true">
                 {theme === "dark" ? "light_mode" : "dark_mode"}
@@ -52,7 +56,7 @@ export default function LandingPage() {
             </button>
             <Link
               to={user ? "/app/profile" : "/login"}
-              className="hidden sm:inline-flex cm-btn cm-btn-ghost"
+              className="cm-outline-hover hidden sm:inline-flex cm-btn cm-btn-ghost"
             >
               {user ? "Profile" : "Sign in"}
             </Link>
@@ -68,15 +72,9 @@ export default function LandingPage() {
         <section className="cm-surface border-b cm-border">
           <div className="max-w-[1200px] mx-auto px-lg md:px-2xl py-4xl md:py-6xl">
             <div className="max-w-[68ch] flex flex-col gap-xl">
-              <span className="cm-pill self-start">
-                <span className="cm-dot cm-stage-student" aria-hidden="true" />
-                <span className="font-label text-label-md font-semibold cm-text">
-                  Built for every stage of life
-                </span>
-              </span>
-
-              <h1 className="font-headline text-display-lg-mobile md:text-[44px] md:leading-[50px] font-extrabold cm-text tracking-tight">
-                One companion that grows with you.
+              <h1 className="font-headline text-display-lg-mobile md:text-[64px] md:leading-[68px] font-extrabold cm-text tracking-tight">
+                <span className="block">CareerMitra</span>
+                <span className="block mt-sm">grows with you.</span>
               </h1>
 
               <p className="font-body text-body-lg cm-muted max-w-[54ch]">
@@ -86,23 +84,22 @@ export default function LandingPage() {
               </p>
 
               <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-md pt-xs">
-                <Link to={user ? "/app/dashboard" : "/login"} className="cm-btn cm-btn-primary">
-                  <span>{user ? "Open your dashboard" : "Get started free"}</span>
-                  <span className="material-symbols-outlined text-headline-md" aria-hidden="true">
-                    arrow_forward
-                  </span>
-                </Link>
-                <a href="#how" onClick={scrollTo("how")} className="cm-btn cm-btn-secondary">
+                <Magnetic className="inline-flex w-full sm:w-auto">
+                  <Link to={user ? "/app/dashboard" : "/login"} className="group cm-btn cm-btn-primary w-full sm:w-auto">
+                    <span>{user ? "Open your dashboard" : "Get started free"}</span>
+                    <span
+                      className="material-symbols-outlined text-headline-md transition-transform duration-150 group-hover:translate-x-1"
+                      aria-hidden="true"
+                    >
+                      arrow_forward
+                    </span>
+                  </Link>
+                </Magnetic>
+                <a href="#how" onClick={scrollTo("how")} className="cm-outline-hover cm-btn cm-btn-secondary">
                   See how it works
                 </a>
               </div>
 
-              <p className="font-body text-body-md cm-muted flex items-center gap-sm">
-                <span className="material-symbols-outlined text-headline-md cm-success-ink" aria-hidden="true">
-                  verified_user
-                </span>
-                <span>Sign in with Google. No card, no ads, nothing to install.</span>
-              </p>
             </div>
           </div>
         </section>
@@ -334,12 +331,17 @@ export default function LandingPage() {
               Pick your current stage in under a minute. You can switch stages any time —
               everything you do is kept safely in your account.
             </p>
-            <Link to={user ? "/app/dashboard" : "/login"} className="cm-btn cm-btn-primary w-full sm:w-auto">
-              <span>{user ? "Go to your dashboard" : "Continue with Google"}</span>
-              <span className="material-symbols-outlined text-headline-md" aria-hidden="true">
-                arrow_forward
-              </span>
-            </Link>
+            <Magnetic className="inline-flex w-full sm:w-auto">
+              <Link to={user ? "/app/dashboard" : "/login"} className="group cm-btn cm-btn-primary w-full sm:w-auto">
+                <span>{user ? "Go to your dashboard" : "Continue with Google"}</span>
+                <span
+                  className="material-symbols-outlined text-headline-md transition-transform duration-150 group-hover:translate-x-1"
+                  aria-hidden="true"
+                >
+                  arrow_forward
+                </span>
+              </Link>
+            </Magnetic>
             <p className="font-body text-body-md cm-muted">Free to start. No card needed.</p>
           </div>
         </section>
@@ -350,23 +352,26 @@ export default function LandingPage() {
         <div className="max-w-[1200px] mx-auto px-lg md:px-2xl py-3xl">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-lg">
             <div className="flex items-center gap-md">
-              <img src="/logo.jpg" alt="CareerMitra" className="h-9 w-auto rounded-sm object-contain" />
+              <span className="inline-flex items-center gap-0">
+                <img src="/plain logo no bg.png" alt="" className="h-9 w-auto object-contain" />
+                <img src="/plain text no bg.png" alt="CareerMitra" className="h-24 -ml-11 w-auto object-contain" />
+              </span>
               <span className="font-body text-body-md cm-muted">Made for India.</span>
             </div>
             <nav aria-label="Footer">
               <ul className="flex flex-wrap items-center gap-xl">
                 <li>
-                  <a href="#stages" onClick={scrollTo("stages")} className="font-label text-label-md cm-muted hover:[color:var(--text)]">
+                  <a href="#stages" onClick={scrollTo("stages")} data-active={activeNav === "stages"} className="cm-nav-link font-label text-label-md cm-muted hover:[color:var(--text)]">
                     Life stages
                   </a>
                 </li>
                 <li>
-                  <a href="#how" onClick={scrollTo("how")} className="font-label text-label-md cm-muted hover:[color:var(--text)]">
+                  <a href="#how" onClick={scrollTo("how")} data-active={activeNav === "how"} className="cm-nav-link font-label text-label-md cm-muted hover:[color:var(--text)]">
                     How it works
                   </a>
                 </li>
                 <li>
-                  <Link to={user ? "/app/dashboard" : "/login"} className="font-label text-label-md cm-muted hover:[color:var(--text)]">
+                  <Link to={user ? "/app/dashboard" : "/login"} className="cm-nav-link font-label text-label-md cm-muted hover:[color:var(--text)]">
                     {user ? "Dashboard" : "Sign in"}
                   </Link>
                 </li>

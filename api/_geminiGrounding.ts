@@ -4,12 +4,87 @@ export interface ApiRequest {
   method?: string;
   body?: unknown;
   query?: Record<string, string | string[] | undefined>;
+  headers?: Record<string, string | string[] | undefined>;
 }
 
 export interface ApiResponse {
   status: (code: number) => ApiResponse;
   json: (payload: unknown) => void;
   setHeader: (name: string, value: string) => void;
+}
+
+const rateBuckets = new Map<string, number[]>();
+const MAX_BUCKETS = 5_000;
+
+const INCR_SCRIPT =
+  "local c = redis.call('INCR', KEYS[1]) " +
+  "if c == 1 then redis.call('EXPIRE', KEYS[1], ARGV[1]) end " +
+  "return c";
+
+function localHit(key: string, limit: number, windowMs: number): boolean {
+  const now = Date.now();
+  const recent = (rateBuckets.get(key) || []).filter((time) => now - time < windowMs);
+  if (recent.length >= limit) {
+    rateBuckets.set(key, recent);
+    return false;
+  }
+  recent.push(now);
+  rateBuckets.set(key, recent);
+  // Bound memory so spoofed identities cannot grow the map forever.
+  if (rateBuckets.size > MAX_BUCKETS) {
+    for (const [k, times] of rateBuckets) {
+      if (!times.some((time) => now - time < windowMs)) rateBuckets.delete(k);
+      if (rateBuckets.size <= MAX_BUCKETS) break;
+    }
+  }
+  return true;
+}
+
+async function distributedCount(key: string, windowSec: number): Promise<number | null> {
+  const url = process.env.UPSTASH_REDIS_REST_URL;
+  const token = process.env.UPSTASH_REDIS_REST_TOKEN;
+  if (!url || !token) return null;
+  try {
+    const res = await fetch(url, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify(["EVAL", INCR_SCRIPT, "1", key, String(windowSec)]),
+    });
+    if (!res.ok) return null;
+    const data = (await res.json()) as { result?: number };
+    const count = Number(data?.result);
+    return Number.isFinite(count) ? count : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function enforceRateLimit(
+  req: ApiRequest,
+  res: ApiResponse,
+  bucket: string,
+  limit = 20,
+  windowMs = 60_000,
+  identity?: string,
+): Promise<boolean> {
+  const forwarded = req.headers?.["x-forwarded-for"];
+  const realIp = req.headers?.["x-real-ip"];
+  const raw = Array.isArray(forwarded) ? forwarded[0] : forwarded || realIp;
+  // Never fall back to a client-controlled header (User-Agent) for identity:
+  // it lets callers mint unlimited rate-limit buckets.
+  const id = identity || (typeof raw === "string" && raw.trim()) || "unknown";
+  const windowSec = Math.max(1, Math.ceil(windowMs / 1000));
+  const key = `careermitra:rl:${bucket}:${windowSec}:${id}`;
+
+  // Prefer a shared store (Upstash Redis) so limits hold across serverless
+  // instances. Fall back to per-instance memory when it is not configured.
+  const distributed = await distributedCount(key, windowSec);
+  const allowed = distributed == null ? localHit(key, limit, windowMs) : distributed <= limit;
+
+  if (!allowed) {
+    res.status(429).json({ error: "RATE_LIMITED", message: "Too many requests. Please try again later." });
+  }
+  return allowed;
 }
 
 const T1_DOMAINS = [

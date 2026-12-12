@@ -21,7 +21,7 @@ export default function OnboardingPage() {
   useEffect(() => {
     if (profile) {
       setDisplayName(profile.displayName || user?.displayName || "");
-      setAccountType(profile.accountType || "learner");
+      setAccountType("learner");
       setCountry(profile.country || "");
       setStateName(profile.state || "");
       setCity(profile.city || "");
@@ -60,7 +60,7 @@ export default function OnboardingPage() {
     try {
       await saveProfile({
         displayName: name,
-        accountType,
+        accountType: "learner",
         country,
         state: stateName,
         city,
@@ -84,14 +84,17 @@ export default function OnboardingPage() {
       <header className="sticky top-0 z-40 w-full h-16 cm-surface border-b cm-border">
         <div className="max-w-[1200px] mx-auto h-full px-lg md:px-2xl flex items-center justify-between">
           <div className="flex items-center">
-            <img src="/logo.jpg" alt="CareerMitra" className="h-10 w-auto rounded-sm object-contain" />
+            <span className="inline-flex items-center gap-0">
+              <img src="/plain logo no bg.png" alt="" className="h-10 w-auto object-contain" />
+              <img src="/plain text no bg.png" alt="CareerMitra" className="h-24 -ml-11 w-auto object-contain" />
+            </span>
           </div>
           <div className="flex items-center gap-md">
             <button
               type="button"
               onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
               aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
-              className="inline-flex items-center justify-center min-h-[48px] min-w-[48px] rounded-sm cm-surface border cm-border cm-text hover:[background-color:var(--surface-2)]"
+              className="cm-theme-toggle cm-surface border cm-border cm-text"
             >
               <span className="material-symbols-outlined text-headline-md" aria-hidden="true">
                 {theme === "dark" ? "light_mode" : "dark_mode"}
@@ -159,7 +162,7 @@ export default function OnboardingPage() {
               />
             </div>
 
-            <div>
+            <div className="hidden">
               <label className="cm-label">Account type</label>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-sm">
                 {ACCOUNT_TYPES.map((t) => {

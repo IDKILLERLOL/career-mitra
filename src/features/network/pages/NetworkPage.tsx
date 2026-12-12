@@ -1,286 +1,565 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
-import { useCopy } from '../../_shared/i18n';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { motion } from 'motion/react';
+import { Link } from '../../_shared/router';
 import { canAccessWorld } from '../../_shared/lifeStage';
-import { useLifeStage, useUserSignals } from '../../_shared/shellAdapter';
-import type { LinkedInConnection, Person, Platform } from '../../_shared/types';
-import { Icon } from '../../_shared/ui/Icon';
-import { Badge, Button, Card, Chip, EmptyState } from '../../_shared/ui/Primitives';
+import { useLifeStage } from '../../_shared/shellAdapter';
+import { EmptyState, Skeleton } from '../../_shared/ui/Primitives';
 import { StageGate } from '../../_shared/ui/StageGate';
-import { discoverGitHubDevelopers } from '../adapters/githubAdapter';
-import { discoverLivePeople, signInWithProvider } from '../adapters/oauthAndPeopleAdapter';
-import { NetworkSubnav } from '../components/NetworkSubnav';
-import { PersonCard } from '../components/PersonCard';
-import { parseIntent, scorePersonMatch } from '../engines/intentEngine';
+import { EASE_OUT } from '../../../lib/motion';
+import { PeerCard } from '../components/PeerCard';
+import { PeerProfileDrawer } from '../components/PeerProfileDrawer';
 import {
-  connectWithPerson,
-  getConnectedIds,
-  getDiscoveredPeople,
-  getOAuthConnection,
-  getPinnedPersonIds,
-  mergeDiscoveredPeople,
-  saveOAuthConnection,
-  togglePinPerson,
+  acceptFriendRequest,
+  declineOrCancelFriendRequest,
+  loadNetworkingSnapshot,
+  removeFriend,
+  sendFriendRequest,
 } from '../services/networkStore';
+import {
+  computePeerContext,
+  filterPeers,
+  getPeerRelationship,
+  makeFriendshipId,
+} from '../services/peerMatching';
+import type { NetworkingSnapshot, PeerFilterState, PeerProfile } from '../types';
 
-const PLATFORM_CHIPS: { id: Platform | 'all'; label: string }[] = [
-  { id: 'all', label: 'All Platforms' },
-  { id: 'github', label: 'GitHub' },
-  { id: 'linkedin', label: 'LinkedIn' },
-  { id: 'twitter', label: 'Twitter / X' },
-  { id: 'devfolio', label: 'Devfolio' },
-  { id: 'unstop', label: 'Unstop' },
-  { id: 'career-mitra', label: 'Career Mitra' },
-];
+type NetworkTab = 'friends' | 'requests' | 'discover';
 
-const INTENT_EXAMPLES = [
-  'I want to learn ML',
-  "I'm building a fintech app",
-  'I want to break into product management',
-];
+interface NetworkBridge {
+  getNetworkContext?: () => {
+    uid: string;
+    profile: {
+      uid: string;
+      displayName: string;
+      photoURL: string;
+      subRole: string;
+      stage: string;
+      city: string;
+      state: string;
+      country: string;
+      bio: string;
+      interests: string[];
+      skills: string[];
+      xp: number;
+      streak: number;
+      communityDiscoverable: boolean;
+    };
+    showToast?: (message: string, tone?: 'info' | 'error') => void;
+  };
+  blockPerson?: (targetId: string, targetName: string) => Promise<boolean>;
+}
+
+function getBridge(): NetworkBridge {
+  if (typeof window === 'undefined') return {};
+  return ((window as unknown as { __cm?: NetworkBridge }).__cm ?? {}) as NetworkBridge;
+}
+
+const EMPTY_SNAPSHOT: NetworkingSnapshot = {
+  myProfile: null,
+  friends: [],
+  incomingRequests: [],
+  outgoingRequests: [],
+  discoverPeers: [],
+  friendIds: [],
+  friendships: [],
+  myGoals: [],
+  permissionError: false,
+};
 
 export function NetworkPage() {
-  const t = useCopy();
   const [stage] = useLifeStage();
-  const { signals } = useUserSignals();
+  const [activeTab, setActiveTab] = useState<NetworkTab>('friends');
+  const [loading, setLoading] = useState(true);
+  const [snapshot, setSnapshot] = useState<NetworkingSnapshot>(EMPTY_SNAPSHOT);
+  const [busyUid, setBusyUid] = useState<string | null>(null);
+  const [selectedPeerUid, setSelectedPeerUid] = useState<string | null>(null);
 
-  const [people, setPeople] = useState<Person[]>([]);
-  const [connectedIds, setConnectedIds] = useState<string[]>([]);
-  const [pinnedIds, setPinnedIds] = useState<string[]>([]);
-  const [oauthConn, setOAuthConn] = useState<LinkedInConnection | null>(null);
-  const [oauthError, setOAuthError] = useState<string | null>(null);
+  const [filters, setFilters] = useState<PeerFilterState>({
+    query: '',
+    sameBranch: false,
+    sameTrack: false,
+    sameCity: false,
+  });
 
-  const [intentText, setIntentText] = useState('');
-  const [platformFilter, setPlatformFilter] = useState<Platform | 'all'>('all');
-  const [loadingSource, setLoadingSource] = useState<'github' | 'web' | null>(null);
-  const [apiNotice, setApiNotice] = useState<{ code: string; message: string } | null>(null);
+  const [authTick, setAuthTick] = useState(0);
 
   useEffect(() => {
-    void Promise.all([
-      getDiscoveredPeople(),
-      getConnectedIds(),
-      getPinnedPersonIds(),
-      getOAuthConnection(),
-    ]).then(([p, conn, pins, oauth]) => {
-      setPeople(p);
-      setConnectedIds(conn);
-      setPinnedIds(pins);
-      setOAuthConn(oauth);
-    });
+    const onAuthUpdated = () => setAuthTick((n) => n + 1);
+    window.addEventListener('cm:auth-updated', onAuthUpdated);
+    return () => window.removeEventListener('cm:auth-updated', onAuthUpdated);
   }, []);
 
-  const parsedIntent = useMemo(() => (intentText.trim() ? parseIntent(intentText) : undefined), [intentText]);
+  const bridgeCtx = getBridge().getNetworkContext?.();
+  const currentUid = bridgeCtx?.uid ?? '';
+  const currentProfile = bridgeCtx?.profile ?? null;
+  const showToast = bridgeCtx?.showToast;
+  const profileRef = useRef(currentProfile);
+  profileRef.current = currentProfile;
 
-  const ranked = useMemo(() => {
-    return people
-      .filter((p) =>
-        platformFilter === 'all' ? true : p.platforms.some((pl) => pl.platform === platformFilter),
-      )
-      .map((person) => ({
-        person,
-        match: scorePersonMatch(person, signals, parsedIntent),
-      }))
-      .sort((a, b) => b.match.score - a.match.score);
-  }, [people, platformFilter, signals, parsedIntent]);
+  const refresh = useCallback(async () => {
+    if (!currentUid) {
+      setSnapshot(EMPTY_SNAPSHOT);
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
+    const data = await loadNetworkingSnapshot(currentUid, profileRef.current);
+    setSnapshot(data);
+    setLoading(false);
+  }, [currentUid, authTick]);
+
+  useEffect(() => {
+    void refresh();
+  }, [refresh]);
+
+  const filteredFriends = useMemo(
+    () => filterPeers(snapshot.friends, currentProfile, filters),
+    [snapshot.friends, currentProfile, filters],
+  );
+
+  const filteredDiscover = useMemo(
+    () => filterPeers(snapshot.discoverPeers, currentProfile, filters),
+    [snapshot.discoverPeers, currentProfile, filters],
+  );
+
+  const hasActiveFilters =
+    filters.query.trim().length > 0 ||
+    filters.sameBranch ||
+    filters.sameTrack ||
+    filters.sameCity;
+
+  const clearFilters = () =>
+    setFilters({ query: '', sameBranch: false, sameTrack: false, sameCity: false });
+
+  const selectedPeer = useMemo(() => {
+    if (!selectedPeerUid) return null;
+    return (
+      snapshot.friends.find((p) => p.uid === selectedPeerUid) ??
+      snapshot.discoverPeers.find((p) => p.uid === selectedPeerUid) ??
+      snapshot.incomingRequests.find((r) => r.peer.uid === selectedPeerUid)?.peer ??
+      snapshot.outgoingRequests.find((r) => r.peer.uid === selectedPeerUid)?.peer ??
+      null
+    );
+  }, [selectedPeerUid, snapshot]);
 
   if (!canAccessWorld(stage)) {
     return <StageGate />;
   }
 
-  const handleGitHubSearch = async (queryOverride?: string) => {
-    setLoadingSource('github');
-    setApiNotice(null);
-    const q = (queryOverride ?? intentText).trim() || signals.skills[0] || 'react';
-    const res = await discoverGitHubDevelopers({ query: q, city: signals.city });
-    setLoadingSource(null);
-    if (!res.ok) {
-      setApiNotice({ code: 'GITHUB_ERROR', message: res.message });
-      return;
+  const handleAddFriend = async (peer: PeerProfile) => {
+    if (!currentUid) return;
+    setBusyUid(peer.uid);
+    try {
+      await sendFriendRequest(currentUid, peer.uid);
+      showToast?.(`Friend request sent to ${peer.displayName}.`);
+      await refresh();
+    } catch {
+      showToast?.('Could not send friend request.', 'error');
+    } finally {
+      setBusyUid(null);
     }
-    const merged = await mergeDiscoveredPeople(res.people);
-    setPeople(merged);
   };
 
-  const handleWebPeopleSearch = async (e?: React.FormEvent) => {
-    e?.preventDefault();
-    const q = intentText.trim();
-    if (!q) return;
-    setLoadingSource('web');
-    setApiNotice(null);
-    const res = await discoverLivePeople({
-      intent: q,
-      city: signals.city,
-      skills: signals.skills,
-    });
-    setLoadingSource(null);
-    if (!res.ok) {
-      setApiNotice(res.error);
-      return;
+  const handleCancelRequest = async (peer: PeerProfile) => {
+    if (!currentUid) return;
+    setBusyUid(peer.uid);
+    try {
+      await declineOrCancelFriendRequest(makeFriendshipId(currentUid, peer.uid));
+      showToast?.(`Cancelled friend request to ${peer.displayName}.`);
+      await refresh();
+    } catch {
+      showToast?.('Could not cancel request.', 'error');
+    } finally {
+      setBusyUid(null);
     }
-    const merged = await mergeDiscoveredPeople(res.people);
-    setPeople(merged);
   };
 
-  const handleOAuth = async (provider: 'linkedin' | 'github' | 'google') => {
-    setOAuthError(null);
-    const res = await signInWithProvider(provider);
-    if (!res.ok) {
-      setOAuthError(res.message);
+  const handleAcceptRequest = async (peer: PeerProfile) => {
+    if (!currentUid) return;
+    setBusyUid(peer.uid);
+    try {
+      await acceptFriendRequest(currentUid, peer.uid);
+      showToast?.(`You and ${peer.displayName} are now friends!`);
+      await refresh();
+    } catch {
+      showToast?.('Could not accept friend request.', 'error');
+    } finally {
+      setBusyUid(null);
+    }
+  };
+
+  const handleDeclineRequest = async (peer: PeerProfile) => {
+    if (!currentUid) return;
+    setBusyUid(peer.uid);
+    try {
+      await declineOrCancelFriendRequest(makeFriendshipId(currentUid, peer.uid));
+      showToast?.(`Declined request from ${peer.displayName}.`);
+      await refresh();
+    } catch {
+      showToast?.('Could not decline request.', 'error');
+    } finally {
+      setBusyUid(null);
+    }
+  };
+
+  const handleRemoveFriend = async (peer: PeerProfile) => {
+    if (!currentUid) return;
+    setBusyUid(peer.uid);
+    try {
+      await removeFriend(currentUid, peer.uid);
+      if (selectedPeerUid === peer.uid) setSelectedPeerUid(null);
+      showToast?.(`Removed ${peer.displayName} from friends.`);
+      await refresh();
+    } catch {
+      showToast?.('Could not remove friend.', 'error');
+    } finally {
+      setBusyUid(null);
+    }
+  };
+
+  const handleBlockPeer = async (peer: PeerProfile) => {
+    const ok = await getBridge().blockPerson?.(peer.uid, peer.displayName);
+    if (ok) {
+      if (selectedPeerUid === peer.uid) setSelectedPeerUid(null);
+      await refresh();
+    }
+  };
+
+  const requestCount = snapshot.incomingRequests.length + snapshot.outgoingRequests.length;
+
+  const tabs: { id: NetworkTab; label: string; count: number }[] = [
+    { id: 'friends', label: 'My Friends', count: snapshot.friends.length },
+    { id: 'requests', label: 'Requests', count: requestCount },
+    { id: 'discover', label: 'Discover Peers', count: snapshot.discoverPeers.length },
+  ];
+
+  const toggleFilterChip = (key: 'sameBranch' | 'sameTrack' | 'sameCity') => {
+    if (!currentProfile) return;
+    if (key === 'sameBranch' && !currentProfile.subRole.trim() && !filters.sameBranch) {
+      showToast?.('Add your course or role in Profile to filter by Same Branch.');
       return;
     }
-    const conn: LinkedInConnection = {
-      connected: true,
-      mode: 'oauth',
-      connectedAt: new Date().toISOString().slice(0, 10),
-      profileName: res.user.displayName || res.user.email || 'Signed-in User',
-      headline: `Connected via ${provider}`,
-    };
-    await saveOAuthConnection(conn);
-    setOAuthConn(conn);
+    if (key === 'sameTrack' && currentProfile.interests.length === 0 && !filters.sameTrack) {
+      showToast?.('Select interests in Profile to filter by Same Career Track.');
+      return;
+    }
+    if (key === 'sameCity' && !currentProfile.city.trim() && !filters.sameCity) {
+      showToast?.('Add your city in Profile to filter by Same City.');
+      return;
+    }
+    setFilters((prev) => ({ ...prev, [key]: !prev[key] }));
   };
 
   return (
-    <div className="flex flex-col gap-6">
-      <div>
-        <h1 className="font-headline text-headline-lg text-cm-text">{t('net.title')}</h1>
-        <p className="font-body text-body-md text-cm-muted">{t('net.subtitle')}</p>
-      </div>
-
-      <NetworkSubnav />
-
-      {/* Real Firebase OAuth Card */}
-      <Card padding="md" className="flex flex-wrap items-center justify-between gap-4">
-        <div className="min-w-0">
-          <div className="flex items-center gap-2">
-            <h2 className="font-headline text-headline-sm text-cm-text">
-              Connect Account — for signal, not contacts
-            </h2>
-            {oauthConn?.connected && <Badge tone="success">Connected: {oauthConn.profileName}</Badge>}
-          </div>
-          <p className="font-body text-body-md text-cm-muted mt-0.5">
-            Sign in with Firebase OAuth (LinkedIn, GitHub, or Google). We never import your contact list.
-          </p>
-          {oauthError && <p className="font-label text-label-sm text-warning mt-1">{oauthError}</p>}
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button variant="secondary" size="sm" onClick={() => void handleOAuth('linkedin')}>
-            LinkedIn OAuth
-          </Button>
-          <Button variant="secondary" size="sm" onClick={() => void handleOAuth('github')}>
-            GitHub OAuth
-          </Button>
-          <Button variant="secondary" size="sm" onClick={() => void handleOAuth('google')}>
-            Google OAuth
-          </Button>
-        </div>
-      </Card>
-
-      {/* Intent Search + Live GitHub & Web Grounded Discovery */}
-      <Card padding="md" className="flex flex-col gap-3">
-        <form onSubmit={handleWebPeopleSearch} className="flex flex-wrap items-center gap-2">
-          <div className="relative flex-1 min-w-[240px]">
-            <Icon
-              name="psychology"
-              size="md"
-              className="absolute left-3 top-1/2 -translate-y-1/2 text-cm-muted"
-            />
-            <input
-              type="text"
-              value={intentText}
-              onChange={(e) => setIntentText(e.target.value)}
-              placeholder={t('net.intentPlaceholder')}
-              className="w-full min-h-[46px] pl-10 pr-4 rounded-sm bg-cm-surface-2 border border-cm-border text-cm-text font-body text-body-md"
-            />
-          </div>
-          <Button
-            type="button"
-            variant="secondary"
-            size="lg"
-            disabled={loadingSource !== null}
-            onClick={() => void handleGitHubSearch()}
-          >
-            <Icon name="code" size="sm" />
-            <span>{loadingSource === 'github' ? 'Searching GitHub…' : 'Discover on GitHub'}</span>
-          </Button>
-          <Button type="submit" size="lg" disabled={loadingSource !== null || !intentText.trim()}>
-            <Icon name="travel_explore" size="sm" />
-            <span>{loadingSource === 'web' ? 'Searching Web…' : 'Search Public Profiles'}</span>
-          </Button>
-        </form>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="font-label text-label-sm text-cm-muted">Try:</span>
-          {INTENT_EXAMPLES.map((ex) => (
+    <div className="flex flex-col gap-2xl">
+      {/* 3-Tab Clean Navigation */}
+      <nav aria-label="Networking tabs" className="border-b cm-border flex items-center gap-2xl overflow-x-auto">
+        {tabs.map((tab) => {
+          const isActive = activeTab === tab.id;
+          return (
             <button
-              key={ex}
+              key={tab.id}
               type="button"
-              onClick={() => setIntentText(ex)}
-              className="cm-focus-ring px-3 py-1 rounded-full bg-cm-surface-2 border border-cm-border hover:border-cm-primary font-label text-label-sm text-cm-text"
+              role="tab"
+              aria-selected={isActive}
+              onClick={() => setActiveTab(tab.id)}
+              className={`relative py-md inline-flex items-center gap-sm font-label text-label-lg whitespace-nowrap transition-colors ${
+                isActive ? 'cm-ink font-semibold' : 'cm-muted hover:[color:var(--text)]'
+              }`}
             >
-              {ex}
+              <span>{tab.label}</span>
+              <span
+                className={`px-2 py-0.5 rounded-full font-mono text-label-sm cm-num ${
+                  isActive
+                    ? 'cm-primary-soft cm-on-primary-soft'
+                    : 'cm-surface-2 cm-muted border cm-border'
+                }`}
+              >
+                {tab.count}
+              </span>
+              {isActive && (
+                <motion.span
+                  layoutId="network-tab-indicator"
+                  transition={{ duration: 0.24, ease: EASE_OUT }}
+                  className="absolute left-0 right-0 bottom-[-1px] h-[2px] rounded-full bg-[color:var(--primary)]"
+                  aria-hidden="true"
+                />
+              )}
             </button>
-          ))}
-        </div>
-      </Card>
+          );
+        })}
+      </nav>
 
-      {apiNotice && (
-        <Card padding="md" className="border-warning/50 bg-warning/10 flex flex-col gap-1">
-          <p className="font-headline text-headline-sm text-cm-text">
-            {apiNotice.code === 'MISSING_GEMINI_KEY'
-              ? 'Add GEMINI_API_KEY to .env for Public Web People Search'
-              : 'Discovery Notice'}
-          </p>
-          <p className="font-body text-body-md text-cm-muted">
-            {apiNotice.message}{' '}
-            {apiNotice.code === 'MISSING_GEMINI_KEY' &&
-              'GitHub developer discovery works immediately without GEMINI_API_KEY.'}
-          </p>
-        </Card>
+      {/* Non-blocking privacy status hint when user's own profile is private */}
+      {currentProfile && !currentProfile.communityDiscoverable && (
+        <div className="cm-card p-lg flex flex-wrap items-center justify-between gap-md cm-surface-2">
+          <div className="flex items-center gap-md min-w-0">
+            <span className="material-symbols-outlined text-headline-md cm-muted shrink-0" aria-hidden="true">
+              visibility_off
+            </span>
+            <p className="font-body text-body-md cm-muted">
+              Your Networking privacy is set to <strong className="cm-text">Private</strong>. Turn on discoverability in Profile so peers can find you.
+            </p>
+          </div>
+          <Link to="/app/profile" className="cm-btn cm-btn-secondary !min-h-[38px] !py-xs !px-md font-label text-label-md shrink-0">
+            Privacy settings
+          </Link>
+        </div>
       )}
 
-      {/* Platform Filters */}
-      <div className="flex flex-wrap items-center gap-2">
-        {PLATFORM_CHIPS.map((c) => (
-          <Chip
-            key={c.id}
-            selected={platformFilter === c.id}
-            onClick={() => setPlatformFilter(c.id)}
-          >
-            {c.label}
-          </Chip>
-        ))}
-      </div>
+      {/* Search & Filter Pills (shown on Friends & Discover) */}
+      {activeTab !== 'requests' && (
+        <section className="cm-card p-lg flex flex-col gap-md" aria-label="Search and filter peers">
+          <div className="relative">
+            <span
+              className="material-symbols-outlined text-headline-md cm-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+              aria-hidden="true"
+            >
+              search
+            </span>
+            <input
+              type="search"
+              value={filters.query}
+              onChange={(e) => setFilters((prev) => ({ ...prev, query: e.target.value }))}
+              placeholder="Search by name or college / course…"
+              aria-label="Search peers by name or college or course"
+              className="cm-input !pl-10"
+            />
+          </div>
 
-      {ranked.length === 0 ? (
+          <div className="flex flex-wrap items-center gap-sm">
+            {(
+              [
+                { key: 'sameBranch', label: 'Same Branch', icon: 'school' },
+                { key: 'sameTrack', label: 'Same Career Track', icon: 'track_changes' },
+                { key: 'sameCity', label: 'Same City', icon: 'location_on' },
+              ] as const
+            ).map((chip) => {
+              const selected = filters[chip.key];
+              return (
+                <button
+                  key={chip.key}
+                  type="button"
+                  aria-pressed={selected}
+                  onClick={() => toggleFilterChip(chip.key)}
+                  className={`cm-pill cursor-pointer transition-colors ${
+                    selected
+                      ? 'cm-primary-soft cm-on-primary-soft border-[color:var(--primary)]'
+                      : 'hover:border-[color:var(--primary)]'
+                  }`}
+                >
+                  <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+                    {chip.icon}
+                  </span>
+                  <span>{chip.label}</span>
+                </button>
+              );
+            })}
+
+            {hasActiveFilters && (
+              <button
+                type="button"
+                onClick={clearFilters}
+                className="cm-nav-link font-label text-label-sm cm-muted ml-auto"
+              >
+                Clear filters
+              </button>
+            )}
+          </div>
+        </section>
+      )}
+
+      {snapshot.permissionError && (
+        <div className="cm-card p-xl border-[color:var(--warning)] flex flex-wrap items-center justify-between gap-md">
+          <div>
+            <h2 className="font-headline text-headline-sm font-bold cm-text">
+              Firestore networking rules need deployment
+            </h2>
+            <p className="font-body text-body-md cm-muted mt-xs">
+              Run <code className="font-mono">firebase deploy --only firestore:rules</code> so peer profiles and friend requests can be read and saved.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => void refresh()}
+            className="cm-btn cm-btn-secondary !min-h-[38px] !py-xs !px-md font-label text-label-md"
+          >
+            Retry
+          </button>
+        </div>
+      )}
+
+      {loading ? (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-lg">
+          <Skeleton className="h-44 w-full" />
+          <Skeleton className="h-44 w-full" />
+        </div>
+      ) : activeTab === 'friends' ? (
+        filteredFriends.length === 0 ? (
+          <EmptyState
+            icon="group"
+            title={hasActiveFilters ? 'No friends match your filters' : 'No friends added yet'}
+            body={
+              hasActiveFilters
+                ? 'Try clearing your search or filter pills to see all your friends.'
+                : 'Connect with students and peers on your career track to build your circle.'
+            }
+            action={
+              hasActiveFilters ? (
+                <button type="button" onClick={clearFilters} className="cm-btn cm-btn-secondary">
+                  Clear filters
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('discover')}
+                  className="cm-btn cm-btn-primary"
+                >
+                  Discover Peers
+                </button>
+              )
+            }
+          />
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-lg">
+            {filteredFriends.map((peer) => (
+              <PeerCard
+                key={peer.uid}
+                peer={peer}
+                relationship="friends"
+                context={computePeerContext(currentProfile, peer, snapshot.friendIds)}
+                busy={busyUid === peer.uid}
+                onOpenProfile={(p) => setSelectedPeerUid(p.uid)}
+              />
+            ))}
+          </div>
+        )
+      ) : activeTab === 'requests' ? (
+        snapshot.incomingRequests.length === 0 && snapshot.outgoingRequests.length === 0 ? (
+          <EmptyState
+            icon="mark_email_unread"
+            title="No pending friend requests"
+            body="Incoming requests from peers and requests you send will appear here."
+            action={
+              <button
+                type="button"
+                onClick={() => setActiveTab('discover')}
+                className="cm-btn cm-btn-primary"
+              >
+                Discover Peers
+              </button>
+            }
+          />
+        ) : (
+          <div className="flex flex-col gap-2xl">
+            {snapshot.incomingRequests.length > 0 && (
+              <section className="flex flex-col gap-md">
+                <h2 className="font-headline text-headline-sm font-bold cm-text">
+                  Incoming requests ({snapshot.incomingRequests.length})
+                </h2>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-lg">
+                  {snapshot.incomingRequests.map(({ peer }) => (
+                    <PeerCard
+                      key={peer.uid}
+                      peer={peer}
+                      relationship="incoming"
+                      context={computePeerContext(currentProfile, peer, snapshot.friendIds)}
+                      busy={busyUid === peer.uid}
+                      onOpenProfile={(p) => setSelectedPeerUid(p.uid)}
+                      onAcceptRequest={(p) => void handleAcceptRequest(p)}
+                      onDeclineRequest={(p) => void handleDeclineRequest(p)}
+                    />
+                  ))}
+                </div>
+              </section>
+            )}
+
+            {snapshot.outgoingRequests.length > 0 && (
+              <section className="flex flex-col gap-md">
+                <h2 className="font-headline text-headline-sm font-bold cm-text">
+                  Sent requests ({snapshot.outgoingRequests.length})
+                </h2>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-lg">
+                  {snapshot.outgoingRequests.map(({ peer }) => (
+                    <PeerCard
+                      key={peer.uid}
+                      peer={peer}
+                      relationship="outgoing"
+                      context={computePeerContext(currentProfile, peer, snapshot.friendIds)}
+                      busy={busyUid === peer.uid}
+                      onOpenProfile={(p) => setSelectedPeerUid(p.uid)}
+                      onCancelRequest={(p) => void handleCancelRequest(p)}
+                    />
+                  ))}
+                </div>
+              </section>
+            )}
+          </div>
+        )
+      ) : filteredDiscover.length === 0 ? (
         <EmptyState
-          icon="group_add"
-          title="No people discovered yet"
-          body="Discover real developers on GitHub by skill or location, or search public profiles by intent."
+          icon="person_search"
+          title={hasActiveFilters ? 'No peers match your filters' : 'No discoverable peers yet'}
+          body={
+            hasActiveFilters
+              ? 'Try removing a filter pill or broadening your search.'
+              : 'Registered users who enable Discoverable in their Profile privacy settings will appear here.'
+          }
           action={
-            <Button onClick={() => void handleGitHubSearch('react')} disabled={loadingSource !== null}>
-              <Icon name="code" size="sm" />
-              <span>Discover developers on GitHub</span>
-            </Button>
+            hasActiveFilters ? (
+              <button type="button" onClick={clearFilters} className="cm-btn cm-btn-secondary">
+                Clear filters
+              </button>
+            ) : (
+              <Link to="/app/profile" className="cm-btn cm-btn-secondary">
+                Manage Profile Privacy
+              </Link>
+            )
           }
         />
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {ranked.map(({ person, match }) => (
-            <PersonCard
-              key={person.id}
-              person={person}
-              match={match}
-              connected={connectedIds.includes(person.id)}
-              pinned={pinnedIds.includes(person.id)}
-              onConnect={(p) =>
-                void connectWithPerson(p).then((res) => setConnectedIds(res.connectedIds))
-              }
-              onPin={(id) => void togglePinPerson(id).then(setPinnedIds)}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-lg">
+          {filteredDiscover.map((peer) => (
+            <PeerCard
+              key={peer.uid}
+              peer={peer}
+              relationship={getPeerRelationship(currentUid, peer.uid, snapshot.friendships)}
+              context={computePeerContext(currentProfile, peer, snapshot.friendIds)}
+              busy={busyUid === peer.uid}
+              onOpenProfile={(p) => setSelectedPeerUid(p.uid)}
+              onAddFriend={(p) => void handleAddFriend(p)}
+              onCancelRequest={(p) => void handleCancelRequest(p)}
+              onAcceptRequest={(p) => void handleAcceptRequest(p)}
+              onDeclineRequest={(p) => void handleDeclineRequest(p)}
             />
           ))}
         </div>
       )}
+
+      <PeerProfileDrawer
+        peer={selectedPeer}
+        relationship={
+          selectedPeer
+            ? getPeerRelationship(currentUid, selectedPeer.uid, snapshot.friendships)
+            : 'none'
+        }
+        context={
+          selectedPeer
+            ? computePeerContext(currentProfile, selectedPeer, snapshot.friendIds)
+            : null
+        }
+        myGoals={snapshot.myGoals}
+        busy={selectedPeer ? busyUid === selectedPeer.uid : false}
+        onClose={() => setSelectedPeerUid(null)}
+        onAddFriend={(p) => void handleAddFriend(p)}
+        onCancelRequest={(p) => void handleCancelRequest(p)}
+        onAcceptRequest={(p) => void handleAcceptRequest(p)}
+        onDeclineRequest={(p) => void handleDeclineRequest(p)}
+        onRemoveFriend={(p) => void handleRemoveFriend(p)}
+        onBlockPeer={(p) => void handleBlockPeer(p)}
+      />
     </div>
   );
 }

@@ -10,7 +10,8 @@ Isolation: All feature code lives in `src/features/_shared/`, `src/features/oppo
 Copy `.env.example` to `.env`:
 
 - `GEMINI_API_KEY` — Required for live Google Search Grounding endpoints (`/api/discover-opportunities`, `/api/discover-people`, `/api/financial-products`).
-- `VITE_GITHUB_TOKEN` — Optional; raises GitHub REST API rate limits from 60/hr to 5,000/hr.
+- `GITHUB_TOKEN` — Server-side only (used by `api/github.ts`). Raises GitHub REST API rate limits from 60/hr to 5,000/hr. Never prefix with `VITE_`: that would publish it to the browser bundle.
+- `FIREBASE_SERVICE_ACCOUNT_B64` — Server-side only. Base64 of the Firebase service-account JSON; verifies user ID tokens on `/api/*`.
 
 ---
 

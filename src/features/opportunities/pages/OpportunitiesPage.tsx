@@ -1,6 +1,9 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
+import { addDoc, collection } from 'firebase/firestore';
+import { db } from '../../../lib/firebase';
+import { useAuth } from '../../../context/AuthContext';
 import { useCopy } from '../../_shared/i18n';
 import { canAccessWorld, getAllowedCategories, getDefaultCategory } from '../../_shared/lifeStage';
 import { evaluateDeadlineReminders } from '../../_shared/notifications';
@@ -11,6 +14,7 @@ import { Icon } from '../../_shared/ui/Icon';
 import { Drawer } from '../../_shared/ui/Overlay';
 import { Button, Card, Chip, EmptyState, Skeleton } from '../../_shared/ui/Primitives';
 import { StageGate } from '../../_shared/ui/StageGate';
+import { Magnetic } from '../../../components/Magnetic';
 import { FinancialProductsPanel } from '../components/FinancialProductsPanel';
 import { OpportunityCard } from '../components/OpportunityCard';
 import { computeOpportunityMatch } from '../services/matchEngine';
@@ -35,6 +39,54 @@ const CATEGORY_LABEL_KEY: Record<
 };
 
 export function OpportunitiesPage() {
+  const { user, profile, showToast } = useAuth() as {
+    user?: { uid?: string; displayName?: string | null; email?: string | null } | null;
+    profile?: { displayName?: string | null } | null;
+    showToast?: (msg: string, type?: string) => void;
+  };
+  const [createOpen, setCreateOpen] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const [createError, setCreateError] = useState<string | null>(null);
+  const [oppForm, setOppForm] = useState({
+    title: '',
+    type: 'Hackathon',
+    city: 'Online',
+    date: '',
+    url: '',
+    description: '',
+  });
+
+  const handleCreateOpportunity = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!oppForm.title.trim()) {
+      setCreateError('Please enter a title for the opportunity.');
+      return;
+    }
+    setCreating(true);
+    setCreateError(null);
+    try {
+      await addDoc(collection(db, 'events'), {
+        title: oppForm.title.trim(),
+        type: oppForm.type.trim() || 'Event',
+        city: oppForm.city.trim() || 'Online',
+        date: oppForm.date.trim() || 'TBD',
+        url: oppForm.url.trim(),
+        description: oppForm.description.trim(),
+        organizerId: user?.uid || '',
+        organizerName: profile?.displayName || user?.displayName || user?.email || 'Member',
+        status: 'pending_verification',
+        createdAt: new Date().toISOString(),
+      });
+      setOppForm({ title: '', type: 'Hackathon', city: 'Online', date: '', url: '', description: '' });
+      setCreateOpen(false);
+      showToast?.('Opportunity submitted for admin review.');
+    } catch (err) {
+      console.error('Failed to submit opportunity:', err);
+      setCreateError('Could not submit opportunity. Please try again.');
+    } finally {
+      setCreating(false);
+    }
+  };
   const t = useCopy();
   const [stage] = useLifeStage();
   const { signals } = useUserSignals();
@@ -141,6 +193,10 @@ export function OpportunitiesPage() {
           <p className="font-body text-body-md text-cm-muted">{t('opp.subtitle')}</p>
         </div>
         <div className="flex items-center gap-2">
+          <Button variant="primary" size="md" onClick={() => setCreateOpen(true)}>
+            <Icon name="add" size="sm" />
+            <span>Create opportunity</span>
+          </Button>
           <Link to="/opportunities/saved">
             <Button variant="secondary" size="md">
               <Icon name="bookmarks" size="sm" />
@@ -189,10 +245,12 @@ export function OpportunitiesPage() {
                 className="w-full min-h-[46px] pl-10 pr-4 rounded-sm bg-cm-surface border border-cm-border text-cm-text font-body text-body-md"
               />
             </div>
-            <Button type="submit" size="lg" disabled={searching}>
-              <Icon name="travel_explore" size="sm" />
-              <span>{searching ? 'Searching live…' : 'Search live'}</span>
-            </Button>
+            <Magnetic>
+              <Button type="submit" size="lg" disabled={searching}>
+                <Icon name="travel_explore" size="sm" />
+                <span>{searching ? 'Searching live…' : 'Search live'}</span>
+              </Button>
+            </Magnetic>
           </form>
 
           {apiError && (
@@ -324,6 +382,118 @@ export function OpportunitiesPage() {
           )}
         </div>
       </Drawer>
+
+      {createOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Create opportunity"
+        >
+          <div className="w-full max-w-lg rounded-md border border-cm-border bg-cm-surface p-6 shadow-xl">
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="font-headline text-headline-sm font-bold text-cm-text">
+                Submit an opportunity
+              </h2>
+              <button
+                type="button"
+                onClick={() => setCreateOpen(false)}
+                className="text-cm-muted hover:text-cm-text px-2 py-1"
+                aria-label="Close"
+              >
+                ✕
+              </button>
+            </div>
+            <form onSubmit={handleCreateOpportunity} className="flex flex-col gap-3">
+              <label className="flex flex-col gap-1">
+                <span className="font-label text-label-sm text-cm-muted">Title *</span>
+                <input
+                  type="text"
+                  required
+                  value={oppForm.title}
+                  onChange={(e) => setOppForm((f) => ({ ...f, title: e.target.value }))}
+                  placeholder="e.g. Smart India Hackathon 2026"
+                  className="px-3 py-2 rounded-sm bg-cm-surface-2 border border-cm-border text-cm-text font-body text-body-md"
+                />
+              </label>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <label className="flex flex-col gap-1">
+                  <span className="font-label text-label-sm text-cm-muted">Type</span>
+                  <select
+                    value={oppForm.type}
+                    onChange={(e) => setOppForm((f) => ({ ...f, type: e.target.value }))}
+                    className="px-3 py-2 rounded-sm bg-cm-surface-2 border border-cm-border text-cm-text font-body text-body-md"
+                  >
+                    <option value="Hackathon">Hackathon</option>
+                    <option value="Scholarship">Scholarship</option>
+                    <option value="Internship">Internship</option>
+                    <option value="Workshop">Workshop</option>
+                    <option value="Competition">Competition</option>
+                    <option value="Event">Event</option>
+                  </select>
+                </label>
+                <label className="flex flex-col gap-1">
+                  <span className="font-label text-label-sm text-cm-muted">City / Mode</span>
+                  <input
+                    type="text"
+                    value={oppForm.city}
+                    onChange={(e) => setOppForm((f) => ({ ...f, city: e.target.value }))}
+                    placeholder="Online or City"
+                    className="px-3 py-2 rounded-sm bg-cm-surface-2 border border-cm-border text-cm-text font-body text-body-md"
+                  />
+                </label>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <label className="flex flex-col gap-1">
+                  <span className="font-label text-label-sm text-cm-muted">Date / Deadline</span>
+                  <input
+                    type="date"
+                    value={oppForm.date}
+                    onChange={(e) => setOppForm((f) => ({ ...f, date: e.target.value }))}
+                    className="px-3 py-2 rounded-sm bg-cm-surface-2 border border-cm-border text-cm-text font-body text-body-md"
+                  />
+                </label>
+                <label className="flex flex-col gap-1">
+                  <span className="font-label text-label-sm text-cm-muted">Link / URL</span>
+                  <input
+                    type="url"
+                    value={oppForm.url}
+                    onChange={(e) => setOppForm((f) => ({ ...f, url: e.target.value }))}
+                    placeholder="https://…"
+                    className="px-3 py-2 rounded-sm bg-cm-surface-2 border border-cm-border text-cm-text font-body text-body-md"
+                  />
+                </label>
+              </div>
+              <label className="flex flex-col gap-1">
+                <span className="font-label text-label-sm text-cm-muted">Description</span>
+                <textarea
+                  rows={3}
+                  value={oppForm.description}
+                  onChange={(e) => setOppForm((f) => ({ ...f, description: e.target.value }))}
+                  placeholder="Eligibility, prizes, or key details…"
+                  className="px-3 py-2 rounded-sm bg-cm-surface-2 border border-cm-border text-cm-text font-body text-body-md"
+                />
+              </label>
+              {createError && (
+                <p className="font-body text-body-sm text-cm-error">{createError}</p>
+              )}
+              <div className="flex justify-end gap-2 mt-2">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="md"
+                  onClick={() => setCreateOpen(false)}
+                >
+                  Cancel
+                </Button>
+                <Button type="submit" variant="primary" size="md" disabled={creating}>
+                  {creating ? 'Submitting…' : 'Submit for review'}
+                </Button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

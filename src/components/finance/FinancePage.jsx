@@ -57,6 +57,7 @@ import {
   toggleTaxReminder,
 } from "../../services/finance/taxService";
 import { formatDateLabel, formatINR } from "../../services/finance/financeConstants";
+import { downloadFinanceXlsx } from "../../services/finance/exportXlsx";
 
 const TABS = [
   "Overview",
@@ -138,6 +139,14 @@ export default function FinancePage() {
     <div className="flex items-center gap-sm">
       <button
         type="button"
+        onClick={() => downloadFinanceXlsx(transactions)}
+        className="cm-btn cm-btn-secondary !min-h-10 !px-md !py-sm !text-label-md"
+      >
+        <span className="material-symbols-outlined text-headline-md" aria-hidden="true">download</span>
+        <span className="hidden sm:inline">Export XLSX</span>
+      </button>
+      <button
+        type="button"
         onClick={() => setIsCsvModalOpen(true)}
         className="cm-btn cm-btn-secondary !min-h-10 !px-md !py-sm !text-label-md"
       >
@@ -174,7 +183,7 @@ export default function FinancePage() {
           <div
             role="tablist"
             aria-label="Finance sections"
-            className="flex items-center gap-sm border-b cm-border overflow-x-auto"
+            className="cm-finance-tabs flex items-center gap-sm border-b cm-border overflow-x-auto"
           >
             {TABS.map((tab) => {
               const selected = activeTab === tab;
@@ -185,7 +194,7 @@ export default function FinancePage() {
                   role="tab"
                   aria-selected={selected}
                   onClick={() => setActiveTab(tab)}
-                  className={`min-h-[44px] px-lg font-label text-label-md whitespace-nowrap transition-colors ${
+                  className={`cm-finance-tab flex-none min-h-[44px] px-lg font-label text-label-md whitespace-nowrap transition-colors ${
                     selected
                       ? "border-b-2 border-[color:var(--primary)] cm-ink font-semibold"
                       : "cm-muted hover:cm-text"

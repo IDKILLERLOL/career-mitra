@@ -15,6 +15,30 @@ service cloud.firestore {
       return isSignedIn() && request.auth.uid == userId;
     }
 
+    // Roles come from Firebase custom claims, which are signed and cannot be
+    // self-assigned by a client. Set them with scripts/set-claims.mjs.
+    // The email check is a bootstrap fallback so the owner is not locked out
+    // before the superAdmin claim is set; remove it once the claim exists.
+    function isSuperAdmin() {
+      return isSignedIn() && (
+        request.auth.token.superAdmin == true
+        || (
+          request.auth.token.email != null
+          && request.auth.token.email.lower() == 'i.doshi30@gmail.com'
+        )
+      );
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        isSuperAdmin() || request.auth.token.admin == true
+      );
+    }
+
+    function changedKeys() {
+      return request.resource.data.diff(resource.data).affectedKeys();
+    }
+
     function isValidOptionalString(data, field, maxLen) {
       return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
     }
@@ -32,13 +56,21 @@ service cloud.firestore {
         && isValidOptionalString(data, 'email', 254)
         && isValidOptionalString(data, 'photoURL', 2048)
         && isValidOptionalString(data, 'stage', 32)
+        && isValidOptionalString(data, 'accountType', 32)
         && isValidOptionalString(data, 'subRole', 120)
+        && isValidOptionalString(data, 'country', 120)
+        && isValidOptionalString(data, 'state', 120)
         && isValidOptionalString(data, 'city', 120)
         && isValidOptionalString(data, 'bio', 1000)
         && isValidOptionalString(data, 'theme', 32)
         && isValidOptionalString(data, 'createdAt', 64)
         && isValidOptionalString(data, 'updatedAt', 64)
+        && isValidOptionalString(data, 'lastActiveDate', 40)
         && (!('skills' in data) || (data.skills is list && data.skills.size() <= 50))
+        && (!('interests' in data) || (data.interests is list && data.interests.size() <= 50))
+        && (!('onboardingComplete' in data) || data.onboardingComplete is bool)
+        && (!('communityDiscoverable' in data) || data.communityDiscoverable is bool)
+        && (!('isAdmin' in data) || data.isAdmin is bool)
         && (!('xp' in data) || isValidNonNegInt(data.xp))
         && (!('streak' in data) || isValidNonNegInt(data.streak));
     }
@@ -48,15 +80,55 @@ service cloud.firestore {
       return data is map && data.keys().size() <= 50;
     }
 
+    function isValidPeerProfile(data) {
+      return data is map
+        && data.keys().size() <= 20
+        && isValidOptionalString(data, 'uid', 128)
+        && isValidOptionalString(data, 'displayName', 120)
+        && isValidOptionalString(data, 'photoURL', 2048)
+        && isValidOptionalString(data, 'stage', 32)
+        && isValidOptionalString(data, 'subRole', 120)
+        && isValidOptionalString(data, 'country', 120)
+        && isValidOptionalString(data, 'state', 120)
+        && isValidOptionalString(data, 'city', 120)
+        && isValidOptionalString(data, 'bio', 1000)
+        && isValidOptionalString(data, 'updatedAt', 64)
+        && (!('communityDiscoverable' in data) || data.communityDiscoverable is bool)
+        && (!('skills' in data) || (data.skills is list && data.skills.size() <= 50))
+        && (!('interests' in data) || (data.interests is list && data.interests.size() <= 50))
+        && (!('friendIds' in data) || (data.friendIds is list && data.friendIds.size() <= 500))
+        && (!('publicGoals' in data) || (data.publicGoals is list && data.publicGoals.size() <= 20))
+        && (!('xp' in data) || isValidNonNegInt(data.xp))
+        && (!('streak' in data) || isValidNonNegInt(data.streak));
+    }
+
     // =========================================================================
     // User Profiles & User-Scoped Subcollections
     // =========================================================================
 
-    // ponytail: hackathon-open admin rules; restrict to custom-claim admin role in prod.
     match /users/{userId} {
-      allow read: if isSignedIn();
-      allow create: if isOwner(userId) && isValidUserProfile(request.resource.data);
-      allow update: if isSignedIn() && isValidUserProfile(request.resource.data);
+      // Profiles contain private data (email, city, bio). Only the owner and
+      // moderators may read them.
+      allow read: if isOwner(userId) || isAdmin();
+
+      allow create: if isOwner(userId)
+        && isValidUserProfile(request.resource.data)
+        && !('isAdmin' in request.resource.data);
+
+      // Owners can edit their own profile but never grant themselves a role.
+      // Moderators can edit other profiles; only the super admin can change
+      // the isAdmin flag.
+      allow update: if isValidUserProfile(request.resource.data) && (
+        (
+          isOwner(userId)
+          && !('isAdmin' in changedKeys())
+        )
+        || (
+          isAdmin()
+          && (!('isAdmin' in changedKeys()) || isSuperAdmin())
+        )
+      );
+
       allow delete: if isOwner(userId);
 
       match /goals/{goalId} {
@@ -101,14 +173,142 @@ service cloud.firestore {
 
     match /courses/{courseId} {
       allow read: if isSignedIn();
-      allow create: if isSignedIn() && isBoundedDoc(request.resource.data);
-      allow update, delete: if isSignedIn();
+
+      allow create: if isSignedIn()
+        && isBoundedDoc(request.resource.data)
+        && request.resource.data.creatorId == request.auth.uid
+        && request.resource.data.status == 'pending_verification';
+
+      // Creators may edit their submission but cannot self-verify it;
+      // only moderators can change `status`.
+      allow update: if isBoundedDoc(request.resource.data) && (
+        isAdmin()
+        || (
+          isSignedIn()
+          && resource.data.creatorId == request.auth.uid
+          && !('status' in changedKeys())
+          && !('creatorId' in changedKeys())
+        )
+      );
+
+      allow delete: if isAdmin()
+        || (isSignedIn() && resource.data.creatorId == request.auth.uid);
     }
 
     match /events/{eventId} {
       allow read: if isSignedIn();
-      allow create: if isSignedIn() && isBoundedDoc(request.resource.data);
-      allow update, delete: if isSignedIn();
+
+      allow create: if isSignedIn()
+        && isBoundedDoc(request.resource.data)
+        && request.resource.data.organizerId == request.auth.uid
+        && request.resource.data.status == 'pending_verification';
+
+      allow update: if isBoundedDoc(request.resource.data) && (
+        isAdmin()
+        || (
+          isSignedIn()
+          && resource.data.organizerId == request.auth.uid
+          && !('status' in changedKeys())
+          && !('organizerId' in changedKeys())
+        )
+      );
+
+      allow delete: if isAdmin()
+        || (isSignedIn() && resource.data.organizerId == request.auth.uid);
+    }
+
+    // =========================================================================
+    // Blocks, Reports & Support
+    // =========================================================================
+
+    // Block documents are keyed "<blockerId>_<blockedId>" and hold only ids,
+    // so both sides can filter each other's content in the UI.
+    match /blocks/{blockId} {
+      // Only the two people involved can see a block record; a signed-in user
+      // must not be able to enumerate who blocked whom.
+      allow read: if isSignedIn()
+        && (
+          resource.data.blockerId == request.auth.uid
+          || resource.data.blockedId == request.auth.uid
+        );
+      allow create: if isSignedIn()
+        && request.resource.data.keys().size() <= 10
+        && request.resource.data.blockerId == request.auth.uid
+        && request.resource.data.blockedId is string
+        && request.resource.data.blockedId.size() <= 128
+        && blockId == request.auth.uid + '_' + request.resource.data.blockedId;
+      allow delete: if isSignedIn() && resource.data.blockerId == request.auth.uid;
+    }
+
+    match /reports/{reportId} {
+      allow create: if isSignedIn()
+        && request.resource.data.keys().size() <= 20
+        && request.resource.data.reporterId == request.auth.uid
+        && request.resource.data.status == 'open'
+        && request.resource.data.targetId is string
+        && request.resource.data.targetId.size() <= 128
+        && request.resource.data.reason is string
+        && request.resource.data.reason.size() <= 120
+        && request.resource.data.details is string
+        && request.resource.data.details.size() <= 2000;
+      allow read, update, delete: if isAdmin();
+    }
+
+    match /supportRequests/{requestId} {
+      allow create: if isSignedIn()
+        && request.resource.data.keys().size() <= 20
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.status == 'open'
+        && request.resource.data.subject is string
+        && request.resource.data.subject.size() <= 200
+        && request.resource.data.message is string
+        && request.resource.data.message.size() <= 4000;
+      allow read: if isAdmin()
+        || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow update, delete: if isAdmin();
+    }
+
+    // =========================================================================
+    // Peer Networking Profiles & Friendships
+    // =========================================================================
+
+    match /peerProfiles/{userId} {
+      allow read: if isSignedIn();
+      allow create, update: if isOwner(userId) && isValidPeerProfile(request.resource.data);
+      allow delete: if isOwner(userId);
+    }
+
+    match /friendships/{friendshipId} {
+      allow get: if isSignedIn() && (
+        resource == null || request.auth.uid in resource.data.users
+      );
+      allow list: if isSignedIn() && request.auth.uid in resource.data.users;
+
+      allow create: if isSignedIn()
+        && request.resource.data.keys().hasAll(['users', 'requesterId', 'recipientId', 'status', 'createdAt', 'updatedAt'])
+        && request.resource.data.keys().size() <= 10
+        && request.resource.data.users is list
+        && request.resource.data.users.size() == 2
+        && request.auth.uid in request.resource.data.users
+        && request.resource.data.requesterId == request.auth.uid
+        && request.resource.data.recipientId in request.resource.data.users
+        && request.resource.data.recipientId != request.auth.uid
+        && request.resource.data.status == 'pending'
+        && (
+          friendshipId == request.resource.data.users[0] + '_' + request.resource.data.users[1]
+          || friendshipId == request.resource.data.users[1] + '_' + request.resource.data.users[0]
+        );
+
+      allow update: if isSignedIn()
+        && request.auth.uid in resource.data.users
+        && resource.data.status == 'pending'
+        && request.resource.data.status == 'accepted'
+        && request.auth.uid == resource.data.recipientId
+        && request.resource.data.users == resource.data.users
+        && request.resource.data.requesterId == resource.data.requesterId
+        && request.resource.data.recipientId == resource.data.recipientId;
+
+      allow delete: if isSignedIn() && request.auth.uid in resource.data.users;
     }
 
     // =========================================================================

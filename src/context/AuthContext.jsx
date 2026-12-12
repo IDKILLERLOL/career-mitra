@@ -10,8 +10,11 @@ import {
   completeRedirectIfAny,
 } from "../lib/firebase";
 import { emptyProfile } from "../lib/stages";
+import { fetchBlockState } from "../lib/blocks";
+import { syncPeerProfile } from "../features/network/services/networkStore";
 
 const THEME_KEY = "careermitra:theme";
+const OWNER_EMAIL = "i.doshi30@gmail.com";
 const AuthContext = createContext(null);
 
 function applyThemeToDom(theme) {
@@ -71,8 +74,10 @@ async function ensureFirestoreProfile(user) {
         { streak: nextStreak, lastActiveDate: today, updatedAt: updated.updatedAt },
         { merge: true }
       );
+      void syncPeerProfile(user.uid, updated);
       return updated;
     }
+    void syncPeerProfile(user.uid, existing);
     return existing;
   }
 
@@ -89,6 +94,7 @@ async function ensureFirestoreProfile(user) {
     updatedAt: now,
   };
   await setDoc(doc(db, "users", user.uid), fresh);
+  void syncPeerProfile(user.uid, fresh);
   return fresh;
 }
 
@@ -98,13 +104,21 @@ async function saveFirestoreProfile(uid, patch) {
     setDoc(ref, { ...patch, updatedAt: new Date().toISOString() }, { merge: true }),
     10000
   );
-  return withTimeout(getFirestoreProfile(uid), 10000);
+  const updated = await withTimeout(getFirestoreProfile(uid), 10000);
+  if (updated) {
+    void syncPeerProfile(uid, updated);
+  }
+  return updated;
 }
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [profile, setProfile] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [claims, setClaims] = useState({});
+  const [blockedIds, setBlockedIds] = useState([]);
+  const [blockedByIds, setBlockedByIds] = useState([]);
+  const [blockedPeople, setBlockedPeople] = useState([]);
   const [theme, setThemeState] = useState(() => {
     const initial = readStoredTheme();
     applyThemeToDom(initial);
@@ -130,6 +144,53 @@ export function AuthProvider({ children }) {
       localStorage.setItem(THEME_KEY, normalized);
     } catch {}
   }, []);
+
+  const refreshBlocks = useCallback(async () => {
+    if (!user) {
+      setBlockedIds([]);
+      setBlockedByIds([]);
+      setBlockedPeople([]);
+      return;
+    }
+    try {
+      const state = await fetchBlockState(user.uid);
+      setBlockedIds(state.blocked);
+      setBlockedByIds(state.blockedBy);
+      setBlockedPeople(state.blockedPeople || []);
+    } catch {
+      // The blocks collection may not exist before the rules are deployed.
+      setBlockedIds([]);
+      setBlockedByIds([]);
+      setBlockedPeople([]);
+    }
+  }, [user]);
+
+  useEffect(() => {
+    void refreshBlocks();
+  }, [refreshBlocks]);
+
+  // Roles are issued by Firebase as signed custom claims, not stored in the
+  // user-writable profile document.
+  useEffect(() => {
+    let active = true;
+    if (!user) {
+      setClaims({});
+      return () => {
+        active = false;
+      };
+    }
+    user
+      .getIdTokenResult()
+      .then((result) => {
+        if (active) setClaims(result.claims || {});
+      })
+      .catch(() => {
+        if (active) setClaims({});
+      });
+    return () => {
+      active = false;
+    };
+  }, [user]);
 
   useEffect(() => {
     let active = true;
@@ -230,6 +291,14 @@ export function AuthProvider({ children }) {
 
   const needsOnboarding = Boolean(user && profile && profile.onboardingComplete === false);
 
+  // The owner email mirrors the Firestore rules bootstrap fallback, so the
+  // owner can reach the admin console before running scripts/set-claims.mjs.
+  // Firestore still enforces authorization on the server; this only drives UI.
+  const ownerEmail = String(claims.email || user?.email || "").toLowerCase();
+  const isOwner = ownerEmail === OWNER_EMAIL;
+  const isSuperAdmin = claims.superAdmin === true || isOwner;
+  const isAdmin = isSuperAdmin || claims.admin === true || Boolean(profile?.isAdmin);
+
   return (
     <AuthContext.Provider
       value={{
@@ -237,6 +306,13 @@ export function AuthProvider({ children }) {
         profile,
         loading,
         needsOnboarding,
+        claims,
+        isAdmin,
+        isSuperAdmin,
+        blockedIds,
+        blockedByIds,
+        blockedPeople,
+        refreshBlocks,
         theme,
         setTheme,
         signIn,

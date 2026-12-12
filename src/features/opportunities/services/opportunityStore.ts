@@ -1,6 +1,7 @@
 import { emitWorldEvent } from '../../_shared/events';
 import { addSkillsToProfile } from '../../_shared/shellAdapter';
 import { localPersistence, STORAGE_KEYS } from '../../_shared/storage';
+import { apiAuthHeaders } from '../../../lib/apiAuth';
 import type {
   ApplicationStatus,
   CourseOpportunity,
@@ -45,14 +46,26 @@ export async function discoverLiveOpportunities(params: {
   try {
     const res = await fetch('/api/discover-opportunities', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...(await apiAuthHeaders()) },
       body: JSON.stringify(params),
     });
-    const payload = (await res.json()) as {
+    const raw = await res.text();
+    let payload: {
       items?: Opportunity[];
       error?: string;
       message?: string;
-    };
+    } = {};
+    try {
+      payload = raw ? JSON.parse(raw) : {};
+    } catch {
+      return {
+        ok: false,
+        error: {
+          code: 'SERVER_ERROR',
+          message: 'Live search is temporarily unavailable. Please try again later.',
+        },
+      };
+    }
     if (!res.ok) {
       return {
         ok: false,
@@ -85,7 +98,7 @@ export async function discoverLiveFinancialProducts(params: {
   try {
     const res = await fetch('/api/financial-products', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...(await apiAuthHeaders()) },
       body: JSON.stringify(params),
     });
     const payload = (await res.json()) as {

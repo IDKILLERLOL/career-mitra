@@ -13,6 +13,7 @@ import {
 import { db } from "../lib/firebase";
 import { generateGeminiJson } from "../lib/gemini";
 import { useAuth } from "../context/AuthContext";
+import { syncPeerProfile } from "../features/network/services/networkStore";
 import AppShell from "../components/AppShell";
 
 const CATEGORIES = ["All", "Learning", "Career", "Financial", "Health", "Personal"];
@@ -153,7 +154,6 @@ export default function GoalsPage() {
   const [goals, setGoals] = useState([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState("All");
-  const [showArchived, setShowArchived] = useState(false);
 
   const [title, setTitle] = useState("");
   const [category, setCategory] = useState("Learning");
@@ -251,7 +251,8 @@ export default function GoalsPage() {
       };
 
       const ref = await addDoc(collection(db, "users", user.uid, "goals"), item);
-      setGoals((prev) => [{ id: ref.id, ...item }, ...prev]);
+      const nextGoals = [{ id: ref.id, ...item }, ...goals];
+      setGoals(nextGoals);
 
       // Auto-sync Learning goals & milestones to Learn → Syllabus
       if (category === "Learning") {
@@ -267,6 +268,15 @@ export default function GoalsPage() {
         }
       }
 
+      if (profile?.communityDiscoverable) {
+        void syncPeerProfile(user.uid, profile, {
+          publicGoals: nextGoals.slice(0, 20).map((g) => ({
+            title: g.title,
+            category: g.category || "General",
+            progress: g.progress || 0,
+          })),
+        });
+      }
       setTitle("");
       setDeadline("");
       setAiPlanPreview(null);
@@ -314,7 +324,17 @@ export default function GoalsPage() {
     const next = Math.min(100, (goal.progress || 0) + 25);
     try {
       await updateDoc(doc(db, "users", user.uid, "goals", goal.id), { progress: next });
-      setGoals((prev) => prev.map((g) => (g.id === goal.id ? { ...g, progress: next } : g)));
+      const nextGoals = goals.map((g) => (g.id === goal.id ? { ...g, progress: next } : g));
+      setGoals(nextGoals);
+      if (profile?.communityDiscoverable) {
+        void syncPeerProfile(user.uid, profile, {
+          publicGoals: nextGoals.slice(0, 20).map((g) => ({
+            title: g.title,
+            category: g.category || "General",
+            progress: g.progress || 0,
+          })),
+        });
+      }
       if (next > (goal.progress || 0)) {
         await saveProfile({ xp: (profile?.xp || 0) + 25 }).catch(() => {});
         showToast(next === 100 ? "Goal completed & archived! +25 XP" : "Progress updated! +25 XP");
@@ -328,7 +348,17 @@ export default function GoalsPage() {
     if (!user) return;
     try {
       await deleteDoc(doc(db, "users", user.uid, "goals", id));
-      setGoals((prev) => prev.filter((g) => g.id !== id));
+      const nextGoals = goals.filter((g) => g.id !== id);
+      setGoals(nextGoals);
+      if (profile?.communityDiscoverable) {
+        void syncPeerProfile(user.uid, profile, {
+          publicGoals: nextGoals.slice(0, 20).map((g) => ({
+            title: g.title,
+            category: g.category || "General",
+            progress: g.progress || 0,
+          })),
+        });
+      }
       showToast("Goal removed.");
     } catch {
       showToast("Could not remove goal.", "error");
@@ -336,8 +366,7 @@ export default function GoalsPage() {
   };
 
   const visibleGoals = goals.filter((g) => {
-    const isDone = (g.progress || 0) >= 100;
-    if (showArchived !== isDone) return false;
+    if ((g.progress || 0) >= 100) return false;
     if (filter !== "All" && g.category !== filter) return false;
     return true;
   });
@@ -494,9 +523,7 @@ export default function GoalsPage() {
       ) : visibleGoals.length === 0 ? (
         <div className="cm-card p-3xl text-center">
           <p className="font-body text-body-lg cm-muted">
-            {showArchived
-              ? "No completed goals in your archive yet."
-              : "No active goals here yet. Create one above to get started."}
+            No active goals here yet. Create one above to get started.
           </p>
         </div>
       ) : (

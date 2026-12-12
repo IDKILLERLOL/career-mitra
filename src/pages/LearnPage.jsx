@@ -15,6 +15,7 @@ import { hasValidGeminiKey, generateGeminiJson } from "../lib/gemini";
 import { useAuth } from "../context/AuthContext";
 import { relativeDate } from "../lib/stages";
 import AppShell from "../components/AppShell";
+import { Magnetic } from "../components/Magnetic";
 
 const SAMPLE_QUESTIONS = [
   "How does a TV work?",
@@ -159,7 +160,7 @@ const QUIZ_BANK = [
 ];
 
 export default function LearnPage() {
-  const { user, profile, saveProfile, showToast } = useAuth();
+  const { user, profile, saveProfile, showToast, blockedIds, blockedByIds } = useAuth();
   const hasSyllabus = profile?.stage === "child" || profile?.stage === "student";
 
   const [tab, setTab] = useState("explore");
@@ -201,13 +202,18 @@ export default function LearnPage() {
           getDocs(collection(db, "courses")),
         ]);
         if (!active) return;
+        const hidden = new Set([...blockedIds, ...blockedByIds]);
         setHistory(histSnap.docs.map((d) => ({ id: d.id, ...d.data() })));
         setTopics(sylSnap.docs.map((d) => ({ id: d.id, ...d.data() })));
         setQuizHistory(quizSnap.docs.map((d) => ({ id: d.id, ...d.data() })));
         setMyCourses(
           courseSnap.docs
             .map((d) => ({ id: d.id, ...d.data() }))
-            .filter((c) => c.creatorId === user.uid || c.status === "verified")
+            .filter(
+              (c) =>
+                c.creatorId === user.uid ||
+                (c.status === "verified" && !hidden.has(c.creatorId)),
+            )
         );
       } catch (err) {
         console.error("Failed to load Learn data:", err);
@@ -216,7 +222,7 @@ export default function LearnPage() {
     return () => {
       active = false;
     };
-  }, [user]);
+  }, [user, blockedIds, blockedByIds]);
 
   const handleExplore = async (qOverride) => {
     const q = (qOverride ?? queryText).trim();
@@ -470,9 +476,11 @@ export default function LearnPage() {
                   value={queryText}
                   onChange={(e) => setQueryText(e.target.value)}
                 />
-                <button type="submit" disabled={searching} className="cm-btn cm-btn-primary shrink-0">
-                  {searching ? "Searching…" : "Search"}
-                </button>
+                <Magnetic>
+                  <button type="submit" disabled={searching} className="cm-btn cm-btn-primary shrink-0">
+                    {searching ? "Searching…" : "Search"}
+                  </button>
+                </Magnetic>
               </form>
 
               <div className="flex flex-wrap gap-sm">

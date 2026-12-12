@@ -90,6 +90,7 @@ export function emptyProfile() {
     streak: 0,
     lastActiveDate: "",
     theme: "light",
+    communityDiscoverable: false,
   };
 }
 

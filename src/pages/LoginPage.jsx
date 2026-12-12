@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import { allowRateLimitedAction } from "../lib/rateLimit";
 
 function friendlyError(err) {
   const code = err?.code || "";
@@ -47,8 +48,19 @@ export default function LoginPage() {
     }
   }, [user, needsOnboarding, navigate]);
 
+  useEffect(() => {
+    const frame = window.requestAnimationFrame(() => {
+      document.getElementById("login-welcome")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [mode]);
+
   const handleGoogleSignIn = async () => {
     setError("");
+    if (!allowRateLimitedAction("login", 5, 5 * 60_000)) {
+      setError("Too many sign-in attempts. Please wait a few minutes and try again.");
+      return;
+    }
     setBusy(true);
     try {
       await signIn();
@@ -61,6 +73,10 @@ export default function LoginPage() {
   const handleEmailSubmit = async (e) => {
     e.preventDefault();
     setError("");
+    if (!allowRateLimitedAction("login", 5, 5 * 60_000)) {
+      setError("Too many sign-in attempts. Please wait a few minutes and try again.");
+      return;
+    }
     if (mode === "signup" && !name.trim()) {
       setError("Please enter your name.");
       return;
@@ -84,22 +100,21 @@ export default function LoginPage() {
 
   return (
     <div className="cm-bg cm-text font-body antialiased min-h-screen flex flex-col">
-      <a className="cm-skip" href="#main">
-        Skip to content
-      </a>
-
       {/* Minimal Top Header */}
       <header className="sticky top-0 z-40 w-full h-16 cm-surface border-b cm-border">
         <div className="max-w-[1200px] mx-auto h-full px-lg md:px-2xl flex items-center justify-between">
-          <Link to="/" className="flex items-center">
-            <img src="/logo.jpg" alt="CareerMitra" className="h-10 w-auto rounded-sm object-contain" />
+          <Link to="/" className="cm-logo-link flex items-center">
+            <span className="inline-flex items-center gap-0">
+              <img src="/plain logo no bg.png" alt="" className="h-10 w-auto object-contain" />
+              <img src="/plain text no bg.png" alt="CareerMitra" className="h-24 -ml-11 w-auto object-contain" />
+            </span>
           </Link>
           <div className="flex items-center gap-sm">
             <button
               type="button"
               onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
               aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
-              className="inline-flex items-center justify-center min-h-[48px] min-w-[48px] rounded-sm cm-surface border cm-border cm-text hover:[background-color:var(--surface-2)]"
+              className="cm-theme-toggle cm-surface border cm-border cm-text"
             >
               <span className="material-symbols-outlined text-headline-md" aria-hidden="true">
                 {theme === "dark" ? "light_mode" : "dark_mode"}
@@ -122,8 +137,8 @@ export default function LoginPage() {
       <main id="main" className="flex-1 flex flex-col items-center justify-center px-lg py-4xl">
         <div className="w-full max-w-[440px] flex flex-col items-center">
           <div className="text-center mb-2xl flex flex-col gap-sm">
-            <h1 className="font-headline text-headline-lg md:text-display-lg-mobile font-bold cm-text tracking-tight">
-              {mode === "signup" ? "Create your account" : "Welcome to CareerMitra"}
+            <h1 id="login-welcome" className="cm-login-welcome font-headline text-headline-lg md:text-display-lg-mobile font-bold cm-text tracking-tight">
+              Welcome to CareerMitra
             </h1>
             <p className="font-body text-body-lg cm-muted">
               {mode === "signup"
@@ -134,7 +149,11 @@ export default function LoginPage() {
 
           <div className="w-full cm-card cm-shadow-1 p-2xl flex flex-col gap-lg">
             {/* Mode Switcher */}
-            <div role="tablist" aria-label="Account mode" className="grid grid-cols-2 p-xs rounded-full cm-surface-2 border cm-border">
+            <div role="tablist" aria-label="Account mode" className="relative grid grid-cols-2 p-xs rounded-full cm-surface-2 border cm-border overflow-hidden">
+              <span
+                aria-hidden="true"
+                className={`cm-liquid-thumb ${mode === "signup" ? "cm-liquid-thumb-right" : ""}`}
+              />
               <button
                 type="button"
                 role="tab"
@@ -143,9 +162,7 @@ export default function LoginPage() {
                   setMode("signin");
                   setError("");
                 }}
-                className={`min-h-[40px] rounded-full font-label text-label-md ${
-                  mode === "signin" ? "cm-surface cm-text border cm-border cm-shadow-1" : "cm-muted"
-                }`}
+                className="relative z-10 min-h-[40px] rounded-full font-label text-label-md cm-text"
               >
                 Sign in
               </button>
@@ -157,9 +174,7 @@ export default function LoginPage() {
                   setMode("signup");
                   setError("");
                 }}
-                className={`min-h-[40px] rounded-full font-label text-label-md ${
-                  mode === "signup" ? "cm-surface cm-text border cm-border cm-shadow-1" : "cm-muted"
-                }`}
+                className="relative z-10 min-h-[40px] rounded-full font-label text-label-md cm-text"
               >
                 Create account
               </button>
@@ -170,7 +185,7 @@ export default function LoginPage() {
               type="button"
               disabled={busy}
               onClick={handleGoogleSignIn}
-              className="cm-btn cm-btn-secondary w-full justify-center gap-md hover:[background-color:var(--surface-2)]"
+              className="cm-google-signin cm-btn cm-btn-secondary w-full justify-center gap-md hover:[background-color:var(--surface-2)]"
             >
               <svg className="w-5 h-5 shrink-0" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
                 <path

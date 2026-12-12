@@ -1,5 +1,260 @@
 @import "./features/_shared/theme/tokens.css";
 
+@tailwind base;
+@tailwind components;
+
+html { overflow-y: scroll; }
+
+html, body, #root {
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  display: block !important;
+  position: static !important;
+  overflow-x: clip;
+}
+
+#root {
+  display: block !important;
+  position: static !important;
+  inset: auto !important;
+  min-height: 100vh;
+  margin: 0 !important;
+  padding: 0 !important;
+  transform: none !important;
+}
+
+html,
+body {
+  min-height: 100%;
+}
+
+/* Keep the shared shell flush to the viewport and give the rail a fixed, predictable grid column. */
+.cm-app-shell {
+  width: 100%;
+  margin: 0;
+}
+
+.cm-sidebar {
+  width: 240px;
+  min-width: 240px;
+  max-width: 240px;
+  margin: 0;
+  padding: 16px 12px;
+  align-items: stretch;
+  justify-content: space-between;
+  gap: 0;
+}
+
+.cm-sidebar-top,
+.cm-sidebar nav,
+.cm-sidebar ul,
+.cm-sidebar li,
+.cm-sidebar .cm-nav-item,
+.cm-profile-card {
+  width: 100%;
+  max-width: none;
+  margin-left: 0;
+  margin-right: 0;
+}
+
+.cm-profile-card {
+  min-height: 56px;
+  height: 56px;
+  flex: 0 0 56px;
+}
+
+@media (min-width: 1024px) {
+  .cm-app-shell {
+    display: grid !important;
+    grid-template-columns: 240px minmax(0, 1fr);
+    justify-content: start !important;
+    align-items: start !important;
+  }
+
+  .cm-sidebar {
+    grid-column: 1;
+    grid-row: 1;
+    position: sticky !important;
+    top: 0 !important;
+    align-self: start !important;
+    height: 100vh !important;
+    max-height: 100vh;
+  }
+
+  .cm-app-shell > .flex-1 {
+    grid-column: 2;
+    grid-row: 1;
+    min-width: 0;
+  }
+}
+
+header.sticky.top-0 {
+  top: 0 !important;
+  margin-top: 0 !important;
+}
+
+.cm-landing-root,
+.cm-landing-header {
+  width: 100%;
+  margin: 0;
+}
+
+.cm-landing-header {
+  position: static !important;
+  top: auto !important;
+  inset: auto !important;
+  transform: none !important;
+}
+
+.cm-landing-root {
+  position: static;
+  top: auto;
+  padding-top: 0 !important;
+}
+
+.cm-profile-card {
+  transition: background-color 120ms ease-out, color 120ms ease-out, border-color 120ms ease-out;
+}
+.cm-profile-card:hover {
+  background-color: var(--primary) !important;
+  border-color: var(--primary) !important;
+  color: var(--on-primary) !important;
+}
+.cm-profile-card:hover .cm-text,
+.cm-profile-card:hover .cm-muted {
+  color: var(--on-primary) !important;
+}
+
+.cm-mobile-menu {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px !important;
+}
+
+.cm-menu-icon {
+  transition: transform 180ms ease, opacity 140ms ease;
+}
+.cm-menu-icon.is-open {
+  transform: rotate(90deg);
+}
+
+.cm-mobile-drawer-backdrop {
+  background: rgba(15, 23, 42, 0.38);
+}
+
+.cm-mobile-drawer {
+  will-change: transform;
+}
+
+.cm-mobile-more-wrap {
+  position: relative;
+}
+
+.cm-mobile-more-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 60;
+  min-width: 196px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  box-shadow: var(--e2);
+  animation: cm-more-in 140ms ease-out both;
+}
+
+.cm-mobile-more-menu > div {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.cm-mobile-more-menu button,
+.cm-mobile-more-menu a {
+  width: 100%;
+  justify-content: flex-start;
+}
+
+.cm-mobile-more-menu .hidden {
+  display: inline !important;
+}
+
+@keyframes cm-more-in {
+  from { opacity: 0; transform: translateY(-6px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes cm-drawer-in {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(0); }
+}
+
+.cm-long-press-hint {
+  position: fixed;
+  z-index: 70;
+  width: max-content;
+  max-width: 192px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--e2);
+  font-size: 12px;
+  line-height: 17px;
+  pointer-events: none;
+}
+
+.cm-finance-tabs {
+  scrollbar-width: thin;
+  overscroll-behavior-inline: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+@media (min-width: 768px) {
+  .cm-long-press-hint { display: none; }
+}
+
+@media (min-width: 1024px) {
+  .cm-mobile-menu,
+  .cm-mobile-drawer,
+  .cm-mobile-drawer-backdrop {
+    display: none !important;
+  }
+}
+
+/* Rectangular controls use square corners; circular/pill controls keep theirs. */
+button:not([class*="rounded-full"]):not(.cm-theme-toggle) {
+  border-radius: 2px !important;
+}
+
+:where(
+  .rounded-sm,
+  .rounded-md,
+  .rounded-lg,
+  .rounded-xl,
+  .rounded-2xl,
+  .rounded-none,
+  .cm-card,
+  .cm-input,
+  .cm-btn,
+  .cm-nav-item
+):not([class*="rounded-full"]) {
+  border-radius: 2px !important;
+}
+
 :root {
   color-scheme: light;
 
@@ -127,9 +382,10 @@ body {
   font-size: 16px;
   line-height: 16px;
   border: 1px solid transparent;
-  transition: background-color 120ms ease-out, border-color 120ms ease-out, color 120ms ease-out;
+  transition: background-color 150ms ease-out, border-color 150ms ease-out, color 150ms ease-out, transform 120ms ease-out;
   cursor: pointer;
 }
+.cm-btn:not([disabled]):active { transform: scale(0.97); }
 .cm-btn-primary { background-color: var(--primary); color: var(--on-primary); }
 .cm-btn-primary:hover { background-color: var(--primary-hover); }
 .cm-btn-secondary { background-color: var(--surface); color: var(--text); border-color: var(--border); }
@@ -137,7 +393,8 @@ body {
 .cm-btn-ghost { background-color: transparent; color: var(--text); }
 .cm-btn-ghost:hover { background-color: var(--surface-2); }
 .cm-btn-danger { background-color: transparent; color: var(--danger); border-color: var(--border); }
-.cm-btn-danger:hover { border-color: var(--danger); }
+.cm-btn-danger:hover { background-color: var(--danger) !important; border-color: var(--danger) !important; color: #fff !important; }
+.cm-btn-danger::after { display: none !important; }
 .cm-btn[disabled] { opacity: 0.55; cursor: not-allowed; }
 
 .cm-card {
@@ -172,10 +429,37 @@ body {
   font-size: 16px;
   line-height: 24px;
   transition: border-color 120ms ease-out;
+  color-scheme: light dark;
 }
+
+html.dark input,
+html.dark select,
+html.dark textarea,
+html.dark option {
+  color: var(--text);
+  background-color: var(--surface);
+}
+
+html.dark .cm-input::placeholder { color: var(--muted); }
 .cm-input::placeholder { color: var(--muted); }
 .cm-input:focus { border-color: var(--primary); outline: none; }
 .cm-input:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+/* The Tailwind Forms plugin adds its own blue focus ring via box-shadow and
+   overrides the outline on form controls. Keep one consistent house outline. */
+input:focus,
+select:focus,
+textarea:focus {
+  border-color: var(--primary);
+  box-shadow: none !important;
+}
+
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--focus) !important;
+  outline-offset: 2px !important;
+}
 
 .cm-label {
   display: block;
@@ -198,16 +482,196 @@ body {
 }
 .cm-nav-item:hover { background-color: var(--surface-2); color: var(--text); }
 .cm-nav-item[aria-current="page"] { background-color: var(--primary-soft); color: var(--on-primary-soft); }
+.cm-nav-motion[aria-current="page"] { background-color: transparent; color: var(--on-primary-soft); }
 
-.cm-skip {
+.cm-liquid-thumb {
   position: absolute;
-  left: -9999px;
-  top: 8px;
-  z-index: 60;
-  padding: 12px 20px;
-  background-color: var(--primary);
-  color: var(--on-primary);
-  border-radius: 8px;
-  font-weight: 600;
+  inset: 4px auto 4px 4px;
+  width: calc(50% - 4px);
+  border-radius: 9999px;
+  background: var(--surface);
+  box-shadow: var(--e2);
+  transition: transform 420ms ease;
+  z-index: 1;
 }
-.cm-skip:focus { left: 16px; }
+.cm-liquid-thumb-right { transform: translateX(100%); }
+
+.cm-login-welcome {
+  scroll-margin-top: 88px;
+}
+
+[data-theme="dark"] .cm-liquid-thumb {
+  border: 1px solid #ffffff;
+}
+
+.cm-theme-toggle {
+  position: relative;
+  width: 56px;
+  height: 56px;
+  padding: 0;
+  border-radius: 9999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cm-liquid-thumb { transition: none; }
+}
+
+/* Navigation & interactive text triggers: crisp 2px rounded bar cleanly beneath text. */
+.cm-nav-link {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  transition: color 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.cm-nav-link::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -2px;
+  height: 2px;
+  border-radius: 9999px;
+  background: currentColor;
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+.cm-nav-link:hover,
+.cm-nav-link:focus-visible,
+.cm-nav-link[data-active="true"],
+.cm-nav-link[aria-current="page"] {
+  color: var(--primary);
+}
+.cm-nav-link:hover::after,
+.cm-nav-link:focus-visible::after,
+.cm-nav-link[data-active="true"]::after,
+.cm-nav-link[aria-current="page"]::after {
+  transform: scaleX(1);
+}
+
+/* Completion strikethrough: 1.5px full-width line animating left-to-right + subtle opacity. */
+.cm-strike {
+  position: relative;
+  display: inline-block;
+  transition: opacity 240ms cubic-bezier(0.22, 1, 0.36, 1), color 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.cm-strike::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 1.5px;
+  border-radius: 9999px;
+  background: currentColor;
+  transform: translateY(-50%) scaleX(0);
+  transform-origin: left;
+  transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+.cm-strike[data-completed="true"] {
+  opacity: 0.6;
+}
+.cm-strike[data-completed="true"]::after {
+  transform: translateY(-50%) scaleX(1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cm-nav-link::after,
+  .cm-strike::after {
+    transition: none;
+  }
+}
+
+/* Explicit .cm-btn variants keep a clean inset underline without affecting plain links/buttons. */
+:where(.cm-btn, .cm-outline-hover) {
+  --cm-underline-start: 24px;
+  --cm-underline-end: 24px;
+}
+
+:where(.cm-btn, .cm-outline-hover):has(> .material-symbols-outlined:first-child) {
+  --cm-underline-start: 44px;
+}
+
+:where(.cm-btn, .cm-outline-hover):has(> .material-symbols-outlined:last-child) {
+  --cm-underline-end: 56px;
+}
+
+.cm-btn-primary,
+.cm-btn-secondary,
+.cm-btn-ghost {
+  position: relative;
+  overflow: hidden;
+}
+.cm-btn-primary::after,
+.cm-btn-secondary::after,
+.cm-btn-ghost::after {
+  content: "";
+  position: absolute;
+  left: var(--cm-underline-start);
+  right: var(--cm-underline-end);
+  bottom: 6px;
+  height: 2px;
+  border-radius: 9999px;
+  background: currentColor;
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.cm-btn-primary:hover::after,
+.cm-btn-secondary:hover::after,
+.cm-btn-ghost:hover::after {
+  transform: scaleX(1);
+}
+.cm-theme-toggle:hover {
+  background-color: var(--surface) !important;
+  color: var(--text) !important;
+  border-color: var(--border) !important;
+}
+
+.cm-logo-link,
+.cm-logo-link:hover,
+.cm-logo-link:focus,
+.cm-logo-link:active {
+  background: transparent !important;
+  color: inherit !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  text-decoration: none !important;
+}
+.cm-logo-link::after { display: none !important; }
+
+.cm-outline-hover {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid transparent;
+}
+.cm-outline-hover:hover {
+  background: transparent !important;
+  color: var(--text) !important;
+  border-color: var(--primary) !important;
+}
+.cm-outline-hover::after {
+  content: "";
+  position: absolute;
+  left: var(--cm-underline-start);
+  right: var(--cm-underline-end);
+  bottom: 6px;
+  height: 2px;
+  border-radius: 9999px;
+  background: var(--primary);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.cm-outline-hover:hover::after {
+  transform: scaleX(1);
+}
+
+/* Utilities last so they can override component rules, matching the previous
+   CDN-injected ordering. */
+@tailwind utilities;
