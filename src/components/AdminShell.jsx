@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { AnimatePresence, motion } from "motion/react";
 import { useAuth } from "../context/AuthContext";
-import { EASE_OUT, SPRING_DEFAULT, SPRING_SNAPPY } from "../lib/motion";
+import { EASE_OUT, SPRING_DEFAULT } from "../lib/motion";
 import ProfileMenu from "./ProfileMenu";
 
 const ADMIN_NAV = [
@@ -131,19 +131,16 @@ export default function AdminShell({ active, title, subtitle, children }) {
                 aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
                 className="cm-theme-toggle cm-surface border cm-border cm-text hover:[background-color:var(--surface-2)] overflow-hidden"
               >
-                <AnimatePresence mode="wait" initial={false}>
-                  <motion.span
-                    key={theme}
-                    initial={{ opacity: 0, rotate: -45, scale: 0.7 }}
-                    animate={{ opacity: 1, rotate: 0, scale: 1 }}
-                    exit={{ opacity: 0, rotate: 45, scale: 0.7 }}
-                    transition={SPRING_SNAPPY}
-                    className="material-symbols-outlined"
-                    aria-hidden="true"
-                  >
-                    {theme === "dark" ? "light_mode" : "dark_mode"}
-                  </motion.span>
-                </AnimatePresence>
+                <motion.span
+                  key={theme}
+                  initial={{ opacity: 0.65, rotate: -15, scale: 0.88 }}
+                  animate={{ opacity: 1, rotate: 0, scale: 1 }}
+                  transition={{ duration: 0.12, ease: EASE_OUT }}
+                  className="material-symbols-outlined"
+                  aria-hidden="true"
+                >
+                  {theme === "dark" ? "light_mode" : "dark_mode"}
+                </motion.span>
               </motion.button>
               <button
                 type="button"

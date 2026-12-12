@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { AnimatePresence, motion } from "motion/react";
 import { BUILT, NAV_META, getStage } from "../lib/stages";
 import { useAuth } from "../context/AuthContext";
-import { EASE_OUT, SPRING_DEFAULT, SPRING_SNAPPY } from "../lib/motion";
+import { EASE_OUT, SPRING_DEFAULT } from "../lib/motion";
 import ProfileMenu from "./ProfileMenu";
 
 export default function AppShell({ active, headerTitle, headerSubtitle, headerRight, children }) {
@@ -187,19 +187,16 @@ export default function AppShell({ active, headerTitle, headerSubtitle, headerRi
                 aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
                 className="cm-theme-toggle !h-[44px] !min-h-[44px] !w-[44px] flex items-center justify-center cm-surface border cm-border cm-text hover:[background-color:var(--surface-2)] overflow-hidden"
               >
-                <AnimatePresence mode="wait" initial={false}>
-                  <motion.span
-                    key={theme}
-                    initial={{ opacity: 0, rotate: -45, scale: 0.7 }}
-                    animate={{ opacity: 1, rotate: 0, scale: 1 }}
-                    exit={{ opacity: 0, rotate: 45, scale: 0.7 }}
-                    transition={SPRING_SNAPPY}
-                    className="material-symbols-outlined text-headline-md"
-                    aria-hidden="true"
-                  >
-                    {theme === "dark" ? "light_mode" : "dark_mode"}
-                  </motion.span>
-                </AnimatePresence>
+                <motion.span
+                  key={theme}
+                  initial={{ opacity: 0.65, rotate: -15, scale: 0.88 }}
+                  animate={{ opacity: 1, rotate: 0, scale: 1 }}
+                  transition={{ duration: 0.12, ease: EASE_OUT }}
+                  className="material-symbols-outlined text-headline-md"
+                  aria-hidden="true"
+                >
+                  {theme === "dark" ? "light_mode" : "dark_mode"}
+                </motion.span>
                 <span className="sr-only">{theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}</span>
               </motion.button>
               {headerRight && (
