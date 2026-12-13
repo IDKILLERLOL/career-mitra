@@ -43,13 +43,86 @@ const GENERATION_STAGES = [
   "Checking common pitfalls & finalizing blueprint…",
 ];
 
-async function requestClientGeminiRoadmap({ title, category, skillLevel, currentContext, deadline, stage, existingSkills }) {
+async function detectGoalPathways({ title, category, deadline, stage, skillLevel, currentContext }) {
+  const timeline = computeTimelineText(deadline);
+  const contextText = currentContext?.trim() ? currentContext.trim() : "None";
+  const prompt = `Evaluate if this user goal has 2 or more meaningfully distinct strategies, tracks, or entry routes in an Indian context.
+Goal: "${title}" | Category: "${category}" | Life Stage: "${stage || "student"}" | Skill Level: "${skillLevel || "Beginner"}" | Context: "${contextText}" | Timeline: ${timeline}
+
+Rules:
+- Set needsClarification=true ONLY when the goal is broad/ambiguous and has fundamentally different strategic tracks, instruments, or credentials in India (e.g. "Become an Engineer", "Get Fit", "Learn Coding", "Start Investing", "Prepare for Civil Services", "Learn full-stack development").
+- Set needsClarification=false when the goal names a specific single activity, daily habit/challenge, exact exam+subject, or exact financial product (e.g. "Score 90% in CBSE Class 12 Maths", "Save ₹10,000/month in a Recurring Deposit", "Complete 30 days of Surya Namaskar"). Do NOT invent artificial location/app choices like "Studio vs App vs Solo" for a specific single habit.
+- When needsClarification=true, provide 3-4 genuinely distinct, realistic options tailored to this exact goal in India.
+- When needsClarification=false, return options: [].
+
+Return ONLY valid JSON (no markdown):
+{
+  "trackCheck": "1 short phrase explaining whether the goal is already single-track or multi-track",
+  "needsClarification": true or false,
+  "question": "Concise 1-sentence question asking which route fits their background and timeline best (empty string if false).",
+  "options": [
+    {
+      "id": "opt-1",
+      "title": "Clear short route name",
+      "subtitle": "1-line comparison of timeline, prerequisites, and best fit."
+    }
+  ]
+}`;
+
+  try {
+    const res = await generateGeminiJson(prompt, {
+      temperature: 0.2,
+      maxOutputTokens: 700,
+      timeoutMs: 8000,
+    });
+    if (!res || typeof res.needsClarification !== "boolean") {
+      return { needsClarification: false, question: "", options: [] };
+    }
+    const options = Array.isArray(res.options)
+      ? res.options
+          .map((opt, idx) => ({
+            id: String(opt?.id || `opt-${idx + 1}`),
+            title: String(opt?.title || "").trim(),
+            subtitle: String(opt?.subtitle || "").trim(),
+          }))
+          .filter((opt) => opt.title)
+          .slice(0, 4)
+      : [];
+    if (!res.needsClarification || options.length < 2) {
+      return { needsClarification: false, question: "", options: [] };
+    }
+    return {
+      needsClarification: true,
+      question: String(res.question || "Which pathway fits your background and timeline best?").trim(),
+      options,
+    };
+  } catch (err) {
+    if (import.meta.env.DEV) {
+      console.warn("[Goals] Pathway detection failed; proceeding directly to blueprint:", err);
+    }
+    return { needsClarification: false, question: "", options: [] };
+  }
+}
+
+async function requestClientGeminiRoadmap({
+  title,
+  category,
+  skillLevel,
+  currentContext,
+  deadline,
+  stage,
+  existingSkills,
+  selectedPathway,
+}) {
   const timeline = computeTimelineText(deadline);
   const skillsText = Array.isArray(existingSkills) && existingSkills.length ? existingSkills.join(", ") : "None";
   const contextText = currentContext?.trim() ? currentContext.trim() : "None";
+  const pathwayLine = selectedPathway?.title
+    ? `\nLOCKED PATHWAY: "${selectedPathway.title}"${selectedPathway.subtitle ? ` — ${selectedPathway.subtitle}` : ""}. Every milestone, task, weekly step, hack, resource, and pitfall MUST be 100% locked to this chosen pathway (do NOT suggest alternative tracks).`
+    : "";
 
   const prompt = `Expert Indian mentor. Output ONE compact, dense, zero-filler JSON execution blueprint for this EXACT goal:
-Goal: "${title}" | Category: "${category}" | Stage: "${stage || "student"}" | Level: "${skillLevel || "Beginner"}" | Skills: ${skillsText} | Context: ${contextText} | Timeline: ${timeline}
+Goal: "${title}" | Category: "${category}" | Stage: "${stage || "student"}" | Level: "${skillLevel || "Beginner"}" | Skills: ${skillsText} | Context: ${contextText} | Timeline: ${timeline}${pathwayLine}
 
 Rules: NO filler words, NO generic advice ("research", "make a schedule", "practice consistently"). Name exact subjects, exam weightage, tools, APIs, financial instruments, Rupee math, PYQ counts, or deliverables fit to ${timeline}.
 
@@ -289,6 +362,9 @@ export default function GoalsPage() {
   const [currentContext, setCurrentContext] = useState("");
   const [deadline, setDeadline] = useState("");
   const [saving, setSaving] = useState(false);
+  const [checkingPathways, setCheckingPathways] = useState(false);
+  const [pathwayState, setPathwayState] = useState(null);
+  const [customPathway, setCustomPathway] = useState("");
   const [genStageIdx, setGenStageIdx] = useState(0);
   const [completingGoal, setCompletingGoal] = useState(null);
 
@@ -356,47 +432,45 @@ export default function GoalsPage() {
     }
   };
 
-  const handleCreate = async (e) => {
-    e.preventDefault();
+  const createGoalWithBlueprint = async (payload, selectedPathway = null) => {
     if (!user) return;
-    const t = title.trim();
-    if (!t) {
-      showToast("Please name your goal first.", "error");
-      return;
-    }
     setSaving(true);
+    setPathwayState(null);
     try {
-      const payload = {
-        title: t,
-        category,
-        skillLevel,
-        currentContext,
-        deadline,
-        stage: profile?.stage || "student",
-        existingSkills: profile?.skills || [],
-      };
-      const clientAiRoadmap = await requestClientGeminiRoadmap(payload);
-      let plan = normalizeRoadmapResponse(clientAiRoadmap, category);
+      const effectivePayload = selectedPathway?.title
+        ? { ...payload, selectedPathway }
+        : payload;
+      const clientAiRoadmap = await requestClientGeminiRoadmap(effectivePayload);
+      let plan = normalizeRoadmapResponse(clientAiRoadmap, payload.category);
       let dualRoadmap = null;
 
       if (!plan) {
-        dualRoadmap = await requestGoalRoadmap(payload);
-        plan = roadmapToPlan(dualRoadmap, category);
+        dualRoadmap = await requestGoalRoadmap(effectivePayload);
+        plan = roadmapToPlan(dualRoadmap, payload.category);
       }
 
       if (!plan) {
         if (import.meta.env.DEV) {
           console.warn("[Goals] Both Gemini client & /api/goal-ai returned null; using local fallback.");
         }
-        plan = buildLocalGoalRoadmap(payload);
+        plan = buildLocalGoalRoadmap(effectivePayload);
       }
 
       const item = {
-        title: t,
-        category,
-        skillLevel,
-        currentContext: currentContext.trim(),
-        deadline: deadline || "",
+        title: payload.title,
+        category: payload.category,
+        skillLevel: payload.skillLevel,
+        currentContext: (payload.currentContext || "").trim(),
+        deadline: payload.deadline || "",
+        ...(selectedPathway?.title
+          ? {
+              selectedPathway: {
+                id: selectedPathway.id || "custom",
+                title: selectedPathway.title,
+                subtitle: selectedPathway.subtitle || "",
+              },
+            }
+          : {}),
         progress: 0,
         overview: plan.overview,
         prepOverview: plan.prepOverview || plan.overview,
@@ -427,9 +501,9 @@ export default function GoalsPage() {
       }
 
       // Auto-sync Learning goals & milestones to Learn → Syllabus
-      if (category === "Learning") {
+      if (payload.category === "Learning") {
         const syllabusItems = [
-          t,
+          payload.title,
           ...(plan.milestones || []).slice(0, 3).map((m) => (typeof m === "string" ? m : m.title)),
         ].filter(Boolean);
         for (const topicTitle of syllabusItems) {
@@ -446,14 +520,54 @@ export default function GoalsPage() {
       setTitle("");
       setCurrentContext("");
       setDeadline("");
+      setCustomPathway("");
       setShowCompleted(false);
-      showToast("Goal created with personalised prerequisites & milestones!");
+      showToast(
+        selectedPathway?.title
+          ? `Roadmap locked to "${selectedPathway.title}"!`
+          : "Goal created with personalised prerequisites & milestones!"
+      );
     } catch (err) {
       console.error(err);
       showToast(err?.message || "Could not create goal.", "error");
     } finally {
       setSaving(false);
     }
+  };
+
+  const handleCreate = async (e) => {
+    e.preventDefault();
+    if (!user) return;
+    const t = title.trim();
+    if (!t) {
+      showToast("Please name your goal first.", "error");
+      return;
+    }
+    const payload = {
+      title: t,
+      category,
+      skillLevel,
+      currentContext,
+      deadline,
+      stage: profile?.stage || "student",
+      existingSkills: profile?.skills || [],
+    };
+    setCheckingPathways(true);
+    try {
+      const detection = await detectGoalPathways(payload);
+      if (detection.needsClarification && detection.options.length >= 2) {
+        setCustomPathway("");
+        setPathwayState({
+          question: detection.question,
+          options: detection.options,
+          payload,
+        });
+        return;
+      }
+    } finally {
+      setCheckingPathways(false);
+    }
+    await createGoalWithBlueprint(payload, null);
   };
 
   const handleToggleTask = async (goal, milestoneId, taskId) => {
@@ -614,8 +728,100 @@ export default function GoalsPage() {
       >
         {/* Create Goal */}
         <section className="cm-card cm-shadow-1 p-2xl">
-          <h2 className="font-headline text-headline-md font-bold cm-text mb-md">Create a goal</h2>
-          <form onSubmit={handleCreate} className="grid grid-cols-1 md:grid-cols-6 gap-md items-end">
+          <div className="flex flex-wrap items-center justify-between gap-sm mb-md">
+            <h2 className="font-headline text-headline-md font-bold cm-text">
+              {pathwayState ? "Choose your pathway" : "Create a goal"}
+            </h2>
+            {pathwayState && (
+              <button
+                type="button"
+                onClick={() => {
+                  setPathwayState(null);
+                  setCustomPathway("");
+                }}
+                disabled={saving}
+                className="cm-btn cm-btn-secondary !min-h-[36px] !py-xs !px-md font-label text-label-sm"
+              >
+                ← Back to edit goal
+              </button>
+            )}
+          </div>
+
+          {pathwayState ? (
+            <div className="flex flex-col gap-lg">
+              <div className="flex flex-wrap items-center gap-xs">
+                <span className="cm-pill font-label text-label-sm cm-text">
+                  {pathwayState.payload.title}
+                </span>
+                <span className="cm-pill font-label text-label-xs cm-muted">
+                  {pathwayState.payload.category}
+                </span>
+                <span className="cm-pill font-label text-label-xs cm-muted">
+                  {pathwayState.payload.skillLevel}
+                </span>
+                {pathwayState.payload.deadline && (
+                  <span className="cm-pill font-label text-label-xs cm-muted">
+                    Target: {pathwayState.payload.deadline}
+                  </span>
+                )}
+              </div>
+
+              <p className="font-body text-body-md cm-text font-medium">
+                {pathwayState.question}
+              </p>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-md">
+                {pathwayState.options.map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    disabled={saving}
+                    onClick={() => void createGoalWithBlueprint(pathwayState.payload, opt)}
+                    className="text-left p-lg rounded-sm cm-surface-2 border cm-border hover:border-[color:var(--primary)] hover:cm-primary-soft transition-colors flex flex-col gap-xs cursor-pointer"
+                  >
+                    <span className="font-headline text-headline-sm font-bold cm-text">
+                      {opt.title}
+                    </span>
+                    <span className="font-body text-body-sm cm-muted leading-relaxed">
+                      {opt.subtitle}
+                    </span>
+                  </button>
+                ))}
+              </div>
+
+              <div className="pt-md border-t cm-border flex flex-col gap-xs">
+                <label className="cm-label" htmlFor="goals-custom-pathway">
+                  Custom / Other Path
+                </label>
+                <div className="flex flex-col sm:flex-row gap-sm">
+                  <input
+                    id="goals-custom-pathway"
+                    type="text"
+                    className="cm-input flex-1"
+                    maxLength={140}
+                    placeholder="e.g. Weekend self-study while working full-time"
+                    value={customPathway}
+                    onChange={(e) => setCustomPathway(e.target.value)}
+                  />
+                  <button
+                    type="button"
+                    disabled={saving || !customPathway.trim()}
+                    onClick={() =>
+                      void createGoalWithBlueprint(pathwayState.payload, {
+                        id: "custom",
+                        title: customPathway.trim(),
+                        subtitle: "Custom user-specified approach",
+                      })
+                    }
+                    className="cm-btn cm-btn-primary shrink-0"
+                  >
+                    Use custom path
+                  </button>
+                </div>
+              </div>
+            </div>
+          ) : (
+            <form onSubmit={handleCreate} className="grid grid-cols-1 md:grid-cols-6 gap-md items-end">
             <div className="md:col-span-3">
               <label className="cm-label" htmlFor="goals-title">
                 Goal name
@@ -691,11 +897,19 @@ export default function GoalsPage() {
               />
             </div>
             <div className="md:col-span-2 flex justify-end">
-              <button type="submit" disabled={saving} className="cm-btn cm-btn-primary w-full">
-                {saving ? "Building roadmap…" : "Build personalised roadmap"}
+              <button
+                type="submit"
+                disabled={checkingPathways || saving}
+                className="cm-btn cm-btn-primary w-full"
+              >
+                {checkingPathways
+                  ? "Checking best pathways…"
+                  : saving
+                  ? "Building roadmap…"
+                  : "Build personalised roadmap"}
               </button>
             </div>
-            {saving && (
+            {(checkingPathways || saving) && (
               <div
                 className="md:col-span-6 p-md rounded-sm cm-surface-2 border cm-border flex items-center gap-sm"
                 role="status"
@@ -706,11 +920,14 @@ export default function GoalsPage() {
                   aria-hidden="true"
                 />
                 <span className="font-body text-body-sm cm-text">
-                  {GENERATION_STAGES[genStageIdx]}
+                  {checkingPathways
+                    ? "Evaluating distinct pathways for your goal & life stage…"
+                    : GENERATION_STAGES[genStageIdx]}
                 </span>
               </div>
             )}
           </form>
+          )}
         </section>
 
         {/* Category & Status Filter Chips */}
@@ -798,6 +1015,11 @@ export default function GoalsPage() {
                         <span className="cm-pill font-label text-label-sm">
                           {g.skillLevel || "Beginner"}
                         </span>
+                        {g.selectedPathway?.title && (
+                          <span className="cm-pill cm-primary-soft cm-on-primary-soft font-label text-label-sm">
+                            Path: {g.selectedPathway.title}
+                          </span>
+                        )}
                         <span className="cm-pill font-label text-label-sm">
                           {g.isPublic === false ? "Private" : "Public"}
                         </span>
