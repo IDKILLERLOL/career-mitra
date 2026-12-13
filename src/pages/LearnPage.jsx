@@ -216,6 +216,8 @@ export default function LearnPage() {
   const [currentAnswer, setCurrentAnswer] = useState(null);
   const [searching, setSearching] = useState(false);
   const [history, setHistory] = useState([]);
+  const [historySearch, setHistorySearch] = useState("");
+  const [historyPage, setHistoryPage] = useState(1);
 
   // Syllabus & Study Plan state
   const [syllabusText, setSyllabusText] = useState("");
@@ -1076,28 +1078,91 @@ export default function LearnPage() {
 
           <aside className="cm-card p-2xl flex flex-col gap-md">
             <h2 className="font-headline text-headline-md font-bold cm-text">Recent searches</h2>
-            {history.length === 0 ? (
-              <p className="font-body text-body-md cm-muted">
-                Your search history will build your personal knowledge graph here.
-              </p>
-            ) : (
-              <ul className="flex flex-col gap-sm">
-                {history.map((item) => (
-                  <li key={item.id}>
-                    <button
-                      type="button"
-                      onClick={() => void handleExplore(item.question)}
-                      className="w-full text-left p-md rounded-sm cm-surface-2 border cm-border hover:[border-color:var(--primary)]"
-                    >
-                      <p className="font-label text-label-md cm-text truncate">{item.question}</p>
-                      <p className="font-label text-label-sm cm-muted mt-xs">
-                        {item.tier} · {relativeDate(item.createdAt)}
-                      </p>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
+            {(() => {
+              const seen = new Set();
+              const cleanHistory = history.filter((item) => {
+                const tier = String(item.tier || "").toLowerCase();
+                if (tier.includes("offline") || tier.includes("fallback")) return false;
+                const key = String(item.question || "").trim().toLowerCase();
+                if (!key || seen.has(key)) return false;
+                seen.add(key);
+                return true;
+              });
+              const filteredHistory = cleanHistory.filter((item) =>
+                !historySearch.trim() ||
+                String(item.question || "").toLowerCase().includes(historySearch.trim().toLowerCase()),
+              );
+              const pageSize = 5;
+              const totalPages = Math.max(1, Math.ceil(filteredHistory.length / pageSize));
+              const safePage = Math.min(historyPage, totalPages);
+              const pagedHistory = filteredHistory.slice((safePage - 1) * pageSize, safePage * pageSize);
+
+              if (cleanHistory.length === 0) {
+                return (
+                  <p className="font-body text-body-md cm-muted">
+                    Your search history will build your personal knowledge graph here.
+                  </p>
+                );
+              }
+
+              return (
+                <>
+                  <input
+                    type="search"
+                    value={historySearch}
+                    onChange={(e) => {
+                      setHistorySearch(e.target.value);
+                      setHistoryPage(1);
+                    }}
+                    placeholder="Search recent topics…"
+                    className="cm-input !min-h-[38px] text-body-sm"
+                  />
+                  {pagedHistory.length === 0 ? (
+                    <p className="font-body text-body-sm cm-muted">No matching searches.</p>
+                  ) : (
+                    <ul className="flex flex-col gap-sm">
+                      {pagedHistory.map((item) => (
+                        <li key={item.id}>
+                          <button
+                            type="button"
+                            onClick={() => void handleExplore(item.question)}
+                            className="w-full text-left p-md rounded-sm cm-surface-2 border cm-border hover:[border-color:var(--primary)]"
+                          >
+                            <p className="font-label text-label-md cm-text truncate">{item.question}</p>
+                            <p className="font-label text-label-sm cm-muted mt-xs">
+                              {relativeDate(item.createdAt)}
+                            </p>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  {totalPages > 1 && (
+                    <div className="flex items-center justify-between gap-sm pt-xs">
+                      <button
+                        type="button"
+                        disabled={safePage <= 1}
+                        onClick={() => setHistoryPage((p) => Math.max(1, p - 1))}
+                        className="cm-btn cm-btn-secondary !min-h-[32px] !px-sm font-label text-label-xs disabled:opacity-50"
+                      >
+                        Prev
+                      </button>
+                      <span className="font-label text-label-xs cm-muted">
+                        Page {safePage} / {totalPages}
+                      </span>
+                      <button
+                        type="button"
+                        disabled={safePage >= totalPages}
+                        onClick={() => setHistoryPage((p) => Math.min(totalPages, p + 1))}
+                        className="cm-btn cm-btn-secondary !min-h-[32px] !px-sm font-label text-label-xs disabled:opacity-50"
+                      >
+                        Next
+                      </button>
+                    </div>
+                  )}
+                </>
+              );
+            })()}
           </aside>
         </div>
       )}

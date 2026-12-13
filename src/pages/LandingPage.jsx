@@ -6,6 +6,8 @@ import { Magnetic } from "../components/Magnetic";
 export default function LandingPage() {
   const { user, profile, theme, setTheme } = useAuth();
   const [activeNav, setActiveNav] = useState(null);
+  const [pinnedStages, setPinnedStages] = useState({});
+  const [hoveredStage, setHoveredStage] = useState(null);
 
   const scrollTo = (id) => (e) => {
     e.preventDefault();
@@ -137,6 +139,7 @@ export default function LandingPage() {
                 name: "Student",
                 tagline: "School & College",
                 icon: "school",
+                image: "/Student.png",
                 varName: "--stage-student",
                 borderCls: "cm-stage-border-student",
                 blurb: "Stay on top of board exams, entrance tests, and stream choices.",
@@ -152,6 +155,7 @@ export default function LandingPage() {
                 name: "Young Pro",
                 tagline: "First Job & Early Career",
                 icon: "work",
+                image: "/youngpro.png",
                 varName: "--stage-young-pro",
                 borderCls: "cm-stage-border-young-pro",
                 blurb: "Land your first job, grow your skills, and manage your first salary.",
@@ -167,6 +171,7 @@ export default function LandingPage() {
                 name: "Adult",
                 tagline: "Long-Term Growth",
                 icon: "account_balance",
+                image: "/adult.png",
                 varName: "--stage-adult",
                 borderCls: "cm-stage-border-adult",
                 blurb: "Plan career pivots, family goals, and long-term financial security.",
@@ -178,14 +183,24 @@ export default function LandingPage() {
                 ],
                 featured: false,
               },
-            ].map((s) => (
+            ].map((s) => {
+              const isPinned = Boolean(pinnedStages[s.name]);
+              const isExpanded = isPinned || hoveredStage === s.name;
+              return (
               <li
                 key={s.name}
-                className={`cm-card cm-shadow-1 p-2xl flex flex-col justify-between gap-lg border-t-[3px] ${s.borderCls} ${
+                onMouseEnter={() => setHoveredStage(s.name)}
+                onMouseLeave={() => setHoveredStage((prev) => (prev === s.name ? null : prev))}
+                className={`cm-card cm-shadow-1 p-xl flex flex-col justify-between gap-md border-t-[3px] transition-all duration-200 ${s.borderCls} ${
                   s.featured ? "ring-2 ring-[color:var(--primary)]" : ""
                 }`}
               >
                 <div className="flex flex-col gap-md">
+                  {isExpanded && (
+                    <div className="w-full h-36 rounded-sm overflow-hidden border cm-border cm-surface-2">
+                      <img src={s.image} alt={s.name} className="w-full h-full object-cover" />
+                    </div>
+                  )}
                   <div className="flex items-center justify-between gap-sm">
                     <div className="w-10 h-10 rounded-sm cm-surface-2 border cm-border flex items-center justify-center">
                       <span
@@ -214,31 +229,45 @@ export default function LandingPage() {
 
                   <p className="font-body text-body-md cm-muted">{s.blurb}</p>
 
-                  <ul className="font-body text-body-md cm-text flex flex-col gap-sm pt-lg border-t cm-border">
-                    {s.items.map((item) => (
-                      <li key={item} className="flex items-start gap-sm">
-                        <span
-                          className="material-symbols-outlined text-headline-md cm-success-ink shrink-0"
-                          aria-hidden="true"
-                        >
-                          check_circle
-                        </span>
-                        <span>{item}</span>
-                      </li>
-                    ))}
-                  </ul>
+                  {isExpanded && (
+                    <ul className="font-body text-body-md cm-text flex flex-col gap-sm pt-lg border-t cm-border">
+                      {s.items.map((item) => (
+                        <li key={item} className="flex items-start gap-sm">
+                          <span
+                            className="material-symbols-outlined text-headline-md cm-success-ink shrink-0"
+                            aria-hidden="true"
+                          >
+                            check_circle
+                          </span>
+                          <span>{item}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
                 </div>
 
-                <Link
-                  to={user ? "/app/dashboard" : "/login"}
-                  className={`w-full mt-md ${
-                    s.featured ? "cm-btn cm-btn-primary" : "cm-btn cm-btn-secondary"
-                  }`}
-                >
-                  Start as {s.name}
-                </Link>
+                <div className="flex flex-col gap-sm mt-md">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setPinnedStages((prev) => ({ ...prev, [s.name]: !prev[s.name] }))
+                    }
+                    className="cm-btn cm-btn-ghost !min-h-[36px] !py-xs !px-sm font-label text-label-sm self-start"
+                  >
+                    {isPinned ? "Fewer details" : "More details"}
+                  </button>
+                  <Link
+                    to={user ? "/app/dashboard" : "/login"}
+                    className={`w-full ${
+                      s.featured ? "cm-btn cm-btn-primary" : "cm-btn cm-btn-secondary"
+                    }`}
+                  >
+                    Start as {s.name}
+                  </Link>
+                </div>
               </li>
-            ))}
+              );
+            })}
           </ul>
         </section>
 
@@ -389,16 +418,6 @@ export default function LandingPage() {
             </div>
             <nav aria-label="Footer">
               <ul className="flex flex-wrap items-center gap-xl">
-                <li>
-                  <a href="#stages" onClick={scrollTo("stages")} data-active={activeNav === "stages"} className="cm-nav-link font-label text-label-md cm-muted hover:[color:var(--text)]">
-                    Life stages
-                  </a>
-                </li>
-                <li>
-                  <a href="#how" onClick={scrollTo("how")} data-active={activeNav === "how"} className="cm-nav-link font-label text-label-md cm-muted hover:[color:var(--text)]">
-                    How it works
-                  </a>
-                </li>
                 <li>
                   <Link to={user ? "/app/dashboard" : "/login"} className="cm-nav-link font-label text-label-md cm-muted hover:[color:var(--text)]">
                     {user ? "Dashboard" : "Sign in"}

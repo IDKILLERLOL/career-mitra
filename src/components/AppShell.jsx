@@ -185,7 +185,7 @@ export default function AppShell({ active, headerTitle, headerSubtitle, headerRi
                 whileTap={{ scale: 0.92 }}
                 onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
                 aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
-                className="cm-theme-toggle !h-[44px] !min-h-[44px] !w-[44px] !p-0 rounded-full flex items-center justify-center cm-surface border cm-border cm-text hover:[background-color:var(--surface-2)] overflow-hidden shrink-0"
+                className="cm-theme-toggle !h-[48px] !min-h-[48px] !w-[48px] !p-0 rounded-full flex items-center justify-center cm-surface border cm-border cm-text hover:[background-color:var(--surface-2)] overflow-hidden shrink-0"
               >
                 <motion.span
                   key={theme}
