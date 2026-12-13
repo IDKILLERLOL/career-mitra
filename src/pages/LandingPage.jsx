@@ -245,15 +245,6 @@ export default function LandingPage() {
                 </div>
 
                 <div className="flex flex-col gap-sm mt-md">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setPinnedStages((prev) => ({ ...prev, [s.name]: !prev[s.name] }))
-                    }
-                    className="cm-btn cm-btn-ghost !min-h-[36px] !py-xs !px-sm font-label text-label-sm self-start"
-                  >
-                    {isPinned ? "Fewer details" : "More details"}
-                  </button>
                   <Link
                     to={user ? "/app/dashboard" : "/login"}
                     className={`w-full ${
