@@ -213,7 +213,9 @@ export function enrichSampleUserFields(uid, existingData = {}, index = 0) {
     peerProfile: {
       uid,
       displayName: displayName.slice(0, 120),
-      photoURL: String(existingData.photoURL || "").slice(0, 2048),
+      photoURL: String(existingData.photoURL || "").startsWith("data:image/")
+        ? String(existingData.photoURL).slice(0, 150000)
+        : String(existingData.photoURL || "").slice(0, 2048),
       stage,
       subRole,
       headline,

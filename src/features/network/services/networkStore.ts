@@ -49,6 +49,18 @@ export async function savePrivacySettings(settings: PrivacySettings): Promise<vo
   await localPersistence.set(STORAGE_KEYS.netPrivacy, settings);
 }
 
+const MAX_AVATAR_URL_LEN = 150000;
+
+function sanitizePhotoUrl(raw: unknown): string {
+  if (typeof raw !== 'string') return '';
+  const trimmed = raw.trim();
+  if (!trimmed) return '';
+  if (trimmed.startsWith('data:image/')) {
+    return trimmed.length <= MAX_AVATAR_URL_LEN ? trimmed : '';
+  }
+  return trimmed.slice(0, 2048);
+}
+
 function normalizePeerProfile(uid: string, raw: Record<string, unknown>): PeerProfile {
   const discoverable = raw.communityDiscoverable === true;
   const resolvedUid = typeof raw.uid === 'string' && raw.uid ? raw.uid : uid;
@@ -165,7 +177,7 @@ export async function syncPeerProfile(
       ? {
           uid,
           displayName: String(profileData.displayName || '').slice(0, 120),
-          photoURL: String(profileData.photoURL || '').slice(0, 2048),
+          photoURL: sanitizePhotoUrl(profileData.photoURL),
           stage: String(profileData.stage || 'student').slice(0, 32),
           subRole: String(profileData.subRole || '').slice(0, 120),
           headline: String(profileData.headline || '').slice(0, 200),
@@ -190,7 +202,7 @@ export async function syncPeerProfile(
       : {
           uid,
           displayName: String(profileData.displayName || '').slice(0, 120),
-          photoURL: String(profileData.photoURL || '').slice(0, 2048),
+          photoURL: sanitizePhotoUrl(profileData.photoURL),
           stage: '',
           subRole: '',
           headline: '',

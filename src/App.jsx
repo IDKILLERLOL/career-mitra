@@ -230,12 +230,16 @@ export default function App() {
             }
           />
           <Route
-            path="/app/profile/privacy"
+            path="/app/profile/support"
             element={
               <ProtectedRoute>
-                <ProfilePage view="privacy" />
+                <ProfilePage view="support" />
               </ProtectedRoute>
             }
+          />
+          <Route
+            path="/app/profile/privacy"
+            element={<Navigate to="/app/profile/support" replace />}
           />
           {opportunityRoutes.map((route) => (
             <Route

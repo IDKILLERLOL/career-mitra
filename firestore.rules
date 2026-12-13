@@ -54,7 +54,7 @@ service cloud.firestore {
         && data.keys().size() <= 35
         && isValidOptionalString(data, 'displayName', 120)
         && isValidOptionalString(data, 'email', 254)
-        && isValidOptionalString(data, 'photoURL', 2048)
+        && isValidOptionalString(data, 'photoURL', 150000)
         && isValidOptionalString(data, 'stage', 32)
         && isValidOptionalString(data, 'accountType', 32)
         && isValidOptionalString(data, 'subRole', 120)
@@ -92,7 +92,7 @@ service cloud.firestore {
         && !('password' in data)
         && isValidOptionalString(data, 'uid', 128)
         && isValidOptionalString(data, 'displayName', 120)
-        && isValidOptionalString(data, 'photoURL', 2048)
+        && isValidOptionalString(data, 'photoURL', 150000)
         && isValidOptionalString(data, 'stage', 32)
         && isValidOptionalString(data, 'subRole', 120)
         && isValidOptionalString(data, 'headline', 200)
@@ -305,6 +305,7 @@ service cloud.firestore {
         && request.resource.data.keys().size() <= 20
         && request.resource.data.userId == request.auth.uid
         && request.resource.data.status == 'open'
+        && isValidOptionalString(request.resource.data, 'category', 80)
         && request.resource.data.subject is string
         && request.resource.data.subject.size() <= 200
         && request.resource.data.message is string

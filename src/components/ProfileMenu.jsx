@@ -16,9 +16,10 @@ export default function ProfileMenu({ active, inDrawer = false, onNavigate }) {
   const menuId = useId();
 
   const isViewProfileActive = location.pathname === "/app/profile";
-  const isPrivacyActive = location.pathname === "/app/profile/privacy";
+  const isSupportActive =
+    location.pathname === "/app/profile/support" || location.pathname === "/app/profile/privacy";
   const isAdminActive = location.pathname.startsWith("/app/admin");
-  const isProfileTriggerHighlighted = active === "profile" || isViewProfileActive || isPrivacyActive;
+  const isProfileTriggerHighlighted = active === "profile" || isViewProfileActive || isSupportActive;
 
   useEffect(() => {
     setOpen(false);
@@ -105,21 +106,21 @@ export default function ProfileMenu({ active, inDrawer = false, onNavigate }) {
             <button
               type="button"
               role="menuitem"
-              aria-current={isPrivacyActive ? "page" : undefined}
-              onClick={() => goTo("/app/profile/privacy")}
+              aria-current={isSupportActive ? "page" : undefined}
+              onClick={() => goTo("/app/profile/support")}
               className={`cm-nav-item w-full text-left !min-h-[42px] !px-sm ${
-                isPrivacyActive ? "font-semibold" : ""
+                isSupportActive ? "font-semibold" : ""
               }`}
             >
               <span
                 className="material-symbols-outlined text-headline-sm shrink-0"
-                data-fill={isPrivacyActive ? "1" : undefined}
+                data-fill={isSupportActive ? "1" : undefined}
                 aria-hidden="true"
               >
-                verified_user
+                support_agent
               </span>
               <span className="font-label text-label-md leading-snug">
-                Networking Privacy &amp; Safety Support
+                Support
               </span>
             </button>
 

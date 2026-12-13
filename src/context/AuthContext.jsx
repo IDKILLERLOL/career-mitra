@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useState, useCallback } from "react";
+import { AnimatePresence, motion } from "motion/react";
 import { doc, getDoc, setDoc } from "firebase/firestore";
 import {
   db,
@@ -132,7 +133,8 @@ export function AuthProvider({ children }) {
 
   useEffect(() => {
     if (!toast) return;
-    const timer = setTimeout(() => setToastState(null), 3200);
+    const duration = toast.tone === "error" ? 4200 : 3400;
+    const timer = setTimeout(() => setToastState(null), duration);
     return () => clearTimeout(timer);
   }, [toast]);
 
@@ -324,19 +326,47 @@ export function AuthProvider({ children }) {
       }}
     >
       {children}
-      {toast && (
-        <div
-          id="cm-toast"
-          role="status"
-          aria-live="polite"
-          className={`fixed left-1/2 -translate-x-1/2 bottom-24 md:bottom-8 z-50 cm-surface border cm-shadow-2 rounded-md px-lg py-md max-w-[90vw] text-center font-body text-body-md ${
-            toast.tone === "error" ? "cm-danger-ink" : "cm-text"
-          }`}
-          style={toast.tone === "error" ? { borderColor: "var(--danger)" } : undefined}
-        >
-          {toast.message}
-        </div>
-      )}
+      <div className="fixed top-4 md:top-6 inset-x-0 z-[200] flex justify-center px-md pointer-events-none">
+        <AnimatePresence>
+          {toast && (
+            <motion.div
+              key={toast.id}
+              id="cm-toast"
+              role={toast.tone === "error" ? "alert" : "status"}
+              aria-live={toast.tone === "error" ? "assertive" : "polite"}
+              initial={{ opacity: 0, y: -16, scale: 0.98 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -12, scale: 0.98 }}
+              transition={{ duration: 0.18, ease: "easeOut" }}
+              className={`pointer-events-auto cm-surface border-2 cm-shadow-2 rounded-md px-lg py-md max-w-[min(92vw,520px)] flex items-center gap-sm font-body text-body-md ${
+                toast.tone === "error" ? "cm-danger-ink" : "cm-text"
+              }`}
+              style={{
+                borderColor: toast.tone === "error" ? "var(--danger)" : "#8B5CF6",
+              }}
+            >
+              <span
+                className="material-symbols-outlined text-headline-sm shrink-0"
+                style={{ color: toast.tone === "error" ? "var(--danger)" : "#8B5CF6" }}
+                aria-hidden="true"
+              >
+                {toast.tone === "error" ? "error" : "check_circle"}
+              </span>
+              <span className="flex-1 text-left">{toast.message}</span>
+              <button
+                type="button"
+                onClick={() => setToastState(null)}
+                aria-label="Dismiss notification"
+                className="shrink-0 cm-muted hover:cm-text p-0.5 leading-none"
+              >
+                <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+                  close
+                </span>
+              </button>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
     </AuthContext.Provider>
   );
 }

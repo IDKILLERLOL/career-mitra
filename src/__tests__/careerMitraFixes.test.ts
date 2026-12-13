@@ -12,6 +12,13 @@ import {
   isExistingSampleUser,
 } from '../lib/sampleNetworkHelper';
 import { normalizeFirestoreOpportunity } from '../features/opportunities/services/opportunityStore';
+import { validateAvatarFile } from '../lib/avatarUpload';
+import authContextSource from '../context/AuthContext.jsx?raw';
+import profilePageSource from '../pages/ProfilePage.jsx?raw';
+import profileMenuSource from '../components/ProfileMenu.jsx?raw';
+import supportSectionSource from '../components/SupportSection.jsx?raw';
+import networkStoreSource from '../features/network/services/networkStore.ts?raw';
+import firestoreRulesSource from '../../firestore.rules?raw';
 
 describe('Learn — Intelligent Syllabus Engine', () => {
   const sampleSyllabus = `Subject: Computer Science
@@ -168,5 +175,46 @@ describe('Network — Sample Profiles & Symmetric Connections', () => {
         expect(friendIdsByUid[b]).toContain(a);
       }
     }
+  });
+});
+
+describe('Profile Picture Upload, Top Toasts, Privacy Relocation & Support Upgrade', () => {
+  it('validates avatar image files properly', () => {
+    expect(validateAvatarFile(null)).toBeTruthy();
+    expect(validateAvatarFile({ name: 'doc.pdf', type: 'application/pdf', size: 1024 })).toBeTruthy();
+    expect(validateAvatarFile({ name: 'huge.png', type: 'image/png', size: 6 * 1024 * 1024 })).toBeTruthy();
+    expect(validateAvatarFile({ name: 'photo.jpg', type: 'image/jpeg', size: 250 * 1024 })).toBeNull();
+    expect(validateAvatarFile({ name: 'avatar.webp', type: '', size: 100 * 1024 })).toBeNull();
+  });
+
+  it('positions global toasts at top-center with high z-index and purple/red borders', () => {
+    expect(authContextSource).toContain('id="cm-toast"');
+    expect(authContextSource).toContain('top-4');
+    expect(authContextSource).toContain('z-[200]');
+    expect(authContextSource).toContain('#8B5CF6');
+    expect(authContextSource).toContain('var(--danger)');
+  });
+
+  it('relocates discoverability toggle to Profile page and dedicates Support view solely to Support', () => {
+    expect(profilePageSource).toContain('Discoverable in Career Mitra Networking');
+    expect(profilePageSource).toContain('<SupportSection');
+    expect(profileMenuSource).not.toContain('Networking Privacy &amp; Safety Support');
+    expect(profileMenuSource).toContain('/app/profile/support');
+  });
+
+  it('includes ticket form, collapsible FAQs, and quick-action options in SupportSection', () => {
+    expect(supportSectionSource).toContain('Issue Category');
+    expect(supportSectionSource).toContain('Subject');
+    expect(supportSectionSource).toContain('Description');
+    expect(supportSectionSource).toContain('Report a Bug');
+    expect(supportSectionSource).toContain('Account & Profile Help');
+    expect(supportSectionSource).toContain('General Feedback');
+    expect(supportSectionSource).toContain('FAQ &amp; Common Issues');
+    expect(supportSectionSource).toContain('aria-expanded');
+  });
+
+  it('allows full avatar data URLs in networkStore and firestore.rules', () => {
+    expect(networkStoreSource).toContain('MAX_AVATAR_URL_LEN = 150000');
+    expect(firestoreRulesSource).toContain("isValidOptionalString(data, 'photoURL', 150000)");
   });
 });

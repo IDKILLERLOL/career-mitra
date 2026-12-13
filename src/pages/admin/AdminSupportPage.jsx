@@ -55,7 +55,7 @@ export default function AdminSupportPage() {
       .filter((r) => {
         if (status !== "all" && (r.status || "open") !== status) return false;
         if (!ql) return true;
-        return [r.email, r.userId, r.subject, r.message]
+        return [r.email, r.userId, r.category, r.subject, r.message]
           .filter(Boolean)
           .some((value) => String(value).toLowerCase().includes(ql));
       })
@@ -163,6 +163,11 @@ export default function AdminSupportPage() {
                       <p className="font-headline text-headline-sm font-bold cm-text">
                         {request.subject || "Support request"}
                       </p>
+                      {request.category && (
+                        <span className="cm-pill !py-0.5 !px-sm font-label text-label-sm cm-surface cm-muted">
+                          {request.category}
+                        </span>
+                      )}
                       <StatusPill status={request.status || "open"} />
                     </div>
                     <p className="font-body text-body-md cm-muted mt-xs">
