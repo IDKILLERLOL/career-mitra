@@ -69,10 +69,11 @@ export async function reportUser({
   });
 }
 
-export async function submitSupportRequest({ userId, email, subject, message }) {
+export async function submitSupportRequest({ userId, email, category, subject, message }) {
   await addDoc(collection(db, "supportRequests"), {
     userId,
     email: email || "",
+    category: category || "General Feedback",
     subject,
     message,
     status: "open",

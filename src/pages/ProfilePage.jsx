@@ -1,27 +1,33 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { AnimatePresence, motion } from "motion/react";
 import { useAuth } from "../context/AuthContext";
 import { ACCOUNT_TYPES } from "../lib/stages";
-import { submitSupportRequest, unblockUser } from "../lib/blocks";
+import { unblockUser } from "../lib/blocks";
+import { processAvatarFile } from "../lib/avatarUpload";
 import { getPrivacySettings, savePrivacySettings } from "../features/network/services/networkStore";
 import { EASE_OUT } from "../lib/motion";
 import AppShell from "../components/AppShell";
 import Avatar from "../components/Avatar";
 import LocationSelect from "../components/LocationSelect";
 import InterestPicker from "../components/InterestPicker";
+import SupportSection from "../components/SupportSection";
 
 export default function ProfilePage({ view = "profile" }) {
   const { profile, saveProfile, showToast, user, blockedPeople, refreshBlocks } = useAuth();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
 
-  const isPrivacyView = view === "privacy";
-  const [editing, setEditing] = useState(!isPrivacyView && searchParams.get("edit") === "1");
+  const isSupportView = view === "support" || view === "privacy";
+  const [editing, setEditing] = useState(!isSupportView && searchParams.get("edit") === "1");
   const [saving, setSaving] = useState(false);
-  const [supportSubject, setSupportSubject] = useState("");
-  const [supportMessage, setSupportMessage] = useState("");
-  const [supportSending, setSupportSending] = useState(false);
+
+  const [avatarPreview, setAvatarPreview] = useState(null);
+  const [avatarRemoved, setAvatarRemoved] = useState(false);
+  const [savingAvatar, setSavingAvatar] = useState(false);
+  const avatarInputRef = useRef(null);
+  const editAvatarInputRef = useRef(null);
+
   const [privacyDiscoverable, setPrivacyDiscoverable] = useState(Boolean(profile?.communityDiscoverable));
   const [savingPrivacy, setSavingPrivacy] = useState(false);
 
@@ -41,12 +47,12 @@ export default function ProfilePage({ view = "profile" }) {
   });
 
   useEffect(() => {
-    if (isPrivacyView) {
+    if (isSupportView) {
       setEditing(false);
       return;
     }
     setEditing(searchParams.get("edit") === "1");
-  }, [isPrivacyView, searchParams]);
+  }, [isSupportView, searchParams]);
 
   useEffect(() => {
     if (!profile) return;
@@ -70,8 +76,84 @@ export default function ProfilePage({ view = "profile" }) {
   const currentAccountType =
     ACCOUNT_TYPES.find((t) => t.id === (profile?.accountType || "learner")) || ACCOUNT_TYPES[0];
 
+  const saveAvatarValue = async (avatarData) => {
+    try {
+      await saveProfile({ photoURL: avatarData.primaryDataUrl });
+    } catch (err) {
+      const code = String(err?.code || err?.message || "").toLowerCase();
+      if (
+        code.includes("permission") &&
+        avatarData.compactDataUrl &&
+        avatarData.compactDataUrl !== avatarData.primaryDataUrl
+      ) {
+        await saveProfile({ photoURL: avatarData.compactDataUrl });
+        return;
+      }
+      throw err;
+    }
+  };
+
+  const handleSelectAvatarFile = async (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+
+    try {
+      const processed = await processAvatarFile(file);
+      setAvatarPreview(processed);
+      setAvatarRemoved(false);
+    } catch (err) {
+      showToast(err?.message || "Could not process that image file.", "error");
+    }
+  };
+
+  const handleSaveAvatar = async () => {
+    if (!avatarPreview || savingAvatar) return;
+    setSavingAvatar(true);
+    try {
+      await saveAvatarValue(avatarPreview);
+      setAvatarPreview(null);
+      setAvatarRemoved(false);
+      showToast("Profile picture updated!");
+    } catch (err) {
+      console.error("Avatar upload failed:", err);
+      const detail = err?.code || err?.message || "Unknown error";
+      showToast(`Could not upload profile picture (${detail}).`, "error");
+    } finally {
+      setSavingAvatar(false);
+    }
+  };
+
+  const handleRemoveAvatar = async () => {
+    if (savingAvatar) return;
+    if (editing) {
+      setAvatarPreview(null);
+      setAvatarRemoved(true);
+      return;
+    }
+    setSavingAvatar(true);
+    try {
+      await saveProfile({ photoURL: "" });
+      setAvatarPreview(null);
+      setAvatarRemoved(false);
+      showToast("Profile picture removed.");
+    } catch (err) {
+      console.error("Avatar remove failed:", err);
+      showToast("Could not remove profile picture.", "error");
+    } finally {
+      setSavingAvatar(false);
+    }
+  };
+
+  const handleCancelAvatarPreview = () => {
+    setAvatarPreview(null);
+    setAvatarRemoved(false);
+  };
+
   const enterEdit = () => {
     if (!profile) return;
+    setAvatarPreview(null);
+    setAvatarRemoved(false);
     setDraft({
       displayName: profile.displayName || "",
       accountType: profile.accountType || "learner",
@@ -91,6 +173,8 @@ export default function ProfilePage({ view = "profile" }) {
 
   const exitEdit = () => {
     setEditing(false);
+    setAvatarPreview(null);
+    setAvatarRemoved(false);
     if (searchParams.get("edit") === "1") {
       navigate("/app/profile", { replace: true });
     }
@@ -110,7 +194,7 @@ export default function ProfilePage({ view = "profile" }) {
 
     setSaving(true);
     try {
-      await saveProfile({
+      const profilePatch = {
         displayName: name,
         accountType: "learner",
         country: draft.country,
@@ -123,7 +207,29 @@ export default function ProfilePage({ view = "profile" }) {
         bio: draft.bio.trim(),
         interests: draft.interests.slice(0, 20),
         stage: draft.stage,
-      });
+      };
+
+      if (avatarPreview) {
+        try {
+          await saveProfile({ ...profilePatch, photoURL: avatarPreview.primaryDataUrl });
+        } catch (err) {
+          const code = String(err?.code || err?.message || "").toLowerCase();
+          if (
+            code.includes("permission") &&
+            avatarPreview.compactDataUrl &&
+            avatarPreview.compactDataUrl !== avatarPreview.primaryDataUrl
+          ) {
+            await saveProfile({ ...profilePatch, photoURL: avatarPreview.compactDataUrl });
+          } else {
+            throw err;
+          }
+        }
+      } else {
+        if (avatarRemoved) {
+          profilePatch.photoURL = "";
+        }
+        await saveProfile(profilePatch);
+      }
       exitEdit();
       showToast("Saved. Your profile is up to date.");
     } catch (err) {
@@ -169,46 +275,29 @@ export default function ProfilePage({ view = "profile" }) {
     }
   };
 
-  const handleSupport = async (e) => {
-    e.preventDefault();
-    if (!user) return;
-    const subject = supportSubject.trim();
-    const message = supportMessage.trim();
-    if (!subject || !message) {
-      showToast("Add a subject and a message.", "error");
-      return;
-    }
-    setSupportSending(true);
-    try {
-      await submitSupportRequest({
-        userId: user.uid,
-        email: profile?.email || user.email || "",
-        subject,
-        message,
-      });
-      setSupportSubject("");
-      setSupportMessage("");
-      showToast("Support request sent. An admin will follow up.");
-    } catch {
-      showToast("Could not send your request.", "error");
-    } finally {
-      setSupportSending(false);
-    }
+  const effectiveAvatarProfile = {
+    ...profile,
+    displayName: editing ? draft.displayName || profile?.displayName : profile?.displayName,
+    photoURL: avatarPreview
+      ? avatarPreview.primaryDataUrl
+      : avatarRemoved
+      ? ""
+      : profile?.photoURL || "",
   };
 
-  const activeViewKey = isPrivacyView ? "privacy" : editing ? "edit" : "profile";
+  const activeViewKey = isSupportView ? "support" : editing ? "edit" : "profile";
 
   return (
     <AppShell
       active="profile"
-      headerTitle={isPrivacyView ? "Networking Privacy & Safety Support" : "My Profile"}
+      headerTitle={isSupportView ? "Support" : "My Profile"}
       headerSubtitle={
-        isPrivacyView
-          ? "Manage your networking visibility, blocked people, and support requests"
-          : "Your details, bio, academic or career track, and earned skills"
+        isSupportView
+          ? "Submit a ticket, explore quick actions, or browse answers to common questions"
+          : "Your details, photo, networking privacy, and earned skills"
       }
       headerRight={
-        isPrivacyView ? null : (
+        isSupportView ? null : (
           <button
             type="button"
             onClick={() => (editing ? exitEdit() : enterEdit())}
@@ -230,130 +319,44 @@ export default function ProfilePage({ view = "profile" }) {
           exit={{ opacity: 0, y: -6 }}
           transition={{ duration: 0.16, ease: EASE_OUT }}
         >
-          {isPrivacyView ? (
-            /* ── Networking Privacy & Safety Support View ── */
-            <div className="max-w-[840px] flex flex-col gap-2xl">
-              <section className="cm-card cm-shadow-1 p-2xl flex flex-col gap-lg">
-                <div className="flex items-center justify-between gap-sm">
-                  <h2 className="font-headline text-headline-md font-bold cm-text">Customer Support</h2>
-                  <span
-                    className={`cm-pill font-label text-label-sm ${
-                      privacyDiscoverable
-                        ? "cm-primary-soft cm-on-primary-soft border-[color:var(--primary)]"
-                        : "cm-muted"
-                    }`}
-                  >
-                    {privacyDiscoverable ? "Discoverable" : "Private"}
-                  </span>
-                </div>
-
-                <div className="flex items-center justify-between gap-md p-lg rounded-sm cm-surface-2 border cm-border">
-                  <div className="min-w-0">
-                    <p className="font-label text-label-md cm-text">
-                      Discoverable in Career Mitra Networking
-                    </p>
-                    <p className="font-body text-body-md cm-muted mt-xs">
-                      Opt-in only. Off by default. Lets peers find you in Discover Peers and lets friends view your career milestones, track, and goals.
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={privacyDiscoverable}
-                    aria-label="Discoverable in Career Mitra Networking"
-                    disabled={savingPrivacy}
-                    onClick={() => void handleTogglePrivacy()}
-                    className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full border transition-colors ${
-                      privacyDiscoverable
-                        ? "cm-primary border-[color:var(--primary)]"
-                        : "cm-surface cm-border"
-                    } ${savingPrivacy ? "opacity-60 cursor-not-allowed" : "cursor-pointer"}`}
-                  >
-                    <span
-                      className={`inline-block h-5 w-5 rounded-full transition-transform ${
-                        privacyDiscoverable ? "translate-x-6 bg-[color:var(--on-primary)]" : "translate-x-1 bg-[color:var(--muted)]"
-                      }`}
-                    />
-                  </button>
-                </div>
-              </section>
-
-              <section className="cm-card p-2xl flex flex-col gap-xl">
-                <h2 className="font-headline text-headline-md font-bold cm-text">Safety &amp; support</h2>
-
-                <div className="flex flex-col gap-sm">
-                  <p className="font-label text-label-md cm-text">Blocked people</p>
-                  {blockedPeople.length === 0 ? (
-                    <p className="font-body text-body-md cm-muted">
-                      You have not blocked anyone. Block a person from Networking to hide
-                      their courses, events, and peer profile.
-                    </p>
-                  ) : (
-                    <ul className="flex flex-col gap-sm">
-                      {blockedPeople.map((person) => (
-                        <li
-                          key={person.id}
-                          className="flex items-center justify-between gap-sm p-sm rounded-sm cm-surface-2 border cm-border"
-                        >
-                          <span className="font-body text-body-md cm-text truncate">
-                            {person.name}
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => void handleUnblock(person.id)}
-                            className="cm-btn cm-btn-secondary !min-h-[32px] !py-xs !px-sm shrink-0"
-                          >
-                            Unblock
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </div>
-
-                <form onSubmit={handleSupport} className="flex flex-col gap-md pt-lg border-t cm-border">
-                  <p className="font-label text-label-md cm-text">Contact Customer Support</p>
-                  <input
-                    className="cm-input !min-h-[42px]"
-                    type="text"
-                    maxLength={200}
-                    placeholder="Subject"
-                    aria-label="Support subject"
-                    value={supportSubject}
-                    onChange={(e) => setSupportSubject(e.target.value)}
-                  />
-                  <textarea
-                    className="cm-input"
-                    rows={4}
-                    maxLength={4000}
-                    placeholder="Describe what you need help with…"
-                    aria-label="Support message"
-                    value={supportMessage}
-                    onChange={(e) => setSupportMessage(e.target.value)}
-                  />
-                  <div>
-                    <button
-                      type="submit"
-                      disabled={supportSending}
-                      className="cm-btn cm-btn-primary w-full sm:w-auto"
-                    >
-                      <span className="material-symbols-outlined text-headline-md" aria-hidden="true">
-                        support_agent
-                      </span>
-                      <span>{supportSending ? "Sending…" : "Send request"}</span>
-                    </button>
-                  </div>
-                </form>
-              </section>
-            </div>
+          {isSupportView ? (
+            /* ── Dedicated Support View ── */
+            <SupportSection
+              user={user}
+              profile={profile}
+              showToast={showToast}
+              initialCategory={searchParams.get("category") || undefined}
+            />
           ) : !editing ? (
-            /* ── View Profile (Core User Profile) ── */
+            /* ── View Profile (Core User Profile + Networking Privacy) ── */
             <div className="max-w-[840px] flex flex-col gap-2xl">
-              {/* Identity Card */}
-              <section className="cm-card cm-shadow-1 p-2xl">
+              {/* Identity & Profile Picture Card */}
+              <section className="cm-card cm-shadow-1 p-2xl flex flex-col gap-lg">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-lg">
                   <div className="flex items-center gap-lg min-w-0">
-                    <Avatar profile={profile} sizeClass="w-16 h-16" />
+                    <div className="relative shrink-0">
+                      <Avatar profile={effectiveAvatarProfile} sizeClass="w-16 h-16" />
+                      <button
+                        type="button"
+                        onClick={() => avatarInputRef.current?.click()}
+                        aria-label="Change profile picture"
+                        title="Change profile picture"
+                        disabled={savingAvatar}
+                        className="absolute -bottom-1 -right-1 w-7 h-7 rounded-full cm-surface border cm-border cm-text hover:border-[color:var(--primary)] flex items-center justify-center cm-shadow-1 cursor-pointer"
+                      >
+                        <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
+                          photo_camera
+                        </span>
+                      </button>
+                      <input
+                        ref={avatarInputRef}
+                        type="file"
+                        accept="image/*"
+                        aria-label="Upload profile picture"
+                        onChange={handleSelectAvatarFile}
+                        className="hidden"
+                      />
+                    </div>
                     <div className="min-w-0">
                       <h2 className="font-headline text-headline-md font-bold cm-text truncate">
                         {profile?.displayName || "Add your name"}
@@ -362,6 +365,26 @@ export default function ProfilePage({ view = "profile" }) {
                         {[profile?.subRole, profile?.city].filter(Boolean).join(" · ") ||
                           "Tell us what you are working on"}
                       </p>
+                      <div className="flex flex-wrap items-center gap-sm mt-xs">
+                        <button
+                          type="button"
+                          onClick={() => avatarInputRef.current?.click()}
+                          disabled={savingAvatar}
+                          className="font-label text-label-sm cm-ink hover:underline cursor-pointer"
+                        >
+                          {avatarPreview ? "Choose another photo" : "Change photo"}
+                        </button>
+                        {profile?.photoURL && !avatarPreview && (
+                          <button
+                            type="button"
+                            onClick={() => void handleRemoveAvatar()}
+                            disabled={savingAvatar}
+                            className="font-label text-label-sm cm-muted hover:[color:var(--danger)] cursor-pointer"
+                          >
+                            Remove photo
+                          </button>
+                        )}
+                      </div>
                     </div>
                   </div>
                   <div className="flex flex-wrap items-center gap-md shrink-0">
@@ -383,6 +406,32 @@ export default function ProfilePage({ view = "profile" }) {
                     </div>
                   </div>
                 </div>
+
+                {avatarPreview && (
+                  <div className="pt-md border-t cm-border flex flex-wrap items-center justify-between gap-md">
+                    <p className="font-body text-body-md cm-muted">
+                      Preview ready. Save your new profile picture to update it everywhere.
+                    </p>
+                    <div className="flex items-center gap-sm">
+                      <button
+                        type="button"
+                        onClick={handleCancelAvatarPreview}
+                        disabled={savingAvatar}
+                        className="cm-btn cm-btn-secondary !min-h-[38px] !py-xs !px-md"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void handleSaveAvatar()}
+                        disabled={savingAvatar}
+                        className="cm-btn cm-btn-primary !min-h-[38px] !py-xs !px-md"
+                      >
+                        {savingAvatar ? "Saving…" : "Save photo"}
+                      </button>
+                    </div>
+                  </div>
+                )}
               </section>
 
               {/* About You Card */}
@@ -498,59 +547,144 @@ export default function ProfilePage({ view = "profile" }) {
                   </p>
                 </div>
               </section>
+
+              {/* Networking Privacy & Safety Card (Relocated onto Profile) */}
+              <section className="cm-card cm-shadow-1 p-2xl flex flex-col gap-lg">
+                <div className="flex items-center justify-between gap-sm">
+                  <div>
+                    <h2 className="font-headline text-headline-md font-bold cm-text">Networking privacy</h2>
+                    <p className="font-body text-body-md cm-muted mt-xs">
+                      Control whether peers can discover your profile and view your public progress.
+                    </p>
+                  </div>
+                  <span
+                    className={`cm-pill font-label text-label-sm shrink-0 ${
+                      privacyDiscoverable
+                        ? "cm-primary-soft cm-on-primary-soft border-[color:var(--primary)]"
+                        : "cm-muted"
+                    }`}
+                  >
+                    {privacyDiscoverable ? "Discoverable" : "Private"}
+                  </span>
+                </div>
+
+                <div className="flex items-center justify-between gap-md p-lg rounded-sm cm-surface-2 border cm-border">
+                  <div className="min-w-0">
+                    <p className="font-label text-label-md cm-text">
+                      Discoverable in Career Mitra Networking
+                    </p>
+                    <p className="font-body text-body-md cm-muted mt-xs">
+                      Opt-in only. Off by default. Lets peers find you in Discover Peers and lets friends view your career milestones, track, and goals.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={privacyDiscoverable}
+                    aria-label="Discoverable in Career Mitra Networking"
+                    disabled={savingPrivacy}
+                    onClick={() => void handleTogglePrivacy()}
+                    className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full border transition-colors ${
+                      privacyDiscoverable
+                        ? "cm-primary border-[color:var(--primary)]"
+                        : "cm-surface cm-border"
+                    } ${savingPrivacy ? "opacity-60 cursor-not-allowed" : "cursor-pointer"}`}
+                  >
+                    <span
+                      className={`inline-block h-5 w-5 rounded-full transition-transform ${
+                        privacyDiscoverable ? "translate-x-6 bg-[color:var(--on-primary)]" : "translate-x-1 bg-[color:var(--muted)]"
+                      }`}
+                    />
+                  </button>
+                </div>
+
+                <div className="pt-lg border-t cm-border flex flex-col gap-sm">
+                  <p className="font-label text-label-md cm-text">Blocked people</p>
+                  {blockedPeople.length === 0 ? (
+                    <p className="font-body text-body-md cm-muted">
+                      You have not blocked anyone. Block a person from Networking to hide
+                      their courses, events, and peer profile.
+                    </p>
+                  ) : (
+                    <ul className="flex flex-col gap-sm">
+                      {blockedPeople.map((person) => (
+                        <li
+                          key={person.id}
+                          className="flex items-center justify-between gap-sm p-sm rounded-sm cm-surface-2 border cm-border"
+                        >
+                          <span className="font-body text-body-md cm-text truncate">
+                            {person.name}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => void handleUnblock(person.id)}
+                            className="cm-btn cm-btn-secondary !min-h-[32px] !py-xs !px-sm shrink-0"
+                          >
+                            Unblock
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              </section>
             </div>
           ) : (
             /* ── Edit Mode (P-02) ── */
             <div className="max-w-[760px]">
               <form onSubmit={handleSave} className="flex flex-col gap-2xl" noValidate>
-                <section className="cm-card cm-shadow-1 p-xl flex flex-wrap items-center gap-md">
-                  <div className="flex flex-col gap-xs">
-                    <label htmlFor="prof-avatar-upload" className="font-label text-label-md cm-text">
-                      Profile Picture (max 200 KB)
-                    </label>
-                    <input
-                      id="prof-avatar-upload"
-                      type="file"
-                      accept="image/png,image/jpeg,image/webp"
-                      onChange={(e) => {
-                        const file = e.target.files?.[0];
-                        if (!file) return;
-                        if (file.size > 200 * 1024) {
-                          showToast("Profile picture must be under 200 KB.", "error");
-                          e.target.value = "";
-                          return;
-                        }
-                        const reader = new FileReader();
-                        reader.onload = () => {
-                          const img = new Image();
-                          img.onload = () => {
-                            const canvas = document.createElement("canvas");
-                            canvas.width = 64;
-                            canvas.height = 64;
-                            const ctx = canvas.getContext("2d");
-                            ctx?.drawImage(img, 0, 0, 64, 64);
-                            const dataUrl = canvas.toDataURL("image/jpeg", 0.7);
-                            if (dataUrl.length <= 2000) {
-                              setDraft((prev) => ({ ...prev, photoURL: dataUrl }));
-                              showToast("Profile picture ready. Click Save changes.");
-                            } else {
-                              showToast("Image too large after compression. Try a smaller picture.", "error");
-                            }
-                          };
-                          img.src = String(reader.result || "");
-                        };
-                        reader.readAsDataURL(file);
-                      }}
-                      className="font-body text-body-sm cm-muted"
-                    />
-                  </div>
-                </section>
                 <section className="cm-card cm-shadow-1 p-2xl flex flex-col gap-xl">
                   <div>
                     <h2 className="font-headline text-headline-md font-bold cm-text">About you</h2>
                     <p className="font-body text-body-md cm-muted mt-xs">
                       Update your details below. Changes sync to your account.
                     </p>
+                  </div>
+
+                  {/* Profile Picture Upload in Edit Mode */}
+                  <div className="p-lg rounded-sm cm-surface-2 border cm-border flex flex-wrap items-center justify-between gap-md">
+                    <div className="flex items-center gap-md min-w-0">
+                      <Avatar profile={effectiveAvatarProfile} sizeClass="w-14 h-14" />
+                      <div className="min-w-0">
+                        <p className="font-label text-label-md cm-text">Profile picture</p>
+                        <p className="font-body text-body-md cm-muted">
+                          {avatarPreview
+                            ? "New photo preview ready — save changes to apply."
+                            : avatarRemoved
+                            ? "Photo will be removed when you save."
+                            : "PNG, JPG, or WebP under 5 MB."}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-sm">
+                      <input
+                        ref={editAvatarInputRef}
+                        type="file"
+                        accept="image/*"
+                        aria-label="Choose profile picture"
+                        onChange={handleSelectAvatarFile}
+                        className="hidden"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => editAvatarInputRef.current?.click()}
+                        className="cm-btn cm-btn-secondary !min-h-[38px] !py-xs !px-md"
+                      >
+                        <span className="material-symbols-outlined text-headline-sm" aria-hidden="true">
+                          upload
+                        </span>
+                        <span>Upload photo</span>
+                      </button>
+                      {(avatarPreview || (profile?.photoURL && !avatarRemoved)) && (
+                        <button
+                          type="button"
+                          onClick={() => void handleRemoveAvatar()}
+                          className="cm-btn cm-btn-danger !min-h-[38px] !py-xs !px-md"
+                        >
+                          Remove
+                        </button>
+                      )}
+                    </div>
                   </div>
 
                   <div>
@@ -717,7 +851,7 @@ export default function ProfilePage({ view = "profile" }) {
               </form>
             </div>
           )}
-          {Array.isArray(profile?.participatedEvents) && profile.participatedEvents.length > 0 && (
+          {!isSupportView && Array.isArray(profile?.participatedEvents) && profile.participatedEvents.length > 0 && (
             <section className="cm-card cm-shadow-1 p-2xl mt-lg flex flex-col gap-md">
               <h2 className="font-headline text-headline-sm font-bold cm-text">
                 Participated Events &amp; Competitions
@@ -746,7 +880,7 @@ export default function ProfilePage({ view = "profile" }) {
               </div>
             </section>
           )}
-          {Array.isArray(profile?.completedOpportunities) && profile.completedOpportunities.length > 0 && (
+          {!isSupportView && Array.isArray(profile?.completedOpportunities) && profile.completedOpportunities.length > 0 && (
             <section className="cm-card cm-shadow-1 p-2xl mt-lg flex flex-col gap-md">
               <h2 className="font-headline text-headline-sm font-bold cm-text">
                 Completed Opportunities
@@ -766,7 +900,7 @@ export default function ProfilePage({ view = "profile" }) {
             </section>
           )}
 
-          {Array.isArray(profile?.publicGoals) &&
+          {!isSupportView && Array.isArray(profile?.publicGoals) &&
             profile.publicGoals.some((g) => (Number(g.progress) || 0) >= 100) && (
               <section className="cm-card cm-shadow-1 p-2xl mt-lg flex flex-col gap-md">
                 <h2 className="font-headline text-headline-sm font-bold cm-text">
