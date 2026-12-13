@@ -671,6 +671,35 @@ export default function ProfilePage({ view = "profile" }) {
               </form>
             </div>
           )}
+          {Array.isArray(profile?.participatedEvents) && profile.participatedEvents.length > 0 && (
+            <section className="cm-card cm-shadow-1 p-2xl mt-lg flex flex-col gap-md">
+              <h2 className="font-headline text-headline-sm font-bold cm-text">
+                Participated Events &amp; Competitions
+              </h2>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-md">
+                {profile.participatedEvents.map((ev, idx) => {
+                  const isCompetition = ev.type === "competition" || ev.isCompetition || typeof ev.rank === "number";
+                  const multiDivision = Number(ev.divisionsCount || 1) > 1 && ev.division;
+                  return (
+                    <div key={ev.id || idx} className="p-md rounded-sm cm-surface-2 border cm-border flex flex-col gap-xs">
+                      <div className="flex items-center justify-between gap-sm">
+                        <span className="font-label text-label-md font-semibold cm-text">{ev.title}</span>
+                        {ev.category && <span className="cm-pill font-label text-label-xs">{ev.category}</span>}
+                      </div>
+                      {ev.date && <p className="font-body text-body-xs cm-muted">{ev.date}</p>}
+                      {isCompetition && typeof ev.rank === "number" && (
+                        <p className="font-label text-label-sm cm-ink mt-xs">
+                          {multiDivision
+                            ? `Rank #${ev.rank} of ${ev.divisionTotal || ev.totalParticipants || "?"} in ${ev.division}`
+                            : `Rank #${ev.rank} of ${ev.totalParticipants || "?"} participants`}
+                        </p>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          )}
         </motion.div>
       </AnimatePresence>
     </AppShell>

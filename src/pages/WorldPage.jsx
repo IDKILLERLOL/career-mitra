@@ -45,11 +45,13 @@ export default function WorldPage() {
         setMyEvents(
           evtSnap.docs
             .map((d) => ({ id: d.id, ...d.data() }))
-            .filter(
-              (ev) =>
+            .filter((ev) => {
+              if (ev.status === "closed" || ev.closed === true || ev.isClosed === true) return false;
+              return (
                 ev.organizerId === user.uid ||
-                (ev.status === "verified" && !hidden.has(ev.organizerId)),
-            )
+                (ev.status === "verified" && !hidden.has(ev.organizerId))
+              );
+            })
         );
       } catch (err) {
         console.error(err);

@@ -44,6 +44,8 @@ export default function AdminUsersPage() {
   const [amount, setAmount] = useState(25);
   const [busyId, setBusyId] = useState(null);
   const [syncingSamples, setSyncingSamples] = useState(false);
+  const [allFriendships, setAllFriendships] = useState([]);
+  const [connectionsUser, setConnectionsUser] = useState(null);
 
   const syncSampleProfiles = async () => {
     setSyncingSamples(true);
@@ -66,6 +68,7 @@ export default function AdminUsersPage() {
       const adj = new Map(sampleIds.map((id) => [id, new Set()]));
 
       if (friendshipSnap) {
+        setAllFriendships(friendshipSnap.docs.map((fDoc) => ({ id: fDoc.id, ...fDoc.data() })));
         for (const fDoc of friendshipSnap.docs) {
           const f = fDoc.data();
           if (f.status === "accepted" && Array.isArray(f.users) && f.users.length === 2) {
@@ -342,6 +345,13 @@ export default function AdminUsersPage() {
                     >
                       Reduce XP
                     </button>
+                    <button
+                      type="button"
+                      onClick={() => setConnectionsUser(entry)}
+                      className="cm-btn cm-btn-secondary !min-h-[36px] !py-xs !px-md"
+                    >
+                      Connections
+                    </button>
                     {isSuperAdmin && !entry.isSuperAdmin && (
                       <button
                         type="button"
@@ -373,6 +383,73 @@ export default function AdminUsersPage() {
           </p>
         )}
       </AdminPanel>
+
+      {connectionsUser && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-md">
+          <div className="cm-card cm-shadow-2 max-w-lg w-full p-xl flex flex-col gap-md max-h-[80vh] overflow-y-auto">
+            <div className="flex items-center justify-between gap-sm">
+              <h3 className="font-headline text-headline-sm font-bold cm-text">
+                Connections — {connectionsUser.displayName || connectionsUser.email}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setConnectionsUser(null)}
+                className="cm-btn cm-btn-secondary !min-h-[32px] !px-sm"
+              >
+                Close
+              </button>
+            </div>
+            {(() => {
+              const userConns = allFriendships.filter(
+                (f) => Array.isArray(f.users) && f.users.includes(connectionsUser.id),
+              );
+              const accepted = userConns.filter((f) => f.status === "accepted");
+              const pastOrPending = userConns.filter((f) => f.status !== "accepted");
+              const resolvePeer = (f) => {
+                const otherId = f.users.find((id) => id !== connectionsUser.id);
+                const peer = users.find((u) => u.id === otherId);
+                return peer ? `${peer.displayName || "User"} (${peer.email || otherId})` : otherId;
+              };
+              return (
+                <div className="flex flex-col gap-md">
+                  <div>
+                    <p className="font-label text-label-sm cm-text mb-xs">
+                      Current Connections ({accepted.length})
+                    </p>
+                    {accepted.length === 0 ? (
+                      <p className="font-body text-body-sm cm-muted">No active connections.</p>
+                    ) : (
+                      <ul className="flex flex-col gap-xs">
+                        {accepted.map((f) => (
+                          <li key={f.id} className="p-xs rounded-sm cm-surface-2 border cm-border font-body text-body-sm cm-text">
+                            {resolvePeer(f)}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                  <div>
+                    <p className="font-label text-label-sm cm-text mb-xs">
+                      Past / Pending Connections ({pastOrPending.length})
+                    </p>
+                    {pastOrPending.length === 0 ? (
+                      <p className="font-body text-body-sm cm-muted">None.</p>
+                    ) : (
+                      <ul className="flex flex-col gap-xs">
+                        {pastOrPending.map((f) => (
+                          <li key={f.id} className="p-xs rounded-sm cm-surface-2 border cm-border font-body text-body-sm cm-muted">
+                            {resolvePeer(f)} · <span className="cm-ink">{f.status}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                </div>
+              );
+            })()}
+          </div>
+        </div>
+      )}
     </AdminShell>
   );
 }

@@ -1261,24 +1261,18 @@ export default function LearnPage() {
                             </button>
 
                             <div className="flex flex-wrap items-center gap-xs">
-                              <button
-                                type="button"
-                                onClick={() => void cycleTopicDifficulty(topic)}
-                                title="Click to change difficulty"
-                                className="cm-pill cursor-pointer hover:[border-color:var(--primary)]"
+                              <span
+                                title="AI-assigned difficulty"
+                                className="cm-pill font-label text-label-sm"
                               >
-                                <span className="font-label text-label-sm">
-                                  {topic.difficulty || "Medium"}
-                                </span>
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => void cycleTopicStatus(topic)}
-                                title="Click to update progress status"
-                                className="cm-pill cursor-pointer hover:[border-color:var(--primary)]"
+                                {topic.difficulty || "Medium"}
+                              </span>
+                              <span
+                                title="AI-monitored progress"
+                                className="cm-pill font-label text-label-sm"
                               >
-                                <span className="font-label text-label-sm">{topic.status}</span>
-                              </button>
+                                {topic.status}
+                              </span>
                               <button
                                 type="button"
                                 onClick={() => void handleDeleteTopic(topic.id)}

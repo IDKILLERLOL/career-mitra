@@ -101,8 +101,10 @@ ${syllabusText}
       }
 
       const prompt = `You are CareerMitra's adaptive syllabus quiz engine.
-Generate EXACTLY ${count} multiple-choice quiz questions STRICTLY from the user's syllabus topics below.
+Generate EXACTLY ${count} quiz questions STRICTLY from the user's syllabus topics below.
 NEVER ask questions about topics not present in the syllabus below.
+CRITICAL OPTION LENGTH RULE: For every multiple-choice question, all 4 options MUST be roughly equal in word count and character length (do NOT make the correct answer noticeably longer or more detailed than the distractors).
+Where applicable, include 1-2 short typing-based questions (questionType: "typing", with expectedAnswer) or diagram/visual-trace questions (questionType: "diagram", with diagramPrompt).
 
 Prioritize testing topics the user is likely NOT to know yet using these signals:
 - Topics with needsRevision=true or incorrectCount > 0 (weakest — prioritize!)
