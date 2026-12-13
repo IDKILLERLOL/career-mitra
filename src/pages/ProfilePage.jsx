@@ -235,7 +235,7 @@ export default function ProfilePage({ view = "profile" }) {
             <div className="max-w-[840px] flex flex-col gap-2xl">
               <section className="cm-card cm-shadow-1 p-2xl flex flex-col gap-lg">
                 <div className="flex items-center justify-between gap-sm">
-                  <h2 className="font-headline text-headline-md font-bold cm-text">Networking privacy</h2>
+                  <h2 className="font-headline text-headline-md font-bold cm-text">Customer Support</h2>
                   <span
                     className={`cm-pill font-label text-label-sm ${
                       privacyDiscoverable
@@ -312,7 +312,7 @@ export default function ProfilePage({ view = "profile" }) {
                 </div>
 
                 <form onSubmit={handleSupport} className="flex flex-col gap-md pt-lg border-t cm-border">
-                  <p className="font-label text-label-md cm-text">Contact support</p>
+                  <p className="font-label text-label-md cm-text">Contact Customer Support</p>
                   <input
                     className="cm-input !min-h-[42px]"
                     type="text"
