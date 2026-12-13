@@ -39,7 +39,7 @@ export default function DashboardPage() {
   const [goalDeadline, setGoalDeadline] = useState("");
   const [savingGoal, setSavingGoal] = useState(false);
   const [completingGoal, setCompletingGoal] = useState(null);
-  const [progressDrafts, setProgressDrafts] = useState({});
+  const [goalProofMode, setGoalProofMode] = useState("complete");
 
   const [showNotifs, setShowNotifs] = useState(false);
   const [notificationDismissed, setNotificationDismissed] = useState(() => {
@@ -133,41 +133,6 @@ export default function DashboardPage() {
     }
   };
 
-  const handleSetGoalProgress = async (goal, rawProgress) => {
-    if (!user) return;
-    const nextProgress = Math.max(0, Math.min(100, Number(rawProgress)));
-    if (nextProgress >= 100) {
-      setCompletingGoal({ ...goal, progress: 99 });
-      return;
-    }
-    try {
-      await updateDoc(doc(db, "users", user.uid, "goals", goal.id), {
-        progress: nextProgress,
-      });
-      setGoals((prev) => {
-        const nextGoals = prev.map((g) => (g.id === goal.id ? { ...g, progress: nextProgress } : g));
-        if (profile?.communityDiscoverable) {
-          void syncPeerProfile(user.uid, profile, {
-            publicGoals: nextGoals.slice(0, 20).map((g) => ({
-              title: g.title,
-              category: g.category || "General",
-              progress: g.progress || 0,
-            })),
-          });
-        }
-        return nextGoals;
-      });
-      void monitorGoalProgress({ ...goal, progress: nextProgress }).then((monitor) => {
-        if (monitor) setGoals((current) => current.map((g) => (g.id === goal.id ? { ...g, aiMonitor: monitor } : g)));
-      });
-      setProgressDrafts((prev) => ({ ...prev, [goal.id]: nextProgress }));
-      showToast("Progress updated.");
-    } catch (err) {
-      console.error("Failed to update goal:", err);
-      showToast("Could not update goal.", "error");
-    }
-  };
-
   const handleSelectGoalPath = async (goal, path) => {
     if (!user || goal.selectedPathId === path.id) return;
     try {
@@ -203,8 +168,9 @@ export default function DashboardPage() {
 
   const handleVerifiedCompletion = async (result) => {
     if (!completingGoal) return;
+    const targetGoal = completingGoal;
     setGoals((prev) => {
-      const nextGoals = prev.map((g) => (g.id === completingGoal.id ? { ...g, ...result } : g));
+      const nextGoals = prev.map((g) => (g.id === targetGoal.id ? { ...g, ...result } : g));
       if (profile?.communityDiscoverable) {
         void syncPeerProfile(user.uid, profile, {
           publicGoals: nextGoals.slice(0, 20).map((g) => ({
@@ -217,8 +183,17 @@ export default function DashboardPage() {
       return nextGoals;
     });
     setCompletingGoal(null);
-    await saveProfile({ xp: (profile?.xp || 0) + 25 }).catch(() => {});
-    showToast("Goal verified and completed! +25 XP");
+
+    if (result.mode === "progress") {
+      void monitorGoalProgress({ ...targetGoal, progress: result.progress }).then((monitor) => {
+        if (monitor) setGoals((current) => current.map((g) => (g.id === targetGoal.id ? { ...g, aiMonitor: monitor } : g)));
+      });
+      await saveProfile({ xp: (profile?.xp || 0) + 10 }).catch(() => {});
+      showToast(`Progress verified at ${result.progress}%! +10 XP`);
+    } else {
+      await saveProfile({ xp: (profile?.xp || 0) + 25 }).catch(() => {});
+      showToast("Goal verified and completed! +25 XP");
+    }
   };
 
   const handleDeleteGoal = async (goalId) => {
@@ -665,32 +640,28 @@ export default function DashboardPage() {
                       <div className="flex flex-col gap-sm">
                         {(g.progress || 0) >= 100 ? <span className="font-label text-label-md cm-success-ink">Completed and verified</span> : (
                           <>
-                            <label className="font-label text-label-sm cm-muted" htmlFor={`dashboard-progress-${g.id}`}>
-                              Adjust progress from 0% to 99%
-                            </label>
-                            <input
-                              id={`dashboard-progress-${g.id}`}
-                              type="range"
-                              min="0"
-                              max="99"
-                              step="1"
-                              value={progressDrafts[g.id] ?? g.progress ?? 0}
-                              onChange={(event) => setProgressDrafts((prev) => ({ ...prev, [g.id]: Number(event.target.value) }))}
-                              className="w-full"
-                            />
-                            <div className="flex items-center justify-between gap-md">
-                              <span className="font-mono text-label-md cm-ink">{progressDrafts[g.id] ?? g.progress ?? 0}%</span>
-                              <div className="flex flex-wrap justify-end gap-sm">
+                            <p className="font-label text-label-sm cm-muted">
+                              Progress is AI-verified ({g.progress || 0}%).
+                              {g.lastProgressProof?.reason ? ` Latest check: ${g.lastProgressProof.reason}` : ""}
+                            </p>
+                            <div className="flex flex-wrap items-center justify-between gap-sm">
+                              <div className="flex flex-wrap gap-sm">
                                 <button
                                   type="button"
-                                  onClick={() => handleSetGoalProgress(g, progressDrafts[g.id] ?? g.progress ?? 0)}
+                                  onClick={() => {
+                                    setGoalProofMode("progress");
+                                    setCompletingGoal(g);
+                                  }}
                                   className="cm-btn cm-btn-secondary !min-h-[40px] !py-xs !px-md font-label text-label-md"
                                 >
-                                  Save progress
+                                  Verify progress with AI
                                 </button>
                                 <button
                                   type="button"
-                                  onClick={() => setCompletingGoal({ ...g, progress: 99 })}
+                                  onClick={() => {
+                                    setGoalProofMode("complete");
+                                    setCompletingGoal({ ...g, progress: 99 });
+                                  }}
                                   className="cm-btn cm-btn-primary !min-h-[40px] !py-xs !px-md font-label text-label-md"
                                 >
                                   Submit completion proof
@@ -860,6 +831,7 @@ export default function DashboardPage() {
       {completingGoal && (
         <GoalCompletionModal
           goal={completingGoal}
+          mode={goalProofMode}
           onClose={() => setCompletingGoal(null)}
           onVerified={handleVerifiedCompletion}
         />

@@ -22,7 +22,8 @@ function readImage(file) {
   });
 }
 
-export default function GoalCompletionModal({ goal, onClose, onVerified }) {
+export default function GoalCompletionModal({ goal, mode = "complete", onClose, onVerified }) {
+  const isProgressMode = mode === "progress";
   const [proofText, setProofText] = useState("");
   const [imageDataUrl, setImageDataUrl] = useState("");
   const [imageName, setImageName] = useState("");
@@ -69,20 +70,40 @@ export default function GoalCompletionModal({ goal, onClose, onVerified }) {
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
         body: JSON.stringify({
           goalId: goal.id,
-          goal: { title: goal.title, category: goal.category, deadline: goal.deadline || "" },
+          mode: isProgressMode ? "progress" : "complete",
+          goal: {
+            title: goal.title,
+            category: goal.category,
+            deadline: goal.deadline || "",
+            progress: goal.progress || 0,
+          },
           proofText: proofText.trim().slice(0, 2000),
           imageDataUrl,
         }),
       });
       const result = await response.json().catch(() => ({}));
       if (!response.ok || !result.approved) {
-        throw new Error(result.reason || "The proof was not strong enough to verify this goal.");
+        throw new Error(
+          result.reason ||
+            (isProgressMode
+              ? "The evidence was not clear enough to verify progress."
+              : "The proof was not strong enough to verify this goal.")
+        );
       }
-      onVerified({
-        progress: 100,
-        completedAt: result.completedAt,
-        completionProof: result.completionProof,
-      });
+      if (isProgressMode) {
+        onVerified({
+          mode: "progress",
+          progress: result.progress,
+          lastProgressProof: result.progressProof,
+        });
+      } else {
+        onVerified({
+          mode: "complete",
+          progress: 100,
+          completedAt: result.completedAt,
+          completionProof: result.completionProof,
+        });
+      }
     } catch (err) {
       setError(err?.message || "Could not verify this goal right now.");
     } finally {
@@ -94,13 +115,19 @@ export default function GoalCompletionModal({ goal, onClose, onVerified }) {
     <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/40 p-lg" role="dialog" aria-modal="true" aria-labelledby="goal-proof-title">
       <form onSubmit={submit} className="cm-card cm-shadow-2 w-full max-w-lg p-2xl flex flex-col gap-lg">
         <div>
-          <h2 id="goal-proof-title" className="font-headline text-headline-md font-bold cm-text">Show your completed goal</h2>
+          <h2 id="goal-proof-title" className="font-headline text-headline-md font-bold cm-text">
+            {isProgressMode ? "Verify progress with AI" : "Show your completed goal"}
+          </h2>
           <p className="font-body text-body-md cm-muted mt-xs">
-            Add evidence for “{goal.title}”. AI verification is required before this goal can reach 100% or award XP.
+            {isProgressMode
+              ? `Share what you have completed so far for “${goal.title}”. AI will verify your evidence and update your progress (up to 99%).`
+              : `Add evidence for “${goal.title}”. AI verification is required before this goal can reach 100% or award XP.`}
           </p>
         </div>
         <div>
-          <label className="cm-label" htmlFor="goal-proof-text">What did you complete?</label>
+          <label className="cm-label" htmlFor="goal-proof-text">
+            {isProgressMode ? "What progress did you make?" : "What did you complete?"}
+          </label>
           <textarea
             id="goal-proof-text"
             className="cm-input min-h-28"
@@ -120,7 +147,7 @@ export default function GoalCompletionModal({ goal, onClose, onVerified }) {
         <div className="flex justify-end gap-sm">
           <button type="button" onClick={onClose} className="cm-btn cm-btn-secondary" disabled={busy}>Cancel</button>
           <button type="submit" className="cm-btn cm-btn-primary" disabled={busy}>
-            {busy ? "Verifying…" : "Submit for verification"}
+            {busy ? "Verifying…" : isProgressMode ? "Verify progress" : "Submit for verification"}
           </button>
         </div>
       </form>

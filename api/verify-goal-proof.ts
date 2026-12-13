@@ -4,7 +4,8 @@ import { enforceRateLimit, type ApiRequest, type ApiResponse } from "./_geminiGr
 
 type ProofBody = {
   goalId?: string;
-  goal?: { title?: string; category?: string; deadline?: string };
+  mode?: "progress" | "complete";
+  goal?: { title?: string; category?: string; deadline?: string; progress?: number };
   proofText?: string;
   imageDataUrl?: string;
 };
@@ -17,6 +18,7 @@ function parseModelJson(text: string) {
   return JSON.parse(cleaned.slice(start, end + 1)) as {
     approved?: boolean;
     confidence?: number;
+    suggestedProgress?: number;
     reason?: string;
     missingEvidence?: string[];
   };
@@ -32,6 +34,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
   if (!(await enforceRateLimit(req, res, "verify-goal-proof", 8, 10 * 60_000, user.uid))) return;
 
   const body = (req.body ?? {}) as ProofBody;
+  const mode = body.mode === "progress" ? "progress" : "complete";
   const goalId = String(body.goalId || "").trim();
   const proofText = String(body.proofText || "").trim().slice(0, 2000);
   const imageDataUrl = String(body.imageDataUrl || "");
@@ -64,7 +67,11 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       return;
     }
     const goalTitle = String(body.goal?.title || storedGoal.title || "Untitled goal");
-    const prompt = `You verify evidence for a personal goal. Decide whether the evidence plausibly proves the goal was completed. Do not approve vague intentions, promises, unrelated images, or claims with no concrete outcome. Be fair to ordinary student and career goals. Return ONLY JSON: {"approved":boolean,"confidence":number between 0 and 1,"reason":string,"missingEvidence":string[]}. Goal: ${goalTitle}. Category: ${String(body.goal?.category || storedGoal.category || "General")}. Deadline: ${String(body.goal?.deadline || storedGoal.deadline || "not specified")}. Written evidence: ${proofText || "none"}`;
+    const currentProgress = Math.max(0, Math.min(99, Math.round(Number(storedGoal.progress || 0))));
+    const prompt =
+      mode === "progress"
+        ? `You verify partial progress evidence for a personal goal. Decide whether the evidence plausibly shows real progress toward the goal, and estimate an updated overall progress percentage between ${Math.max(1, currentProgress)} and 99 (never 100 here; partial progress only). Do not approve vague intentions, future promises, unrelated images, or claims with no concrete work done. Be fair to ordinary student and career goals. Return ONLY JSON: {"approved":boolean,"confidence":number between 0 and 1,"suggestedProgress":integer between ${Math.max(1, currentProgress)} and 99,"reason":string,"missingEvidence":string[]}. Goal: ${goalTitle}. Category: ${String(body.goal?.category || storedGoal.category || "General")}. Current progress: ${currentProgress}%. Deadline: ${String(body.goal?.deadline || storedGoal.deadline || "not specified")}. Written evidence: ${proofText || "none"}`
+        : `You verify evidence for a personal goal. Decide whether the evidence plausibly proves the goal was completed. Do not approve vague intentions, promises, unrelated images, or claims with no concrete outcome. Be fair to ordinary student and career goals. Return ONLY JSON: {"approved":boolean,"confidence":number between 0 and 1,"reason":string,"missingEvidence":string[]}. Goal: ${goalTitle}. Category: ${String(body.goal?.category || storedGoal.category || "General")}. Deadline: ${String(body.goal?.deadline || storedGoal.deadline || "not specified")}. Written evidence: ${proofText || "none"}`;
     const parts: Array<Record<string, unknown>> = [{ text: prompt }];
     if (imageDataUrl) {
       const match = imageDataUrl.match(/^data:(image\/[^;]+);base64,(.+)$/);
@@ -80,6 +87,33 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     const json = await response.json() as { candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }> };
     const raw = json.candidates?.[0]?.content?.parts?.map((part) => part.text || "").join("\n") || "";
     const verdict = parseModelJson(raw);
+
+    if (mode === "progress") {
+      const approved = verdict.approved === true && Number(verdict.confidence || 0) >= 0.6;
+      if (!approved) {
+        res.status(200).json({ approved: false, reason: verdict.reason || "Share clearer proof of what you completed so far.", missingEvidence: verdict.missingEvidence || [] });
+        return;
+      }
+      const fallbackNext = Math.min(99, currentProgress + 20);
+      const rawSuggested = Number(verdict.suggestedProgress);
+      const nextProgress = Number.isFinite(rawSuggested)
+        ? Math.max(currentProgress, Math.min(99, Math.round(rawSuggested)))
+        : fallbackNext;
+      const verifiedAt = new Date().toISOString();
+      const progressProof = {
+        status: "verified",
+        verifiedBy: "goal-progress-ai",
+        confidence: Math.min(1, Math.max(0, Number(verdict.confidence || 0))),
+        reason: String(verdict.reason || "Progress evidence verified.").slice(0, 500),
+        text: proofText,
+        imageDataUrl: imageDataUrl || null,
+        verifiedAt,
+      };
+      await goalRef.update({ progress: nextProgress, lastProgressProof: progressProof });
+      res.status(200).json({ approved: true, mode: "progress", progress: nextProgress, progressProof, reason: progressProof.reason });
+      return;
+    }
+
     const approved = verdict.approved === true && Number(verdict.confidence || 0) >= 0.65;
     if (!approved) {
       res.status(200).json({ approved: false, reason: verdict.reason || "Add clearer evidence of the completed outcome.", missingEvidence: verdict.missingEvidence || [] });

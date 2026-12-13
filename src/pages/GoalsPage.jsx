@@ -750,9 +750,15 @@ export default function GoalsPage() {
     );
     setGoals(nextGoals);
     setCompletingGoal(null);
-    await saveProfile({ xp: (profile?.xp || 0) + 25 }).catch(() => {});
-    syncGoalsToPeer(nextGoals);
-    showToast("Goal verified and completed! +25 XP");
+    if (result.mode === "progress") {
+      await saveProfile({ xp: (profile?.xp || 0) + 10 }).catch(() => {});
+      syncGoalsToPeer(nextGoals);
+      showToast(`Progress verified at ${result.progress}%! +10 XP`);
+    } else {
+      await saveProfile({ xp: (profile?.xp || 0) + 25 }).catch(() => {});
+      syncGoalsToPeer(nextGoals);
+      showToast("Goal verified and completed! +25 XP");
+    }
   };
 
   const handleDelete = async (id) => {
@@ -1133,9 +1139,18 @@ export default function GoalsPage() {
                           >
                             {g.isPublic === false ? "Make Public" : "Make Private"}
                           </button>
+                          {(g.progress || 0) < 100 && (
+                            <button
+                              type="button"
+                              onClick={() => setCompletingGoal({ ...g, _proofMode: "progress" })}
+                              className="cm-btn cm-btn-secondary !min-h-[40px] !py-xs !px-md font-label text-label-md"
+                            >
+                              Verify progress with AI
+                            </button>
+                          )}
                           <button
                             type="button"
-                            onClick={() => setCompletingGoal({ ...g, progress: 99 })}
+                            onClick={() => setCompletingGoal({ ...g, progress: 99, _proofMode: "complete" })}
                             className="cm-btn cm-btn-secondary !min-h-[40px] !py-xs !px-md font-label text-label-md"
                           >
                             Submit completion proof
@@ -1481,6 +1496,7 @@ export default function GoalsPage() {
       {completingGoal && (
         <GoalCompletionModal
           goal={completingGoal}
+          mode={completingGoal._proofMode || "complete"}
           onClose={() => setCompletingGoal(null)}
           onVerified={handleVerifiedCompletion}
         />
