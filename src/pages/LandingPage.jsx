@@ -131,7 +131,7 @@ export default function LandingPage() {
             </p>
           </div>
 
-          <ul className="grid grid-cols-1 md:grid-cols-3 gap-lg items-stretch">
+          <ul className="grid grid-cols-1 md:grid-cols-3 gap-lg items-start">
             {[
               {
                 name: "Student",
