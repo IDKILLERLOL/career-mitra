@@ -250,6 +250,7 @@ export default function GoalsPage() {
   const [completingGoal, setCompletingGoal] = useState(null);
   const [progressDrafts, setProgressDrafts] = useState({});
   const [expandedGoalIds, setExpandedGoalIds] = useState({});
+  const [expandedPhaseIds, setExpandedPhaseIds] = useState({});
   const [opportunities, setOpportunities] = useState([]);
 
   useEffect(() => {
@@ -802,24 +803,41 @@ export default function GoalsPage() {
                     <p className="font-label text-label-md cm-text">
                       Actionable Roadmap ({milestones.length} phases)
                     </p>
-                    {milestones.map((m) => (
+                    {milestones.map((m) => {
+                      const phaseKey = `${g.id}:${m.id}`;
+                      const isPhaseOpen = Boolean(expandedPhaseIds[phaseKey]);
+                      return (
                       <div
                         key={m.id}
                         className="p-lg rounded-sm cm-surface-2 border cm-border flex flex-col gap-sm"
                       >
-                        <div className="flex flex-wrap items-center justify-between gap-sm">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setExpandedPhaseIds((prev) => ({ ...prev, [phaseKey]: !prev[phaseKey] }))
+                          }
+                          aria-expanded={isPhaseOpen}
+                          className="w-full text-left flex flex-wrap items-center justify-between gap-sm cursor-pointer"
+                        >
                           <div>
                             <span className="font-label text-label-sm cm-ink">{m.phase}</span>
                             <h4 className="font-headline text-headline-sm font-bold cm-text">
                               {m.title}
                             </h4>
                           </div>
-                          {m.done && (
-                            <span className="cm-pill font-label text-label-sm cm-success-ink">
-                              Phase complete
+                          <div className="flex items-center gap-xs shrink-0">
+                            {m.done && (
+                              <span className="cm-pill font-label text-label-sm cm-success-ink">
+                                Phase complete
+                              </span>
+                            )}
+                            <span className="material-symbols-outlined cm-muted" aria-hidden="true">
+                              {isPhaseOpen ? "expand_less" : "expand_more"}
                             </span>
-                          )}
-                        </div>
+                          </div>
+                        </button>
+                        {isPhaseOpen && (
+                          <>
                         {m.whyThisOrder && (
                           <p className="font-body text-body-sm cm-muted">{m.whyThisOrder}</p>
                         )}
@@ -871,8 +889,11 @@ export default function GoalsPage() {
                             <strong>Measurable milestone:</strong> {m.measurableOutcome}
                           </p>
                         )}
+                          </>
+                        )}
                       </div>
-                    ))}
+                      );
+                    })}
                     </div>
                   )}
 

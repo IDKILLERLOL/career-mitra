@@ -5,6 +5,41 @@ export function fallbackRoadmap(title, category = "General") {
   const lower = goal.toLowerCase();
   const learningGoal = category === "Learning";
 
+  if (/\b(engineer|engineering|b\.?tech|jee|cet|diploma)\b/.test(lower)) {
+    return {
+      start: { title: "Start here", description: `Choose your entry route into engineering based on your current class/qualification.` },
+      end: { title: `${goal} achieved`, description: `Secure admission or complete your engineering qualification.` },
+      paths: [
+        {
+          id: "eng-jee-cet",
+          title: "Entrance Exam Route (JEE Main / State CET -> B.Tech)",
+          summary: "Prepare for JEE Main/Advanced or state CETs (MHT-CET, KCET, WBJEE) for 4-year B.Tech/B.E. admission.",
+          focus: "Direct 4-year degree via national or state engineering entrance exams.",
+          requiresLearning: true,
+          difficulty: "hard",
+          steps: [
+            { id: "pcm", title: "Master Class 11–12 PCM NCERT & core concepts", description: "Cover Physics, Chemistry, and Mathematics fundamentals.", difficulty: "medium", estimatedDays: 60, requiresLearning: true, successCheck: "Score 70%+ on chapter-wise PCM mock tests." },
+            { id: "pyq", title: "Solve 10 years of JEE / State CET PYQs", description: "Practice timed previous-year papers and analyze weak chapters.", difficulty: "hard", estimatedDays: 45, requiresLearning: true, successCheck: "Complete 10 full-length timed mock papers." },
+            { id: "counselling", title: "Apply for JoSAA / State CET counselling", description: "Submit rank, lock college/branch preferences, and verify documents.", difficulty: "easy", estimatedDays: 14, requiresLearning: false, successCheck: "Lock branch & college allotment." },
+          ],
+        },
+        {
+          id: "eng-diploma",
+          title: "Polytechnic Diploma -> Lateral Entry B.Tech",
+          summary: "Complete a 3-year Polytechnic Diploma in your branch and enter directly into 2nd-year B.Tech.",
+          focus: "Hands-on vocational route without JEE/CET pressure.",
+          requiresLearning: true,
+          difficulty: "medium",
+          steps: [
+            { id: "diploma-adm", title: "Enroll in AICTE-approved Polytechnic Diploma", description: "Apply via state polytechnic entrance or 10th/12th merit.", difficulty: "easy", estimatedDays: 14, requiresLearning: false, successCheck: "Secure admission in your chosen engineering branch." },
+            { id: "diploma-labs", title: "Complete core branch labs & mini-projects", description: "Build practical workshop/coding skills across 6 semesters.", difficulty: "medium", estimatedDays: 90, requiresLearning: true, successCheck: "Maintain 75%+ aggregate in diploma coursework." },
+            { id: "lateral", title: "Apply for Lateral Entry (LEET / DSE) to 2nd-year B.Tech", description: "Clear state lateral-entry counselling to join B.Tech directly in semester 3.", difficulty: "medium", estimatedDays: 21, requiresLearning: false, successCheck: "Receive 2nd-year B.Tech lateral entry allotment." },
+          ],
+        },
+      ],
+    };
+  }
+
   if (/\b(array|arrays|dsa|data structure|coding|python|javascript|java|c\+\+)\b/.test(lower)) {
     return {
       start: { title: "Start here", description: `Set up your coding environment and review memory/indexing basics for ${goal}.` },
