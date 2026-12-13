@@ -133,6 +133,8 @@ export interface MatchResult {
   reasons: MatchReason[];
   matchedSkills: string[];
   missingSkills: string[];
+  /** Interests/skills the user and the opportunity share, closest matches first. */
+  sharedTags?: string[];
   eligible: boolean;
   blockedBy?: string[];
 }
@@ -260,6 +262,8 @@ export interface UserSignals {
   familyIncome?: number;
   educationLevel?: string;
   skills: string[];
+  /** Profile interests, used for tag-based relevance alongside skills. */
+  interests?: string[];
   learningTopics: string[];
   goals: { id: string; title: string; domain: Domain; tags: string[] }[];
   appliedCategories: OpportunityCategory[];

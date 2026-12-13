@@ -104,7 +104,9 @@ export function PeerCard({
               {context.primaryTag && (
                 <span className="inline-flex items-center gap-1 font-label text-label-sm cm-ink">
                   <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
-                    {context.sharedTracks.length > 0 ? 'auto_awesome' : 'group'}
+                    {context.sharedTagCount > 0 || context.sharedTracks.length > 0
+                      ? 'auto_awesome'
+                      : 'group'}
                   </span>
                   <span>{context.primaryTag}</span>
                 </span>

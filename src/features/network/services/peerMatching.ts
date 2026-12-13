@@ -6,6 +6,7 @@ import type {
   PeerRelationship,
   PublicGoalSummary,
 } from '../types';
+import { describeSharedTags, sharedTags } from '../../_shared/tags';
 
 const BRANCH_STOPWORDS = new Set([
   'in',
@@ -85,6 +86,22 @@ export function getSharedTracks(myInterests: string[] = [], peerInterests: strin
   return shared;
 }
 
+/**
+ * Interests and skills are stored in separate profile fields, so a peer who
+ * lists "React" as a skill should still match a user who lists it as an
+ * interest. This is the tag set used to rank Discover Peers.
+ */
+export function getSharedInterestSkillTags(
+  currentUser: Pick<PeerProfile, 'interests' | 'skills'> | null,
+  peer: Pick<PeerProfile, 'interests' | 'skills'>,
+): string[] {
+  if (!currentUser) return [];
+  return sharedTags(
+    [...(currentUser.interests ?? []), ...(currentUser.skills ?? [])],
+    [...(peer.interests ?? []), ...(peer.skills ?? [])],
+  );
+}
+
 function extractBranchTokens(value?: string): string[] {
   if (!value) return [];
   return value
@@ -130,13 +147,14 @@ export function getMutualFriendCount(
 }
 
 export function computePeerContext(
-  currentUser: Pick<PeerProfile, 'uid' | 'subRole' | 'city' | 'interests'> | null,
+  currentUser: Pick<PeerProfile, 'uid' | 'subRole' | 'city' | 'interests' | 'skills'> | null,
   peer: PeerProfile,
   myFriendIds: string[],
 ): PeerContextInfo {
   const sharedTracks = currentUser
     ? getSharedTracks(currentUser.interests, peer.interests)
     : [];
+  const sharedTagList = getSharedInterestSkillTags(currentUser, peer);
   const mutualFriendCount =
     currentUser && peer.communityDiscoverable
       ? getMutualFriendCount(myFriendIds, peer.friendIds, currentUser.uid, peer.uid)
@@ -144,6 +162,7 @@ export function computePeerContext(
   const sameBranch = currentUser ? isSameBranch(currentUser.subRole, peer.subRole) : false;
   const sameCity = currentUser ? isSameCity(currentUser.city, peer.city) : false;
 
+  const tagLabel = describeSharedTags(sharedTagList);
   const trackLabel = sharedTracks.length > 0 ? `Same Track: ${sharedTracks[0]}` : null;
   const mutualLabel =
     mutualFriendCount > 0
@@ -153,7 +172,12 @@ export function computePeerContext(
   let primaryTag: string | null = null;
   let secondaryTag: string | null = null;
 
-  if (trackLabel) {
+  if (tagLabel) {
+    primaryTag = tagLabel;
+    if (mutualLabel) secondaryTag = mutualLabel;
+    else if (sameCity && peer.city) secondaryTag = `Same City: ${peer.city}`;
+    else if (sameBranch) secondaryTag = 'Same Branch';
+  } else if (trackLabel) {
     primaryTag = trackLabel;
     if (mutualLabel) secondaryTag = mutualLabel;
   } else if (mutualLabel) {
@@ -170,6 +194,8 @@ export function computePeerContext(
 
   return {
     sharedTracks,
+    sharedTags: sharedTagList,
+    sharedTagCount: sharedTagList.length,
     mutualFriendCount,
     sameBranch,
     sameCity,

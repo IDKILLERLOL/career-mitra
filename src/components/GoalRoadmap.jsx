@@ -8,7 +8,7 @@ function needsLearning(path, goal) {
   return goal?.category === "Learning" || path.steps?.some((step) => step.requiresLearning);
 }
 
-export default function GoalRoadmap({ roadmap, goal, onSelectPath }) {
+export default function GoalRoadmap({ roadmap, goal, onSelectPath, onStepValidated }) {
   const [validating, setValidating] = useState({});
   const [validations, setValidations] = useState({});
   if (!roadmap?.paths?.length) return null;
@@ -22,7 +22,13 @@ export default function GoalRoadmap({ roadmap, goal, onSelectPath }) {
       step,
     });
     setValidating((current) => ({ ...current, [stepKey]: false }));
-    if (result) setValidations((current) => ({ ...current, [stepKey]: result }));
+    if (result) {
+      const alreadyValidated = Boolean(validations[stepKey]);
+      setValidations((current) => ({ ...current, [stepKey]: result }));
+      if (!alreadyValidated && result.verdict !== "incorrect" && typeof onStepValidated === "function") {
+        onStepValidated(step, result);
+      }
+    }
   };
 
   return (
@@ -30,8 +36,14 @@ export default function GoalRoadmap({ roadmap, goal, onSelectPath }) {
       <div className="flex items-center gap-sm mb-md">
         <span className="material-symbols-outlined cm-ink" aria-hidden="true">route</span>
         <div>
-          <h4 className="font-headline text-headline-sm font-bold cm-text">Choose your route</h4>
-          <p className="font-body text-body-md cm-muted">There is more than one way from start to finish.</p>
+          <h4 className="font-headline text-headline-sm font-bold cm-text">
+            {roadmap.paths.length > 1 ? "Choose your route" : "Your goal roadmap"}
+          </h4>
+          <p className="font-body text-body-md cm-muted">
+            {roadmap.paths.length > 1
+              ? "Multiple feasible routes discovered from start to finish."
+              : "A focused step-by-step route from start to finish."}
+          </p>
         </div>
       </div>
       <div className="cm-roadmap-node cm-roadmap-start">

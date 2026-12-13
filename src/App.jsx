@@ -78,6 +78,8 @@ function ShellBridge() {
         stage,
         city: profile?.city || undefined,
         skills: Array.isArray(profile?.skills) ? profile.skills : [],
+        interests: Array.isArray(profile?.interests) ? profile.interests : [],
+        learningTopics: Array.isArray(profile?.interests) ? profile.interests : [],
       }),
       getNetworkContext: () => ({
         uid: user?.uid || "",

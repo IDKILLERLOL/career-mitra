@@ -1,4 +1,5 @@
 import { daysUntil } from '../../_shared/notifications';
+import { sharedTags, uniqueTags } from '../../_shared/tags';
 import type {
   JobOpportunity,
   MatchReason,
@@ -53,6 +54,15 @@ export function computeOpportunityMatch(
   signals: UserSignals,
 ): MatchResult {
   const userSkillSet = new Set(signals.skills.map(normalizeToken));
+  // Everything the user is interested in or already knows. Tag overlap against
+  // this set is what makes relevance "most tags in common" rather than a vague
+  // domain guess.
+  const userTags = uniqueTags([
+    ...(signals.skills ?? []),
+    ...(signals.interests ?? []),
+    ...(signals.learningTopics ?? []),
+  ]);
+  const commonTags = sharedTags(userTags, opportunity.tags);
   const reasons: MatchReason[] = [];
   const matchedSkills: string[] = [];
   const missingSkills: string[] = [];
@@ -220,6 +230,19 @@ export function computeOpportunityMatch(
       0.1 * locationFit +
       0.1 * urgencyFit);
 
+  // Shared interest/skill tags are the strongest personal signal we have, so
+  // each common tag adds a bounded boost on top of the fit score.
+  const tagBoost = Math.min(15, commonTags.length * 3);
+  if (commonTags.length > 0) {
+    reasons.push({
+      kind: 'interest',
+      text: `${commonTags.length} tag${commonTags.length === 1 ? '' : 's'} in common: ${commonTags
+        .slice(0, 3)
+        .join(', ')}`,
+      weight: 0.3 + Math.min(0.2, commonTags.length * 0.04),
+    });
+  }
+
   if (reasons.length === 0) {
     reasons.push({
       kind: 'interest',
@@ -231,10 +254,11 @@ export function computeOpportunityMatch(
   reasons.sort((a, b) => b.weight - a.weight);
 
   return {
-    score: Math.max(10, Math.min(99, Math.round(rawScore))),
+    score: Math.max(10, Math.min(99, Math.round(rawScore + tagBoost))),
     reasons: reasons.slice(0, 3),
     matchedSkills,
     missingSkills,
+    sharedTags: commonTags,
     eligible: blockedBy.length === 0,
     blockedBy: blockedBy.length > 0 ? blockedBy : undefined,
   };

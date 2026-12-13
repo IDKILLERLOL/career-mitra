@@ -18,7 +18,7 @@ import type {
   PeerProfile,
   PublicGoalSummary,
 } from '../types';
-import { makeFriendshipId } from './peerMatching';
+import { getSharedInterestSkillTags, makeFriendshipId } from './peerMatching';
 
 let hiddenPersonIds = new Set<string>();
 
@@ -160,7 +160,8 @@ export async function syncPeerProfile(
       friendIds = [];
     }
 
-    const payload = discoverable
+    const isAdminUser = profileData.isAdmin === true || profileData.accountType === 'admin';
+    const payload = discoverable && !isAdminUser
       ? {
           uid,
           displayName: String(profileData.displayName || '').slice(0, 120),
@@ -274,7 +275,9 @@ export async function loadNetworkingSnapshot(
     const peerMap = new Map<string, PeerProfile>();
     for (const d of discoverSnap.docs) {
       if (d.id === currentUid || hidden.has(d.id)) continue;
-      peerMap.set(d.id, normalizePeerProfile(d.id, d.data()));
+      const raw = d.data();
+      if (raw.communityDiscoverable === false || raw.isAdmin === true) continue;
+      peerMap.set(d.id, normalizePeerProfile(d.id, raw));
     }
 
     // Fetch profiles for existing friends / pending requests even if they later
@@ -352,9 +355,27 @@ export async function loadNetworkingSnapshot(
       })
       .filter((x): x is { friendship: FriendshipRecord; peer: PeerProfile } => Boolean(x));
 
+    const myTagProfile = currentUserProfile
+      ? {
+          interests: Array.isArray(currentUserProfile.interests)
+            ? (currentUserProfile.interests as string[])
+            : [],
+          skills: Array.isArray(currentUserProfile.skills)
+            ? (currentUserProfile.skills as string[])
+            : [],
+        }
+      : null;
+
     const discoverPeers = Array.from(peerMap.values())
       .filter((p) => p.uid !== currentUid)
-      .sort((a, b) => a.displayName.localeCompare(b.displayName));
+      .sort((a, b) => {
+        // Most shared interests/skills first: that is the core relevance signal
+        // for "people you should meet", then fall back to a stable name order.
+        const overlap =
+          getSharedInterestSkillTags(myTagProfile, b).length -
+          getSharedInterestSkillTags(myTagProfile, a).length;
+        return overlap || a.displayName.localeCompare(b.displayName);
+      });
 
     const myProfile: PeerProfile | null = currentUserProfile
       ? normalizePeerProfile(currentUid, {

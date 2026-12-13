@@ -34,7 +34,7 @@ export function fallbackRoadmap(title, category = "General") {
   return {
     start: { title: "Start here", description: `Clarify what “${goal}” means in measurable terms.` },
     end: { title: `${goal} verified`, description: `Reach the ${goal} result and submit evidence for verification.` },
-    paths: fallbackPaths,
+    paths: [fallbackPaths[0]],
   };
 }
 

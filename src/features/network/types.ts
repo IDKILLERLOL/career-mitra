@@ -51,6 +51,9 @@ export interface PeerFilterState {
 
 export interface PeerContextInfo {
   sharedTracks: string[];
+  /** Interests + skills this peer has in common with the signed-in user. */
+  sharedTags: string[];
+  sharedTagCount: number;
   mutualFriendCount: number;
   sameBranch: boolean;
   sameCity: boolean;

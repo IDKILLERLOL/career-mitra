@@ -186,6 +186,53 @@ function normalizeRoadmapResponse(aiRoadmap, category) {
   };
 }
 
+function getRelevantOpportunities(goal, opportunities) {
+  if (!goal || !Array.isArray(opportunities) || opportunities.length === 0) return [];
+  const goalText = [
+    goal.title,
+    goal.category,
+    goal.currentContext,
+    goal.prepOverview,
+  ]
+    .filter(Boolean)
+    .join(" ")
+    .toLowerCase();
+
+  const words = new Set(
+    goalText
+      .split(/[^a-z0-9]+/)
+      .filter((w) => w.length >= 3),
+  );
+
+  const scored = opportunities
+    .map((opp) => {
+      let score = 0;
+      const tags = Array.isArray(opp.tags) ? opp.tags.map((t) => String(t).toLowerCase()) : [];
+      for (const tag of tags) {
+        if (words.has(tag) || goalText.includes(tag)) score += 3;
+      }
+      const cat = String(opp.category || opp.type || "").toLowerCase();
+      if (cat && goalText.includes(cat)) score += 3;
+      if (goal.category === "Financial" && (opp.type === "investment" || opp.type === "financial" || cat.includes("invest") || cat.includes("financ"))) {
+        score += 4;
+      }
+      if ((goal.category === "Learning" || goal.category === "Career") && (opp.type === "scholarship" || cat.includes("scholar"))) {
+        score += 2;
+      }
+      const titleWords = String(opp.title || "").toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length >= 4);
+      for (const tw of titleWords) {
+        if (words.has(tw)) score += 2;
+      }
+      return { opp, score };
+    })
+    .filter((item) => item.score >= 3)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 3)
+    .map((item) => item.opp);
+
+  return scored;
+}
+
 export default function GoalsPage() {
   const { user, profile, saveProfile, showToast } = useAuth();
   const [goals, setGoals] = useState([]);
@@ -202,6 +249,20 @@ export default function GoalsPage() {
   const [saving, setSaving] = useState(false);
   const [completingGoal, setCompletingGoal] = useState(null);
   const [progressDrafts, setProgressDrafts] = useState({});
+  const [opportunities, setOpportunities] = useState([]);
+
+  useEffect(() => {
+    let active = true;
+    getDocs(collection(db, "opportunities"))
+      .then((snap) => {
+        if (!active) return;
+        setOpportunities(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (!user) return;
@@ -794,8 +855,73 @@ export default function GoalsPage() {
                     roadmap={g.roadmap}
                     goal={g}
                     onSelectPath={(path) => handleSelectGoalPath(g, path)}
+                    onStepValidated={async (_step, validation) => {
+                      const delta = Math.max(0, Number(validation?.suggestedProgress) || 0);
+                      if (!delta || !user) return;
+                      const nextProgress = Math.min(100, (Number(g.progress) || 0) + delta);
+                      setGoals((prev) =>
+                        prev.map((item) => (item.id === g.id ? { ...item, progress: nextProgress } : item)),
+                      );
+                      try {
+                        await updateDoc(doc(db, "users", user.uid, "goals", g.id), {
+                          progress: nextProgress,
+                          updatedAt: new Date().toISOString(),
+                        });
+                        showToast?.(`Step validated! +${delta}% progress added.`);
+                      } catch {
+                        // non-blocking
+                      }
+                    }}
                   />
                   <GoalRecommendations monitor={g.aiMonitor} />
+
+                  {(() => {
+                    const relevantOpps = getRelevantOpportunities(g, opportunities);
+                    if (relevantOpps.length === 0) return null;
+                    return (
+                      <div className="p-md rounded-sm cm-surface-2 border cm-border flex flex-col gap-sm">
+                        <div className="flex items-center justify-between gap-sm">
+                          <p className="font-label text-label-sm cm-text">
+                            Recommended Opportunities for This Goal
+                          </p>
+                          <Link
+                            to="/opportunities"
+                            className="font-label text-label-sm underline cm-muted hover:cm-text"
+                          >
+                            View all
+                          </Link>
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-sm">
+                          {relevantOpps.map((opp) => (
+                            <div
+                              key={opp.id}
+                              className="p-sm rounded-sm cm-surface border cm-border flex flex-col gap-xs"
+                            >
+                              <div className="flex items-center justify-between gap-xs">
+                                <span className="cm-pill font-label text-label-xs cm-text">
+                                  {opp.category || opp.type || "Opportunity"}
+                                </span>
+                                {opp.amount && (
+                                  <span className="font-label text-label-xs cm-muted">
+                                    {opp.amount}
+                                  </span>
+                                )}
+                              </div>
+                              <p className="font-body text-body-sm font-medium cm-text">
+                                {opp.title}
+                              </p>
+                              {opp.provider && (
+                                <p className="font-body text-body-xs cm-muted">
+                                  {opp.provider}
+                                  {opp.deadline ? ` · Deadline: ${opp.deadline}` : ""}
+                                </p>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    );
+                  })()}
 
                   {tip && (
                     <div className="p-md rounded-sm cm-surface-2 border cm-border font-body text-body-md cm-muted">

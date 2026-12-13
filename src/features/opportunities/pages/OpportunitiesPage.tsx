@@ -211,7 +211,11 @@ export function OpportunitiesPage() {
         if (sortBy === 'newest') {
           return b.opp.source.asOf.localeCompare(a.opp.source.asOf);
         }
-        return Number(b.match.eligible) - Number(a.match.eligible) || b.match.score - a.match.score;
+        return (
+          (b.match.sharedTags?.length ?? 0) - (a.match.sharedTags?.length ?? 0) ||
+          Number(b.match.eligible) - Number(a.match.eligible) ||
+          b.match.score - a.match.score
+        );
       });
   }, [items, activeCategory, freeOnly, remoteOnly, query, signals, sortBy]);
 
