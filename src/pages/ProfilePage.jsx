@@ -700,6 +700,47 @@ export default function ProfilePage({ view = "profile" }) {
               </div>
             </section>
           )}
+          {Array.isArray(profile?.completedOpportunities) && profile.completedOpportunities.length > 0 && (
+            <section className="cm-card cm-shadow-1 p-2xl mt-lg flex flex-col gap-md">
+              <h2 className="font-headline text-headline-sm font-bold cm-text">
+                Completed Opportunities
+              </h2>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-md">
+                {profile.completedOpportunities.map((opp, idx) => (
+                  <div key={opp.id || idx} className="p-md rounded-sm cm-surface-2 border cm-border flex flex-col gap-xs">
+                    <div className="flex items-center justify-between gap-sm">
+                      <span className="font-label text-label-md font-semibold cm-text">{opp.title}</span>
+                      {opp.category && <span className="cm-pill font-label text-label-xs">{opp.category}</span>}
+                    </div>
+                    {opp.provider && <p className="font-body text-body-xs cm-muted">{opp.provider}</p>}
+                    {opp.completedAt && <p className="font-body text-body-xs cm-muted">Completed: {opp.completedAt}</p>}
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {Array.isArray(profile?.publicGoals) &&
+            profile.publicGoals.some((g) => (Number(g.progress) || 0) >= 100) && (
+              <section className="cm-card cm-shadow-1 p-2xl mt-lg flex flex-col gap-md">
+                <h2 className="font-headline text-headline-sm font-bold cm-text">
+                  Completed Public Goals
+                </h2>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-md">
+                  {profile.publicGoals
+                    .filter((g) => (Number(g.progress) || 0) >= 100)
+                    .map((g, idx) => (
+                      <div key={g.id || idx} className="p-md rounded-sm cm-surface-2 border cm-border flex items-center justify-between gap-sm">
+                        <div>
+                          <p className="font-label text-label-md font-semibold cm-text">{g.title}</p>
+                          {g.category && <p className="font-body text-body-xs cm-muted">{g.category}</p>}
+                        </div>
+                        <span className="cm-pill font-label text-label-xs cm-success-ink">100%</span>
+                      </div>
+                    ))}
+                </div>
+              </section>
+            )}
         </motion.div>
       </AnimatePresence>
     </AppShell>

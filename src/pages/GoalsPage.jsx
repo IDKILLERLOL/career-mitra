@@ -720,6 +720,9 @@ export default function GoalsPage() {
                         <span className="cm-pill font-label text-label-sm">
                           {g.skillLevel || "Beginner"}
                         </span>
+                        <span className="cm-pill font-label text-label-sm">
+                          {g.isPublic === false ? "Private" : "Public"}
+                        </span>
                         {g.deadline && (
                           <span className="font-body text-label-sm cm-muted">
                             Target: {g.deadline}
@@ -969,6 +972,28 @@ export default function GoalsPage() {
                       <p className="font-body text-body-sm cm-muted">
                         Progress ({g.progress || 0}%) is monitored by AI as you validate steps.
                       </p>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          if (!user) return;
+                          const nextPublic = g.isPublic === false;
+                          setGoals((prev) =>
+                            prev.map((item) => (item.id === g.id ? { ...item, isPublic: nextPublic } : item)),
+                          );
+                          try {
+                            await updateDoc(doc(db, "users", user.uid, "goals", g.id), {
+                              isPublic: nextPublic,
+                              updatedAt: new Date().toISOString(),
+                            });
+                            showToast?.(nextPublic ? "Goal is now public on your profile." : "Goal set to private.");
+                          } catch {
+                            showToast?.("Could not update goal visibility.", "error");
+                          }
+                        }}
+                        className="cm-btn cm-btn-secondary !min-h-[40px] !py-xs !px-md font-label text-label-md"
+                      >
+                        {g.isPublic === false ? "Make Public" : "Make Private"}
+                      </button>
                       <button
                         type="button"
                         onClick={() => setCompletingGoal({ ...g, progress: 99 })}
