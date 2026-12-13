@@ -36,74 +36,51 @@ function computeTimelineText(deadline) {
   return `${diffDays} days (~${diffWeeks} weeks) remaining until ${deadline}.`;
 }
 
+const GENERATION_STAGES = [
+  "Analyzing deadline & syllabus pillars…",
+  "Building prerequisite-ordered milestones…",
+  "Crafting weekly checklist & curated resources…",
+  "Checking common pitfalls & finalizing blueprint…",
+];
+
 async function requestClientGeminiRoadmap({ title, category, skillLevel, currentContext, deadline, stage, existingSkills }) {
   const timeline = computeTimelineText(deadline);
-  const skillsText = Array.isArray(existingSkills) && existingSkills.length ? existingSkills.join(", ") : "None listed";
-  const contextText = currentContext?.trim() ? currentContext.trim() : "None specified";
+  const skillsText = Array.isArray(existingSkills) && existingSkills.length ? existingSkills.join(", ") : "None";
+  const contextText = currentContext?.trim() ? currentContext.trim() : "None";
 
-  const prompt = `You are CareerMitra's expert Indian mentor and strategist. Design a deeply specialized, concrete, non-generic roadmap for this EXACT goal:
-- Goal Name: "${title}"
-- Category: "${category}"
-- Life Stage: "${stage || "student"}"
-- Skill Level: "${skillLevel || "Beginner"}"
-- Existing Skills: ${skillsText}
-- User Context: ${contextText}
-- Timeline: ${timeline}
+  const prompt = `Expert Indian mentor. Output ONE compact, dense, zero-filler JSON execution blueprint for this EXACT goal:
+Goal: "${title}" | Category: "${category}" | Stage: "${stage || "student"}" | Level: "${skillLevel || "Beginner"}" | Skills: ${skillsText} | Context: ${contextText} | Timeline: ${timeline}
 
-STRICT RULES:
-- NEVER write generic boilerplate such as "Research the topic", "Make a study schedule", "Practice consistently", "Review and improve", or "Follow the plan".
-- Name EXACT subjects, exam patterns, formulas, financial instruments, tools, platforms, or monthly Rupee calculations specific to "${title}".
-- Calculate numbers precisely where applicable (e.g., for savings goals, compute exact monthly SIP/RD amounts; for exam goals like GATE/NEET/JEE/UPSC, name exact high-weightage subjects, PYQ targets, and mock test cadence).
-- Ensure all milestones fit realistically within the exact timeline (${timeline}).
+Rules: NO filler words, NO generic advice ("research", "make a schedule", "practice consistently"). Name exact subjects, exam weightage, tools, APIs, financial instruments, Rupee math, PYQ counts, or deliverables fit to ${timeline}.
 
-Return ONLY valid JSON matching this exact structure (no markdown fences):
+JSON schema (no markdown):
 {
-  "prepOverview": "Sharp 3-4 sentence strategy mentioning exact exam patterns, skills, financial instruments, or milestones specific to this goal and timeline.",
-  "prerequisitesIntro": "1-2 sentences explaining why the foundational concepts below come first.",
-  "prerequisites": [
-    {
-      "concept": "Specific foundational concept",
-      "whyNeeded": "Concrete reason it matters for this goal",
-      "alreadyCovered": false,
-      "resourceTitle": "Specific free resource name",
-      "resourceUrl": "https://..."
-    }
-  ],
-  "milestones": [
-    {
-      "phase": "Phase 1 (exact weeks/dates within timeline)",
-      "title": "Concrete phase title",
-      "whyThisOrder": "Why this comes at this point in the timeline",
-      "measurableOutcome": "Exact measurable exit criterion (score, amount, deliverable)",
-      "tasks": [
-        {
-          "title": "Hyper-specific actionable task naming exact topic/tool/number",
-          "exercise": "Concrete practice drill or action",
-          "resourceTitle": "Exact resource name",
-          "resourceUrl": "https://..."
-        }
-      ]
-    }
-  ],
-  "weeklySteps": [
-    "5-6 hyper-specific actionable checklist tasks with exact topics, tools, platforms, or Rupee/problem targets"
-  ],
-  "cheaperFasterHack": "Specific high-leverage shortcut naming exact free Indian/global resources (e.g., NPTEL, GeeksforGeeks, GATE Overflow, Zerodha Varsity, RBI/SEBI portals, govt schemes).",
-  "recommendedResources": [
-    "Specific book, course, website, or tool 1",
-    "Specific book, course, website, or tool 2",
-    "Specific book, course, website, or tool 3"
-  ]
-}`;
+  "prepOverview": "4-5 dense sentences: prerequisites, core pillars, priorities, exact pacing for timeline.",
+  "prerequisitesIntro": "1 sentence on why these foundations come first.",
+  "prerequisites": [{"concept":"","whyNeeded":"","alreadyCovered":false,"resourceTitle":"","resourceUrl":"https://..."}],
+  "milestones": [{"phase":"Phase 1 · Weeks 1-2","title":"Specific title","focusAreas":["area1","area2","area3"],"whyThisOrder":"1 tight sentence","measurableOutcome":"Concrete target/score/deliverable","tasks":[{"title":"Actionable task with exact topic/tool/metric","exercise":"Concrete drill with target number","resourceTitle":"","resourceUrl":"https://..."}]}],
+  "weeklySteps": ["6-8 granular items with exact metrics, durations, or sub-tasks"],
+  "cheaperFasterHack": "2-3 dense sentences naming specific free Indian/global platforms, OSS repos, or high-yield tactics.",
+  "recommendedResources": [{"title":"Exact book/course/playlist/tool","purpose":"1-line usage note"}],
+  "commonPitfalls": [{"mistake":"Goal-specific mistake","howToAvoid":"Concrete safeguard"}]
+}
+Exact counts: 4-5 milestones (2 tasks each), 6-8 weeklySteps, 4-5 recommendedResources, 2-3 commonPitfalls, 2 prerequisites.`;
 
-  return generateGeminiJson(prompt, { temperature: 0.35 });
+  return generateGeminiJson(prompt, {
+    temperature: 0.3,
+    maxOutputTokens: 3200,
+    timeoutMs: 12000,
+  });
 }
 
 async function requestGoalRoadmap(payload) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 8000);
   try {
     const res = await fetch("/api/goal-ai?action=roadmap", {
       method: "POST",
       headers: { "Content-Type": "application/json", ...(await apiAuthHeaders()) },
+      signal: controller.signal,
       body: JSON.stringify(payload),
     });
     if (!res.ok) {
@@ -116,9 +93,11 @@ async function requestGoalRoadmap(payload) {
     return data?.roadmap || null;
   } catch (err) {
     if (import.meta.env.DEV) {
-      console.warn("[Goals] /api/goal-ai request failed:", err);
+      console.warn("[Goals] /api/goal-ai request failed:", err?.name === "AbortError" ? "timed out after 8s" : err);
     }
     return null;
+  } finally {
+    clearTimeout(timer);
   }
 }
 
@@ -181,6 +160,7 @@ function normalizeRoadmapResponse(aiRoadmap, category) {
     id: `m-${mIdx + 1}-${Date.now()}`,
     phase: String(m.phase || `Milestone ${mIdx + 1}`),
     title: String(m.title || `Milestone ${mIdx + 1}`),
+    focusAreas: Array.isArray(m.focusAreas) ? m.focusAreas.map((f) => String(f)).filter(Boolean) : [],
     whyThisOrder: String(m.whyThisOrder || ""),
     measurableOutcome: String(m.measurableOutcome || ""),
     done: false,
@@ -200,7 +180,34 @@ function normalizeRoadmapResponse(aiRoadmap, category) {
     ? aiRoadmap.weeklySteps.map((s) => String(s)).filter(Boolean)
     : milestones.flatMap((m) => m.tasks.map((t) => `${m.phase}: ${t.title}`));
   const recommendedResources = Array.isArray(aiRoadmap.recommendedResources)
-    ? aiRoadmap.recommendedResources.map((r) => String(r)).filter(Boolean).slice(0, 4)
+    ? aiRoadmap.recommendedResources
+        .map((r) => {
+          if (typeof r === "string") return { title: r, purpose: "" };
+          if (r && typeof r === "object") {
+            return {
+              title: String(r.title || r.name || "").trim(),
+              purpose: String(r.purpose || r.note || r.use || "").trim(),
+            };
+          }
+          return null;
+        })
+        .filter((r) => r && r.title)
+        .slice(0, 6)
+    : [];
+  const commonPitfalls = Array.isArray(aiRoadmap.commonPitfalls)
+    ? aiRoadmap.commonPitfalls
+        .map((p) => {
+          if (typeof p === "string") return { mistake: p, howToAvoid: "" };
+          if (p && typeof p === "object") {
+            return {
+              mistake: String(p.mistake || p.pitfall || "").trim(),
+              howToAvoid: String(p.howToAvoid || p.avoid || p.fix || "").trim(),
+            };
+          }
+          return null;
+        })
+        .filter((p) => p && p.mistake)
+        .slice(0, 4)
     : [];
 
   return {
@@ -214,6 +221,7 @@ function normalizeRoadmapResponse(aiRoadmap, category) {
     tip: tipText,
     cheaperFasterHack: tipText,
     recommendedResources,
+    commonPitfalls,
     aiModel: aiRoadmap._model || "server-api",
     linkTo,
     linkLabel,
@@ -281,7 +289,19 @@ export default function GoalsPage() {
   const [currentContext, setCurrentContext] = useState("");
   const [deadline, setDeadline] = useState("");
   const [saving, setSaving] = useState(false);
+  const [genStageIdx, setGenStageIdx] = useState(0);
   const [completingGoal, setCompletingGoal] = useState(null);
+
+  useEffect(() => {
+    if (!saving) {
+      setGenStageIdx(0);
+      return undefined;
+    }
+    const id = setInterval(() => {
+      setGenStageIdx((prev) => (prev + 1) % GENERATION_STAGES.length);
+    }, 2000);
+    return () => clearInterval(id);
+  }, [saving]);
   const [confirmDeleteGoal, setConfirmDeleteGoal] = useState(null);
   const [progressDrafts, setProgressDrafts] = useState({});
   const [expandedGoalIds, setExpandedGoalIds] = useState({});
@@ -346,7 +366,7 @@ export default function GoalsPage() {
     }
     setSaving(true);
     try {
-      const dualRoadmap = await requestGoalRoadmap({
+      const payload = {
         title: t,
         category,
         skillLevel,
@@ -354,11 +374,22 @@ export default function GoalsPage() {
         deadline,
         stage: profile?.stage || "student",
         existingSkills: profile?.skills || [],
-      });
-      if (!dualRoadmap) {
-        throw new Error("The grounded roadmap API is unavailable. Configure server authentication and try again.");
+      };
+      const clientAiRoadmap = await requestClientGeminiRoadmap(payload);
+      let plan = normalizeRoadmapResponse(clientAiRoadmap, category);
+      let dualRoadmap = null;
+
+      if (!plan) {
+        dualRoadmap = await requestGoalRoadmap(payload);
+        plan = roadmapToPlan(dualRoadmap, category);
       }
-      const plan = roadmapToPlan(dualRoadmap, category);
+
+      if (!plan) {
+        if (import.meta.env.DEV) {
+          console.warn("[Goals] Both Gemini client & /api/goal-ai returned null; using local fallback.");
+        }
+        plan = buildLocalGoalRoadmap(payload);
+      }
 
       const item = {
         title: t,
@@ -377,6 +408,7 @@ export default function GoalsPage() {
         tip: plan.tip,
         cheaperFasterHack: plan.cheaperFasterHack || plan.tip,
         recommendedResources: plan.recommendedResources || [],
+        commonPitfalls: plan.commonPitfalls || [],
         aiModel: plan.aiModel || "fallback",
         linkTo: plan.linkTo,
         linkLabel: plan.linkLabel,
@@ -387,6 +419,12 @@ export default function GoalsPage() {
       const nextGoals = [{ id: ref.id, ...item }, ...goals];
       setGoals(nextGoals);
       syncGoalsToPeer(nextGoals);
+
+      // Auto-expand the newly created goal so the full blueprint is immediately visible
+      setExpandedGoalIds((prev) => ({ ...prev, [ref.id]: true }));
+      if (plan.milestones?.[0]?.id) {
+        setExpandedPhaseIds((prev) => ({ ...prev, [`${ref.id}:${plan.milestones[0].id}`]: true }));
+      }
 
       // Auto-sync Learning goals & milestones to Learn → Syllabus
       if (category === "Learning") {
@@ -657,6 +695,21 @@ export default function GoalsPage() {
                 {saving ? "Building roadmap…" : "Build personalised roadmap"}
               </button>
             </div>
+            {saving && (
+              <div
+                className="md:col-span-6 p-md rounded-sm cm-surface-2 border cm-border flex items-center gap-sm"
+                role="status"
+                aria-live="polite"
+              >
+                <span
+                  className="inline-block w-2.5 h-2.5 rounded-full cm-primary animate-pulse shrink-0"
+                  aria-hidden="true"
+                />
+                <span className="font-body text-body-sm cm-text">
+                  {GENERATION_STAGES[genStageIdx]}
+                </span>
+              </div>
+            )}
           </form>
         </section>
 
@@ -819,7 +872,14 @@ export default function GoalsPage() {
                         </button>
                       </div>
                       {overview && (
-                        <p className="font-body text-body-md cm-muted">{overview}</p>
+                        <div className="p-lg rounded-sm cm-surface-2 border cm-border flex flex-col gap-xs">
+                          <p className="font-label text-label-sm cm-ink uppercase tracking-wide">
+                            Strategic Blueprint Overview
+                          </p>
+                          <p className="font-body text-body-md cm-text leading-relaxed whitespace-pre-line">
+                            {overview}
+                          </p>
+                        </div>
                       )}
 
                   {/* Prerequisites & Why They Matter */}
@@ -906,7 +966,16 @@ export default function GoalsPage() {
                         {isPhaseOpen && (
                           <>
                         {m.whyThisOrder && (
-                          <p className="font-body text-body-sm cm-muted">{m.whyThisOrder}</p>
+                          <p className="font-body text-body-sm cm-muted leading-relaxed">{m.whyThisOrder}</p>
+                        )}
+                        {Array.isArray(m.focusAreas) && m.focusAreas.length > 0 && (
+                          <div className="flex flex-wrap gap-xs">
+                            {m.focusAreas.map((area, aIdx) => (
+                              <span key={aIdx} className="cm-pill font-label text-label-xs cm-text">
+                                {area}
+                              </span>
+                            ))}
+                          </div>
                         )}
 
                         <ul className="flex flex-col gap-sm mt-xs">
@@ -1036,22 +1105,82 @@ export default function GoalsPage() {
                     );
                   })()}
 
+                  {Array.isArray(g.weeklySteps) && g.weeklySteps.length > 0 && (
+                    <div className="p-lg rounded-sm cm-surface-2 border cm-border flex flex-col gap-sm">
+                      <p className="font-label text-label-md cm-text">
+                        Granular Weekly Action Checklist ({g.weeklySteps.length} actions)
+                      </p>
+                      <ul className="flex flex-col gap-xs">
+                        {g.weeklySteps.map((step, idx) => (
+                          <li key={idx} className="font-body text-body-sm cm-text flex items-start gap-sm leading-relaxed">
+                            <span className="font-mono text-label-xs cm-ink mt-0.5 shrink-0">{idx + 1}.</span>
+                            <span>{step}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+
                   {tip && (
-                    <div className="p-md rounded-sm cm-surface-2 border cm-border font-body text-body-md cm-muted">
-                      <strong className="cm-text">Cheaper / Faster Way:</strong> {tip}
+                    <div className="p-lg rounded-sm cm-surface-2 border cm-border font-body text-body-md cm-text leading-relaxed">
+                      <p className="font-label text-label-sm cm-ink uppercase tracking-wide mb-xs">
+                        Cheaper / Faster Insider Shortcut
+                      </p>
+                      <p className="whitespace-pre-line">{tip}</p>
                     </div>
                   )}
 
                   {Array.isArray(g.recommendedResources) && g.recommendedResources.length > 0 && (
-                    <div className="flex flex-col gap-xs">
-                      <p className="font-label text-label-sm cm-text">Recommended Resources</p>
-                      <div className="flex flex-wrap gap-xs">
-                        {g.recommendedResources.map((res, idx) => (
-                          <span key={idx} className="cm-pill font-label text-label-sm cm-text">
-                            {res}
-                          </span>
-                        ))}
-                      </div>
+                    <div className="p-lg rounded-sm cm-surface-2 border cm-border flex flex-col gap-sm">
+                      <p className="font-label text-label-md cm-text">
+                        Curated Recommended Resources
+                      </p>
+                      <ul className="grid grid-cols-1 md:grid-cols-2 gap-sm">
+                        {g.recommendedResources.map((res, idx) => {
+                          const resTitle = typeof res === "string" ? res : res?.title || "";
+                          const resPurpose = typeof res === "string" ? "" : res?.purpose || "";
+                          if (!resTitle) return null;
+                          return (
+                            <li key={idx} className="p-md rounded-sm cm-surface border cm-border flex flex-col gap-xs">
+                              <span className="font-label text-label-md cm-text leading-snug">
+                                {resTitle}
+                              </span>
+                              {resPurpose && (
+                                <p className="font-body text-body-sm cm-muted leading-relaxed">
+                                  {resPurpose}
+                                </p>
+                              )}
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    </div>
+                  )}
+
+                  {Array.isArray(g.commonPitfalls) && g.commonPitfalls.length > 0 && (
+                    <div className="p-lg rounded-sm cm-surface-2 border border-amber-500/40 flex flex-col gap-sm">
+                      <p className="font-label text-label-md cm-warning-ink">
+                        Common Pitfalls &amp; How to Avoid Them
+                      </p>
+                      <ul className="flex flex-col gap-sm">
+                        {g.commonPitfalls.map((pitfall, idx) => {
+                          const mistake = typeof pitfall === "string" ? pitfall : pitfall?.mistake || "";
+                          const howToAvoid = typeof pitfall === "string" ? "" : pitfall?.howToAvoid || "";
+                          if (!mistake) return null;
+                          return (
+                            <li key={idx} className="p-md rounded-sm cm-surface border cm-border flex flex-col gap-xs">
+                              <span className="font-label text-label-md cm-text leading-snug">
+                                {mistake}
+                              </span>
+                              {howToAvoid && (
+                                <p className="font-body text-body-sm cm-muted leading-relaxed">
+                                  <strong className="cm-text">How to avoid:</strong> {howToAvoid}
+                                </p>
+                              )}
+                            </li>
+                          );
+                        })}
+                      </ul>
                     </div>
                   )}
 
