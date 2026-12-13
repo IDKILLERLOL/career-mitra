@@ -1,7 +1,40 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
+import { collection, doc, getDocs, query, updateDoc, where } from "firebase/firestore";
+import { apiAuthHeaders } from "../lib/apiAuth";
 import { submitSupportRequest } from "../lib/blocks";
+import { db } from "../lib/firebase";
 import { EASE_OUT } from "../lib/motion";
+
+const ALLOWED_SUPPORT_FILE_TYPES = ["image/png", "image/jpeg", "image/webp", "application/pdf"];
+const MAX_SUPPORT_FILE_BYTES = 2 * 1024 * 1024; // 2 MB
+
+function readSupportFile(file, onError) {
+  return new Promise((resolve) => {
+    if (!file) return resolve(null);
+    if (!ALLOWED_SUPPORT_FILE_TYPES.includes(file.type)) {
+      onError("Only PNG, JPG, WebP, or PDF files are allowed.");
+      return resolve(null);
+    }
+    if (file.size > MAX_SUPPORT_FILE_BYTES) {
+      onError("File must be under 2 MB.");
+      return resolve(null);
+    }
+    const reader = new FileReader();
+    reader.onload = () =>
+      resolve({
+        name: file.name,
+        type: file.type,
+        size: file.size,
+        dataUrl: typeof reader.result === "string" ? reader.result : "",
+      });
+    reader.onerror = () => {
+      onError("Could not read file.");
+      resolve(null);
+    };
+    reader.readAsDataURL(file);
+  });
+}
 
 const ISSUE_CATEGORIES = [
   "Account & Profile",
@@ -99,12 +132,43 @@ const FAQ_ITEMS = [
 const FAQ_FILTERS = ["All", "Account", "Profile", "Networking"];
 
 export default function SupportSection({ user, profile, showToast, initialCategory }) {
+  const [supportTab, setSupportTab] = useState("create");
+  const [tickets, setTickets] = useState([]);
+  const [loadingTickets, setLoadingTickets] = useState(false);
+  const [activeTicketId, setActiveTicketId] = useState(null);
+  const [chatInput, setChatInput] = useState("");
+  const [chatAttachment, setChatAttachment] = useState(null);
+  const [sendingChat, setSendingChat] = useState(false);
+
   const [category, setCategory] = useState(
     ISSUE_CATEGORIES.includes(initialCategory) ? initialCategory : "Account & Profile",
   );
   const [subject, setSubject] = useState("");
   const [description, setDescription] = useState("");
+  const [attachment, setAttachment] = useState(null);
   const [sending, setSending] = useState(false);
+
+  const loadTickets = async () => {
+    if (!user?.uid) return;
+    setLoadingTickets(true);
+    try {
+      const snap = await getDocs(
+        query(collection(db, "support_requests"), where("userId", "==", user.uid))
+      );
+      const rows = snap.docs
+        .map((d) => ({ id: d.id, ...d.data() }))
+        .sort((a, b) => String(b.createdAt || "").localeCompare(String(a.createdAt || "")));
+      setTickets(rows);
+    } catch (err) {
+      console.error("Failed to load support tickets:", err);
+    } finally {
+      setLoadingTickets(false);
+    }
+  };
+
+  useEffect(() => {
+    loadTickets();
+  }, [user?.uid]);
 
   const [faqFilter, setFaqFilter] = useState("All");
   const [openFaqId, setOpenFaqId] = useState("faq-avatar");
@@ -156,16 +220,33 @@ export default function SupportSection({ user, profile, showToast, initialCatego
 
     setSending(true);
     try {
+      const recipientEmail = profile?.email || user.email || "";
       await submitSupportRequest({
         userId: user.uid,
-        email: profile?.email || user.email || "",
+        email: recipientEmail,
         category: cleanCategory,
         subject: cleanSubject,
         message: cleanDescription,
+        ...(attachment ? { attachment } : {}),
       });
+      if (recipientEmail) {
+        fetch("/api/send-support-email", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", ...(await apiAuthHeaders()) },
+          body: JSON.stringify({
+            to: recipientEmail,
+            type: "created",
+            ticketSubject: cleanSubject,
+            category: cleanCategory,
+          }),
+        }).catch(() => {});
+      }
       setSubject("");
       setDescription("");
-      showToast("Support ticket submitted! Our team will follow up shortly.");
+      setAttachment(null);
+      await loadTickets();
+      setSupportTab("active");
+      showToast("Support ticket submitted! Confirmation email sent.");
     } catch (err) {
       console.error("Failed to submit support ticket:", err);
       showToast("Could not submit your support ticket. Please try again.", "error");
@@ -174,8 +255,169 @@ export default function SupportSection({ user, profile, showToast, initialCatego
     }
   };
 
+  const activeTickets = tickets.filter((t) => (t.status || "open") !== "resolved" && t.status !== "closed");
+  const completedTickets = tickets.filter((t) => t.status === "resolved" || t.status === "closed");
+  const shownTickets = supportTab === "completed" ? completedTickets : activeTickets;
+
+  const handleSendChat = async (ticket) => {
+    const text = chatInput.trim();
+    if (!text && !chatAttachment) return;
+    setSendingChat(true);
+    try {
+      const nextMsg = {
+        sender: "user",
+        senderLabel: profile?.displayName || "You",
+        text,
+        ...(chatAttachment ? { attachment: chatAttachment } : {}),
+        createdAt: new Date().toISOString(),
+      };
+      const updated = [...(Array.isArray(ticket.messages) ? ticket.messages : []), nextMsg];
+      await updateDoc(doc(db, "support_requests", ticket.id), { messages: updated });
+      setTickets((prev) => prev.map((t) => (t.id === ticket.id ? { ...t, messages: updated } : t)));
+      setChatInput("");
+      setChatAttachment(null);
+    } catch (err) {
+      console.error("Failed to send message:", err);
+      showToast("Could not send message.", "error");
+    } finally {
+      setSendingChat(false);
+    }
+  };
+
   return (
     <div className="max-w-[840px] flex flex-col gap-2xl">
+      <div className="flex flex-wrap items-center gap-sm">
+        {[
+          { id: "create", label: "Create Request" },
+          { id: "active", label: `Active (${activeTickets.length})` },
+          { id: "completed", label: `Completed (${completedTickets.length})` },
+        ].map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            onClick={() => setSupportTab(t.id)}
+            className={supportTab === t.id ? "cm-btn cm-btn-primary" : "cm-btn cm-btn-secondary"}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+
+      {supportTab !== "create" ? (
+        <section className="cm-card cm-shadow-1 p-2xl flex flex-col gap-lg">
+          <div className="flex items-center justify-between">
+            <h2 className="font-headline text-headline-md font-bold cm-text">
+              {supportTab === "completed" ? "Completed Support Requests" : "Active Support Requests"}
+            </h2>
+            <button type="button" onClick={loadTickets} className="cm-btn cm-btn-secondary cm-btn-sm">
+              Refresh
+            </button>
+          </div>
+          {loadingTickets ? (
+            <p className="font-body text-body-md cm-muted">Loading requests…</p>
+          ) : shownTickets.length === 0 ? (
+            <p className="font-body text-body-md cm-muted">
+              No {supportTab} support requests yet.
+            </p>
+          ) : (
+            <div className="flex flex-col gap-md">
+              {shownTickets.map((ticket) => {
+                const isOpen = activeTicketId === ticket.id;
+                const msgs = Array.isArray(ticket.messages) ? ticket.messages : [];
+                return (
+                  <div key={ticket.id} className="cm-surface-2 border cm-border rounded-sm p-lg flex flex-col gap-sm">
+                    <button
+                      type="button"
+                      onClick={() => setActiveTicketId(isOpen ? null : ticket.id)}
+                      className="flex items-start justify-between gap-md text-left w-full"
+                    >
+                      <div className="min-w-0">
+                        <p className="font-headline text-headline-sm font-bold cm-text">{ticket.subject}</p>
+                        <p className="font-label text-label-sm cm-muted">
+                          {ticket.category} · Status: {ticket.status || "open"}
+                        </p>
+                      </div>
+                      <span className="material-symbols-outlined cm-muted" aria-hidden="true">
+                        {isOpen ? "expand_less" : "expand_more"}
+                      </span>
+                    </button>
+                    {isOpen && (
+                      <div className="pt-md border-t cm-border flex flex-col gap-md">
+                        <p className="font-body text-body-md cm-text whitespace-pre-wrap">{ticket.message}</p>
+                        {ticket.attachment?.dataUrl && (
+                          <a
+                            href={ticket.attachment.dataUrl}
+                            download={ticket.attachment.name || "attachment"}
+                            className="font-label text-label-sm cm-ink underline"
+                          >
+                            Attachment: {ticket.attachment.name}
+                          </a>
+                        )}
+                        <div className="flex flex-col gap-xs max-h-64 overflow-y-auto cm-surface border cm-border rounded-sm p-md">
+                          {msgs.length === 0 ? (
+                            <p className="font-body text-body-sm cm-muted">No chat messages yet.</p>
+                          ) : (
+                            msgs.map((m, i) => (
+                              <div key={i} className="text-body-sm">
+                                <span className="font-semibold cm-text">
+                                  {m.sender === "admin" ? "Customer Support" : m.senderLabel || "You"}:
+                                </span>{" "}
+                                <span className="cm-text">{m.text}</span>
+                                {m.attachment?.dataUrl && (
+                                  <div>
+                                    <a
+                                      href={m.attachment.dataUrl}
+                                      download={m.attachment.name || "file"}
+                                      className="font-label text-label-sm cm-ink underline"
+                                    >
+                                      {m.attachment.name}
+                                    </a>
+                                  </div>
+                                )}
+                              </div>
+                            ))
+                          )}
+                        </div>
+                        {supportTab === "active" && (
+                          <div className="flex flex-col gap-sm">
+                            <div className="flex gap-sm">
+                              <input
+                                type="text"
+                                value={chatInput}
+                                onChange={(e) => setChatInput(e.target.value)}
+                                placeholder="Reply to Customer Support..."
+                                className="cm-input flex-1"
+                              />
+                              <button
+                                type="button"
+                                disabled={sendingChat}
+                                onClick={() => handleSendChat(ticket)}
+                                className="cm-btn cm-btn-primary"
+                              >
+                                Send
+                              </button>
+                            </div>
+                            <input
+                              type="file"
+                              accept=".png,.jpg,.jpeg,.webp,.pdf"
+                              onChange={async (e) => {
+                                const f = await readSupportFile(e.target.files?.[0], (msg) => showToast(msg, "error"));
+                                if (f) setChatAttachment(f);
+                              }}
+                              className="font-body text-body-sm cm-muted"
+                            />
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      ) : (
+      <>
       {/* Quick-Action Support Options */}
       <section className="cm-card cm-shadow-1 p-2xl flex flex-col gap-lg">
         <div className="flex flex-wrap items-center justify-between gap-md">
@@ -300,6 +542,25 @@ export default function SupportSection({ user, profile, showToast, initialCatego
             />
           </div>
 
+          <div className="flex flex-col gap-xs">
+            <label className="font-label text-label-md cm-text">
+              Attach file (optional · PNG, JPG, WebP, PDF · max 2 MB)
+            </label>
+            <input
+              type="file"
+              accept=".png,.jpg,.jpeg,.webp,.pdf"
+              onChange={async (e) => {
+                const f = await readSupportFile(e.target.files?.[0], (msg) => showToast(msg, "error"));
+                if (f) setAttachment(f);
+              }}
+              className="font-body text-body-sm cm-muted"
+            />
+            {attachment && (
+              <p className="font-label text-label-sm cm-success-ink">
+                Attached: {attachment.name}
+              </p>
+            )}
+          </div>
           <div className="pt-sm border-t cm-border flex flex-wrap items-center justify-between gap-md">
             <p className="font-body text-body-md cm-muted">
               Typically reviewed within 24–48 hours.
@@ -406,6 +667,8 @@ export default function SupportSection({ user, profile, showToast, initialCatego
           })}
         </div>
       </section>
+      </>
+      )}
     </div>
   );
 }
