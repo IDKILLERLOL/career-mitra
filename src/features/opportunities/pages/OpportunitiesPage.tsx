@@ -104,6 +104,8 @@ export function OpportunitiesPage() {
   const [pinnedIds, setPinnedIds] = useState<string[]>([]);
   const [query, setQuery] = useState('');
   const [sortBy, setSortBy] = useState<'match' | 'deadline' | 'newest'>('match');
+  const [oppPage, setOppPage] = useState(1);
+  const OPPS_PER_PAGE = 10;
   const [freeOnly, setFreeOnly] = useState(false);
   const [remoteOnly, setRemoteOnly] = useState(false);
   const [filterDrawerOpen, setFilterDrawerOpen] = useState(false);
@@ -385,19 +387,46 @@ export function OpportunitiesPage() {
               }
             />
           ) : (
-            <div className="flex flex-col gap-4">
-              {scored.map(({ opp, match }) => (
-                <OpportunityCard
-                  key={opp.id}
-                  opportunity={opp}
-                  match={match}
-                  saved={savedIds.includes(opp.id)}
-                  pinned={pinnedIds.includes(opp.id)}
-                  onToggleSave={(o) => void toggleSaveOpportunity(o).then(setSavedIds)}
-                  onTogglePin={(id) => void togglePinOpportunity(id).then(setPinnedIds)}
-                />
-              ))}
-            </div>
+            <>
+              <div className="flex flex-col gap-4">
+                {scored
+                  .slice((oppPage - 1) * OPPS_PER_PAGE, oppPage * OPPS_PER_PAGE)
+                  .map(({ opp, match }) => (
+                  <OpportunityCard
+                    key={opp.id}
+                    opportunity={opp}
+                    match={match}
+                    saved={savedIds.includes(opp.id)}
+                    pinned={pinnedIds.includes(opp.id)}
+                    onToggleSave={(o) => void toggleSaveOpportunity(o).then(setSavedIds)}
+                    onTogglePin={(id) => void togglePinOpportunity(id).then(setPinnedIds)}
+                  />
+                ))}
+              </div>
+              {scored.length > OPPS_PER_PAGE && (
+                <div className="flex items-center justify-between gap-4 pt-4 mt-4 border-t cm-border">
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    disabled={oppPage <= 1}
+                    onClick={() => setOppPage((p) => Math.max(1, p - 1))}
+                  >
+                    Prev
+                  </Button>
+                  <span className="font-body text-body-sm cm-muted">
+                    Page {oppPage} of {Math.ceil(scored.length / OPPS_PER_PAGE)} ({scored.length} opportunities)
+                  </span>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    disabled={oppPage >= Math.ceil(scored.length / OPPS_PER_PAGE)}
+                    onClick={() => setOppPage((p) => Math.min(Math.ceil(scored.length / OPPS_PER_PAGE), p + 1))}
+                  >
+                    Next
+                  </Button>
+                </div>
+              )}
+            </>
           )}
         </>
       )}

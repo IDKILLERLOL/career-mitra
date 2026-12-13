@@ -84,6 +84,8 @@ export function NetworkPage() {
   });
 
   const [authTick, setAuthTick] = useState(0);
+  const [discoverPage, setDiscoverPage] = useState(1);
+  const PEERS_PER_PAGE = 10;
 
   useEffect(() => {
     const onAuthUpdated = () => setAuthTick((n) => n + 1);
@@ -494,22 +496,49 @@ export function NetworkPage() {
           }
         />
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-lg">
-          {filteredDiscover.map((peer) => (
-            <PeerCard
-              key={peer.uid}
-              peer={peer}
-              relationship={getPeerRelationship(currentUid, peer.uid, snapshot.friendships)}
-              context={computePeerContext(currentProfile, peer, snapshot.friendIds)}
-              busy={busyUid === peer.uid}
-              onOpenProfile={(p) => setSelectedPeerUid(p.uid)}
-              onAddFriend={(p) => void handleAddFriend(p)}
-              onCancelRequest={(p) => void handleCancelRequest(p)}
-              onAcceptRequest={(p) => void handleAcceptRequest(p)}
-              onDeclineRequest={(p) => void handleDeclineRequest(p)}
-            />
-          ))}
-        </div>
+        <>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-lg">
+            {filteredDiscover
+              .slice((discoverPage - 1) * PEERS_PER_PAGE, discoverPage * PEERS_PER_PAGE)
+              .map((peer) => (
+              <PeerCard
+                key={peer.uid}
+                peer={peer}
+                relationship={getPeerRelationship(currentUid, peer.uid, snapshot.friendships)}
+                context={computePeerContext(currentProfile, peer, snapshot.friendIds)}
+                busy={busyUid === peer.uid}
+                onOpenProfile={(p) => setSelectedPeerUid(p.uid)}
+                onAddFriend={(p) => void handleAddFriend(p)}
+                onCancelRequest={(p) => void handleCancelRequest(p)}
+                onAcceptRequest={(p) => void handleAcceptRequest(p)}
+                onDeclineRequest={(p) => void handleDeclineRequest(p)}
+              />
+            ))}
+          </div>
+          {filteredDiscover.length > PEERS_PER_PAGE && (
+            <div className="flex items-center justify-between gap-md pt-md mt-md border-t cm-border">
+              <button
+                type="button"
+                className="cm-btn cm-btn-secondary cm-btn-sm"
+                disabled={discoverPage <= 1}
+                onClick={() => setDiscoverPage((p) => Math.max(1, p - 1))}
+              >
+                Prev
+              </button>
+              <span className="font-body text-body-sm cm-muted">
+                Page {discoverPage} of {Math.ceil(filteredDiscover.length / PEERS_PER_PAGE)} ({filteredDiscover.length} peers)
+              </span>
+              <button
+                type="button"
+                className="cm-btn cm-btn-secondary cm-btn-sm"
+                disabled={discoverPage >= Math.ceil(filteredDiscover.length / PEERS_PER_PAGE)}
+                onClick={() => setDiscoverPage((p) => Math.min(Math.ceil(filteredDiscover.length / PEERS_PER_PAGE), p + 1))}
+              >
+                Next
+              </button>
+            </div>
+          )}
+        </>
       )}
 
       <PeerProfileDrawer

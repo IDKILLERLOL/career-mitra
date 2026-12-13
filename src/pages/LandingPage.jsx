@@ -189,15 +189,18 @@ export default function LandingPage() {
                 key={s.name}
                 onMouseEnter={() => setHoveredStage(s.name)}
                 onMouseLeave={() => setHoveredStage((prev) => (prev === s.name ? null : prev))}
-                className={`relative cm-card cm-shadow-1 p-xl flex flex-col justify-between gap-md border-t-[3px] transition-all duration-200 ${s.borderCls} ${
-                  s.featured ? "ring-2 ring-[color:var(--primary)]" : ""
-                }`}
+                className="relative flex flex-col"
               >
                 {isExpanded && (
                   <div className="mb-sm w-full h-36 rounded-sm overflow-hidden border cm-border cm-surface-2 shadow-md">
                     <img src={s.image} alt={s.name} className="w-full h-full object-cover" />
                   </div>
                 )}
+                <div
+                  className={`cm-card cm-shadow-1 p-xl flex-1 flex flex-col justify-between gap-md border-t-[3px] transition-all duration-200 ${s.borderCls} ${
+                    s.featured ? "ring-2 ring-[color:var(--primary)]" : ""
+                  }`}
+                >
                 <div className="flex flex-col gap-md">
                   <div className="flex items-center justify-between gap-sm">
                     <div className="w-10 h-10 rounded-sm cm-surface-2 border cm-border flex items-center justify-center">
@@ -253,6 +256,7 @@ export default function LandingPage() {
                   >
                     Start as {s.name}
                   </Link>
+                </div>
                 </div>
               </li>
               );

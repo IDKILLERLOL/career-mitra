@@ -58,6 +58,7 @@ Rules:
 
 Return ONLY valid JSON (no markdown):
 {
+  "detectedCategory": "Career" | "Skill" | "Academic" | "Financial",
   "trackCheck": "1 short phrase explaining whether the goal is already single-track or multi-track",
   "needsClarification": true or false,
   "question": "Concise 1-sentence question asking which route fits their background and timeline best (empty string if false).",
@@ -77,6 +78,8 @@ Return ONLY valid JSON (no markdown):
       timeoutMs: 8000,
     });
     if (res && typeof res.needsClarification === "boolean") {
+      const validCategories = ["Career", "Skill", "Academic", "Financial"];
+      const detectedCategory = validCategories.includes(res.detectedCategory) ? res.detectedCategory : category;
       const options = Array.isArray(res.options)
         ? res.options
             .map((opt, idx) => ({
@@ -88,9 +91,10 @@ Return ONLY valid JSON (no markdown):
             .slice(0, 4)
         : [];
       if (!res.needsClarification || options.length < 2) {
-        return { needsClarification: false, question: "", options: [] };
+        return { detectedCategory, needsClarification: false, question: "", options: [] };
       }
       return {
+        detectedCategory,
         needsClarification: true,
         question: String(res.question || "Which pathway fits your background and timeline best?").trim(),
         options,
@@ -589,6 +593,10 @@ export default function GoalsPage() {
     setCheckingPathways(true);
     try {
       const detection = await detectGoalPathways(payload);
+      if (detection.detectedCategory) {
+        payload.category = detection.detectedCategory;
+        setCategory(detection.detectedCategory);
+      }
       if (detection.needsClarification && detection.options.length >= 2) {
         setCustomPathway("");
         setPathwayState({

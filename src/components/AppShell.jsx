@@ -178,12 +178,21 @@ export default function AppShell({ active, headerTitle, headerSubtitle, headerRi
               </div>
             </div>
             <div className="flex items-center gap-sm shrink-0">
+              <Link
+                to="/network?tab=incoming"
+                aria-label="Notifications"
+                className="lg:hidden relative !h-[48px] !min-h-[48px] !w-[48px] !p-0 rounded-full flex items-center justify-center cm-surface border cm-border cm-text hover:[background-color:var(--surface-2)] shrink-0"
+              >
+                <span className="material-symbols-outlined text-headline-md" aria-hidden="true">
+                  notifications
+                </span>
+              </Link>
               <motion.button
                 type="button"
                 whileTap={{ scale: 0.92 }}
                 onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
                 aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
-                className="cm-theme-toggle !h-[48px] !min-h-[48px] !w-[48px] !p-0 rounded-full flex items-center justify-center cm-surface border cm-border cm-text hover:[background-color:var(--surface-2)] overflow-hidden shrink-0"
+                className="hidden lg:flex cm-theme-toggle !h-[48px] !min-h-[48px] !w-[48px] !p-0 rounded-full items-center justify-center cm-surface border cm-border cm-text hover:[background-color:var(--surface-2)] overflow-hidden shrink-0"
               >
                 <motion.span
                   key={theme}
@@ -272,7 +281,17 @@ export default function AppShell({ active, headerTitle, headerSubtitle, headerRi
                 </ul>
               </nav>
               </div>
-              <div className="p-lg border-t cm-border">
+              <div className="p-lg border-t cm-border flex flex-col gap-sm">
+                <button
+                  type="button"
+                  onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
+                  className="cm-btn cm-btn-secondary w-full justify-start"
+                >
+                  <span className="material-symbols-outlined text-headline-md" aria-hidden="true">
+                    {theme === "dark" ? "light_mode" : "dark_mode"}
+                  </span>
+                  <span>{theme === "dark" ? "Light mode" : "Dark mode"}</span>
+                </button>
                 <ProfileMenu active={active} inDrawer onNavigate={() => setMobileNavOpen(false)} />
               </div>
             </motion.aside>

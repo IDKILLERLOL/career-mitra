@@ -592,15 +592,16 @@ Return ONLY JSON: { "overallPercent": 0, "dailyTargetMinutes": 60, "dailyComplet
 
       if ((!aiData || !Array.isArray(aiData.topics) || aiData.topics.length === 0) && hasValidGeminiKey()) {
         const today = new Date().toISOString().slice(0, 10);
-        const prompt = `Read this syllabus carefully and return ONLY valid JSON with:
+        const prompt = `Read and analyze this ENTIRE syllabus carefully. Do NOT put the whole syllabus or an entire unit into one day. Break every subject, unit, and chapter down into MANY small, doable, bite-sized topics and daily study chunks (each 20–45 minutes, easy to start and easy to finish) spread across multiple days according to the daily budget.
+Return ONLY valid JSON with:
 1. "roadmapSummary": string
 2. "subjects": [{ "name": string, "chapters": [{ "name": string, "topicTitles": string[] }] }]
 3. "topics": [{ "order": number, "subject": string, "chapter": string, "title": string, "subtopics": string[], "prerequisites": string[], "difficulty": "Easy"|"Medium"|"Hard", "estimatedMinutes": number, "lessonSummary": string, "keyPoints": string[], "analogy": string, "studyGuide": { "overview": string, "keyConcepts": [{ "title": string, "explanation": string }], "coreTakeaways": string[], "studyTips": string }, "recommendedCourses": [{ "title": string, "provider": string, "url": string, "free": boolean, "reason": string }], "recommendedVideos": [{ "title": string, "channel": string, "url": string, "duration": string, "focus": string }] }]
 4. "dailyPlan": [{ "day": number, "date": "YYYY-MM-DD", "totalMinutes": number, "tasks": [{ "topicTitle": string, "subject": string, "chapter": string, "taskTitle": string, "minutes": number, "difficulty": "Easy"|"Medium"|"Hard", "isRevision": false }] }]
 Today: ${today}. Daily budget: ${dailyMinutes} min/day. Exam date: ${examDate || "flexible"}. Note: "${focusNote || "none"}".
 SYLLABUS:
-${rawText.slice(0, 14000)}`;
-        aiData = await generateGeminiJson(prompt, { temperature: 0.25, timeoutMs: 14000 }).catch(() => null);
+${rawText.slice(0, 20000)}`;
+        aiData = await generateGeminiJson(prompt, { temperature: 0.25, timeoutMs: 28000 }).catch(() => null);
       }
 
       const structured =
