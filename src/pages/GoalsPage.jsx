@@ -793,8 +793,9 @@ export default function GoalsPage() {
                     </div>
                   )}
 
-                  {/* Logical Milestones & Concrete Tasks */}
-                  <div className="flex flex-col gap-md">
+                  {/* Logical Milestones & Concrete Tasks (hidden until a path is chosen when multiple paths exist) */}
+                  {!(g.roadmap?.paths?.length > 1 && !g.selectedPathId) && (
+                    <div className="flex flex-col gap-md">
                     <p className="font-label text-label-md cm-text">
                       Actionable Roadmap ({milestones.length} phases)
                     </p>
@@ -869,7 +870,8 @@ export default function GoalsPage() {
                         )}
                       </div>
                     ))}
-                  </div>
+                    </div>
+                  )}
 
                   <GoalRoadmap
                     roadmap={g.roadmap}

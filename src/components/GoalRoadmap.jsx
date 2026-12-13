@@ -71,6 +71,19 @@ export default function GoalRoadmap({ roadmap, goal, onSelectPath, onStepValidat
                     {needsLearning(path, goal) ? "Includes learning topics" : "No syllabus topics needed"}
                   </p>
                   <p className="font-body text-body-md cm-muted mt-xs">{path.summary}</p>
+                  {path.steps?.length > 0 && (
+                    <ol className="flex flex-col gap-xs mt-sm pt-sm border-t cm-border">
+                      {path.steps.map((step, idx) => (
+                        <li key={step.id || idx} className="font-body text-body-sm cm-muted">
+                          <strong className="cm-text">{idx + 1}. {step.title}</strong>
+                          {" — "}
+                          <span>
+                            {step.successCheck || (step.requiresLearning ? "Complete the linked course or pass a quiz." : "Complete and validate this step.")}
+                          </span>
+                        </li>
+                      ))}
+                    </ol>
+                  )}
                 </div>
                 <button
                   type="button"
