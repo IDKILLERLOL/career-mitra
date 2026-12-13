@@ -19,7 +19,6 @@ import { syncPeerProfile } from "../features/network/services/networkStore";
 import AppShell from "../components/AppShell";
 import GoalCompletionModal from "../components/GoalCompletionModal";
 import GoalRoadmap, { GoalRecommendations } from "../components/GoalRoadmap";
-import { generateGoalRoadmap as fetchDualRouteRoadmap } from "../services/goals/goalRoadmap";
 import { monitorGoalProgress } from "../services/goals/goalMonitor";
 
 const CATEGORIES = ["All", "Learning", "Career", "Financial", "Health", "Personal"];
@@ -101,18 +100,15 @@ Return ONLY valid JSON matching this exact structure (no markdown fences):
 }
 
 async function requestGoalRoadmap(payload) {
-  const clientResult = await requestClientGeminiRoadmap(payload);
-  if (clientResult) return clientResult;
-
   try {
-    const res = await fetch("/api/goal-roadmap", {
+    const res = await fetch("/api/goal-ai?action=roadmap", {
       method: "POST",
       headers: { "Content-Type": "application/json", ...(await apiAuthHeaders()) },
       body: JSON.stringify(payload),
     });
     if (!res.ok) {
       if (import.meta.env.DEV) {
-        console.warn(`[Goals] /api/goal-roadmap returned ${res.status}; falling back.`);
+        console.warn(`[Goals] /api/goal-ai returned ${res.status}; falling back.`);
       }
       return null;
     }
@@ -120,10 +116,48 @@ async function requestGoalRoadmap(payload) {
     return data?.roadmap || null;
   } catch (err) {
     if (import.meta.env.DEV) {
-      console.warn("[Goals] /api/goal-roadmap request failed:", err);
+      console.warn("[Goals] /api/goal-ai request failed:", err);
     }
     return null;
   }
+}
+
+function roadmapToPlan(roadmap, category) {
+  const path = roadmap?.paths?.[0];
+  const linkTo = category === "Financial" ? "/app/finance" : category === "Career" ? "/opportunities" : "/app/learn";
+  const linkLabel = category === "Financial" ? "Open Finance tracker" : category === "Career" ? "Explore Opportunities" : "Open Learn";
+  if (!path) return null;
+  const milestones = [{
+    id: `roadmap-${path.id}`,
+    phase: path.title,
+    title: path.focus || path.summary || path.title,
+    whyThisOrder: path.summary || "Complete these steps in order.",
+    measurableOutcome: roadmap.end?.description || "Complete the route and submit evidence.",
+    done: false,
+    tasks: (path.steps || []).map((step, index) => ({
+      id: `roadmap-${path.id}-${step.id || index}`,
+      title: step.title,
+      exercise: `${step.description || "Complete this step."}${step.successCheck ? ` Done when: ${step.successCheck}` : ""}`,
+      resourceTitle: step.resources?.[0]?.title || "Open the recommended resource",
+      resourceUrl: step.resources?.[0]?.url || "",
+      done: false,
+    })),
+  }];
+  return {
+    overview: `${roadmap.start?.description || "Start here."} ${roadmap.end?.description || "Finish with a verified outcome."}`,
+    prepOverview: `${roadmap.start?.description || "Start here."} ${roadmap.end?.description || "Finish with a verified outcome."}`,
+    prerequisitesIntro: "This route was generated from the goal and grounded with current web sources.",
+    prerequisites: [],
+    milestones,
+    steps: milestones[0].tasks.map((task) => task.title),
+    weeklySteps: milestones[0].tasks.map((task) => task.title),
+    tip: path.focus || path.summary || "Complete one step at a time and keep evidence.",
+    cheaperFasterHack: path.focus || "Use the linked official resources before paid alternatives.",
+    recommendedResources: (path.steps || []).flatMap((step) => step.resources || []).map((resource) => resource.title).filter(Boolean).slice(0, 6),
+    aiModel: "gemini-grounded-goal-ai",
+    linkTo,
+    linkLabel,
+  };
 }
 
 function normalizeRoadmapResponse(aiRoadmap, category) {
@@ -248,6 +282,7 @@ export default function GoalsPage() {
   const [deadline, setDeadline] = useState("");
   const [saving, setSaving] = useState(false);
   const [completingGoal, setCompletingGoal] = useState(null);
+  const [confirmDeleteGoal, setConfirmDeleteGoal] = useState(null);
   const [progressDrafts, setProgressDrafts] = useState({});
   const [expandedGoalIds, setExpandedGoalIds] = useState({});
   const [expandedPhaseIds, setExpandedPhaseIds] = useState({});
@@ -311,32 +346,21 @@ export default function GoalsPage() {
     }
     setSaving(true);
     try {
-      const [aiRaw, dualRoadmap] = await Promise.all([
-        requestGoalRoadmap({
-          title: t,
-          category,
-          skillLevel,
-          currentContext,
-          deadline,
-          stage: profile?.stage || "student",
-          existingSkills: profile?.skills || [],
-        }),
-        fetchDualRouteRoadmap({ title: t, category, deadline, stage: profile?.stage }).catch(() => null),
-      ]);
-
-      const normalizedAi = normalizeRoadmapResponse(aiRaw, category);
-      if (!normalizedAi && import.meta.env.DEV) {
-        console.warn("[Goals] Both Gemini client & /api/goal-roadmap returned null; using local fallback.");
-      }
-
-      const plan =
-        normalizedAi ||
-        buildLocalGoalRoadmap({
-          title: t,
-          category,
-          skillLevel,
-          existingSkills: profile?.skills || [],
-        });
+      const dualRoadmap = await requestGoalRoadmap({
+        title: t,
+        category,
+        skillLevel,
+        currentContext,
+        deadline,
+        stage: profile?.stage || "student",
+        existingSkills: profile?.skills || [],
+      });
+      const plan = roadmapToPlan(dualRoadmap, category) || buildLocalGoalRoadmap({
+        title: t,
+        category,
+        skillLevel,
+        existingSkills: profile?.skills || [],
+      });
 
       const item = {
         title: t,
@@ -489,11 +513,13 @@ export default function GoalsPage() {
         selectedPathId: path.id,
         selectedPathTitle: path.title,
         syllabusTopicIds,
+        ...(goal.roadmap ? roadmapToPlan({ ...goal.roadmap, paths: [path] }, goal.category) : {}),
       });
+      const selectedPlan = goal.roadmap ? roadmapToPlan({ ...goal.roadmap, paths: [path] }, goal.category) : null;
       setGoals((current) =>
         current.map((item) =>
           item.id === goal.id
-            ? { ...item, selectedPathId: path.id, selectedPathTitle: path.title, syllabusTopicIds }
+            ? { ...item, ...(selectedPlan || {}), selectedPathId: path.id, selectedPathTitle: path.title, syllabusTopicIds }
             : item
         )
       );
@@ -751,6 +777,49 @@ export default function GoalsPage() {
 
                   {isExpanded && (
                     <>
+                      <div className="flex flex-wrap items-center justify-between gap-sm pb-md border-b cm-border">
+                        <div className="flex flex-wrap items-center gap-sm">
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              if (!user) return;
+                              const nextPublic = g.isPublic === false;
+                              setGoals((prev) =>
+                                prev.map((item) => (item.id === g.id ? { ...item, isPublic: nextPublic } : item)),
+                              );
+                              try {
+                                await updateDoc(doc(db, "users", user.uid, "goals", g.id), {
+                                  isPublic: nextPublic,
+                                  updatedAt: new Date().toISOString(),
+                                });
+                                showToast?.(nextPublic ? "Goal is now public on your profile." : "Goal set to private.");
+                              } catch {
+                                showToast?.("Could not update goal visibility.", "error");
+                              }
+                            }}
+                            className="cm-btn cm-btn-secondary !min-h-[40px] !py-xs !px-md font-label text-label-md"
+                          >
+                            {g.isPublic === false ? "Make Public" : "Make Private"}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setCompletingGoal({ ...g, progress: 99 })}
+                            className="cm-btn cm-btn-secondary !min-h-[40px] !py-xs !px-md font-label text-label-md"
+                          >
+                            Submit completion proof
+                          </button>
+                          <Link to={linkTo} className="cm-btn cm-btn-secondary !min-h-[40px] !py-xs !px-md font-label text-label-md">
+                            {linkLabel}
+                          </Link>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteGoal(g)}
+                          className="cm-btn !min-h-[40px] !py-xs !px-lg font-label text-label-md border-2 border-[var(--danger)] text-[var(--danger)] hover:bg-[var(--danger)]/10"
+                        >
+                          Remove
+                        </button>
+                      </div>
                       {overview && (
                         <p className="font-body text-body-md cm-muted">{overview}</p>
                       )}
@@ -988,51 +1057,10 @@ export default function GoalsPage() {
                     </div>
                   )}
 
-                  <div className="mt-auto pt-md border-t cm-border flex flex-wrap items-center justify-between gap-sm">
-                    <div className="flex flex-wrap items-center gap-sm">
-                      <p className="font-body text-body-sm cm-muted">
-                        Progress ({g.progress || 0}%) is monitored by AI as you validate steps.
-                      </p>
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          if (!user) return;
-                          const nextPublic = g.isPublic === false;
-                          setGoals((prev) =>
-                            prev.map((item) => (item.id === g.id ? { ...item, isPublic: nextPublic } : item)),
-                          );
-                          try {
-                            await updateDoc(doc(db, "users", user.uid, "goals", g.id), {
-                              isPublic: nextPublic,
-                              updatedAt: new Date().toISOString(),
-                            });
-                            showToast?.(nextPublic ? "Goal is now public on your profile." : "Goal set to private.");
-                          } catch {
-                            showToast?.("Could not update goal visibility.", "error");
-                          }
-                        }}
-                        className="cm-btn cm-btn-secondary !min-h-[40px] !py-xs !px-md font-label text-label-md"
-                      >
-                        {g.isPublic === false ? "Make Public" : "Make Private"}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setCompletingGoal({ ...g, progress: 99 })}
-                        className="cm-btn cm-btn-secondary !min-h-[40px] !py-xs !px-md font-label text-label-md"
-                      >
-                        Submit completion proof
-                      </button>
-                      <Link to={linkTo} className="font-label text-label-md cm-ink hover:underline px-sm">
-                        {linkLabel}
-                      </Link>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => handleDelete(g.id)}
-                      className="font-label text-label-sm cm-muted hover:[color:var(--danger)]"
-                    >
-                      Remove
-                    </button>
+                  <div className="mt-auto pt-md border-t cm-border">
+                    <p className="font-body text-body-sm cm-muted">
+                      Progress ({g.progress || 0}%) is monitored by AI as you validate steps.
+                    </p>
                   </div>
                     </>
                   )}
@@ -1048,6 +1076,40 @@ export default function GoalsPage() {
           onClose={() => setCompletingGoal(null)}
           onVerified={handleVerifiedCompletion}
         />
+      )}
+      {confirmDeleteGoal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-md">
+          <div className="cm-card cm-shadow-2 max-w-md w-full p-xl flex flex-col gap-md">
+            <h3 className="font-headline text-headline-sm font-bold cm-text">
+              Remove Goal?
+            </h3>
+            <p className="font-body text-body-md cm-muted">
+              Removing <strong className="cm-text">{confirmDeleteGoal.title}</strong> will permanently
+              remove its progress ({confirmDeleteGoal.progress || 0}%), and recreating it will mean
+              you need to reverify your progress.
+            </p>
+            <div className="flex flex-wrap justify-end gap-sm pt-sm">
+              <button
+                type="button"
+                onClick={() => setConfirmDeleteGoal(null)}
+                className="cm-btn cm-btn-secondary !min-h-[40px] !px-md"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const id = confirmDeleteGoal.id;
+                  setConfirmDeleteGoal(null);
+                  void handleDelete(id);
+                }}
+                className="cm-btn !min-h-[40px] !px-lg border-2 border-[var(--danger)] text-[var(--danger)] hover:bg-[var(--danger)]/10 font-label text-label-md"
+              >
+                Remove Goal
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </>
   );

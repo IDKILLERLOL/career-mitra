@@ -53,6 +53,18 @@ export default function GoalRoadmap({ roadmap, goal, onSelectPath, onStepValidat
           </p>
         </div>
       </div>
+      {roadmap.sources?.length > 0 && (
+        <div className="p-sm mb-md rounded-sm cm-surface border cm-border">
+          <p className="font-label text-label-sm cm-text">Grounded sources used by Gemini</p>
+          <div className="flex flex-wrap gap-sm mt-xs">
+            {roadmap.sources.map((source) => (
+              <a key={source.url} href={source.url} target="_blank" rel="noreferrer" className="font-label text-label-sm cm-ink hover:underline">
+                {source.title || source.url} ↗
+              </a>
+            ))}
+          </div>
+        </div>
+      )}
       <div className="cm-roadmap-node cm-roadmap-start">
         <strong className="cm-text">{roadmap.start?.title || "Start here"}</strong>
         <span className="cm-muted">{roadmap.start?.description}</span>
