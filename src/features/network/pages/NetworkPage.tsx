@@ -85,7 +85,7 @@ export function NetworkPage() {
 
   const [authTick, setAuthTick] = useState(0);
   const [discoverPage, setDiscoverPage] = useState(1);
-  const PEERS_PER_PAGE = 10;
+  const PEERS_PER_PAGE = 16;
 
   useEffect(() => {
     const onAuthUpdated = () => setAuthTick((n) => n + 1);

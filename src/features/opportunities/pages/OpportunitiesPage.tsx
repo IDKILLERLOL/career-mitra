@@ -105,7 +105,7 @@ export function OpportunitiesPage() {
   const [query, setQuery] = useState('');
   const [sortBy, setSortBy] = useState<'match' | 'deadline' | 'newest'>('match');
   const [oppPage, setOppPage] = useState(1);
-  const OPPS_PER_PAGE = 10;
+  const OPPS_PER_PAGE = 16;
   const [freeOnly, setFreeOnly] = useState(false);
   const [remoteOnly, setRemoteOnly] = useState(false);
   const [filterDrawerOpen, setFilterDrawerOpen] = useState(false);
