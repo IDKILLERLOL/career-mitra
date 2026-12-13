@@ -221,6 +221,8 @@ export default function LearnPage() {
   const [history, setHistory] = useState([]);
   const [historySearch, setHistorySearch] = useState("");
   const [historyPage, setHistoryPage] = useState(1);
+  const [confirmClearHistory, setConfirmClearHistory] = useState(false);
+  const [restoredFromCache, setRestoredFromCache] = useState(null);
 
   // Syllabus & Study Plan state
   const [syllabusText, setSyllabusText] = useState("");
@@ -393,21 +395,76 @@ export default function LearnPage() {
     }
 
     setCurrentAnswer(ans);
+    setRestoredFromCache(null);
+    setConfirmClearHistory(false);
+    setHistoryPage(1);
+    setHistorySearch("");
+
+    const entry = {
+      question: q,
+      source: ans.source,
+      tier: ans.tier,
+      format,
+      stage: profile?.stage || "student",
+      answer: ans,
+      createdAt: new Date().toISOString(),
+    };
+    const tempId = `local-${Date.now()}`;
+    setHistory((prev) => [{ id: tempId, ...entry }, ...prev].slice(0, 25));
 
     if (user) {
       try {
-        const entry = {
-          question: q,
-          source: ans.source,
-          tier: ans.tier,
-          createdAt: new Date().toISOString(),
-        };
         const ref = await addDoc(collection(db, "users", user.uid, "learnHistory"), entry);
-        setHistory((prev) => [{ id: ref.id, ...entry }, ...prev].slice(0, 10));
+        setHistory((prev) =>
+          prev.map((item) => (item.id === tempId ? { ...item, id: ref.id } : item)),
+        );
         await saveProfile({ xp: (profile?.xp || 0) + 10 }).catch(() => {});
       } catch (err) {
         console.error("Failed to save learn history:", err);
       }
+    }
+  };
+
+  const handleRestoreHistory = (item) => {
+    setQueryText(item.question || "");
+    if (item.answer && typeof item.answer === "object" && item.answer.title) {
+      setCurrentAnswer(item.answer);
+      if (item.format) setFormat(item.format);
+      setRestoredFromCache({ question: item.question, createdAt: item.createdAt });
+      showToast?.("Restored cached answer instantly.");
+      return;
+    }
+    setRestoredFromCache(null);
+    void handleExplore(item.question);
+  };
+
+  const handleDeleteHistoryItem = async (id, e) => {
+    e?.stopPropagation();
+    setHistory((prev) => prev.filter((item) => item.id !== id));
+    if (!user || !id) return;
+    try {
+      await deleteDoc(doc(db, "users", user.uid, "learnHistory", id));
+    } catch (err) {
+      console.error("Failed to delete history item:", err);
+    }
+  };
+
+  const handleClearAllHistory = async () => {
+    const itemsToDelete = history.slice();
+    setHistory([]);
+    setConfirmClearHistory(false);
+    setHistoryPage(1);
+    setHistorySearch("");
+    if (!user || itemsToDelete.length === 0) return;
+    try {
+      await Promise.all(
+        itemsToDelete.map((item) =>
+          deleteDoc(doc(db, "users", user.uid, "learnHistory", item.id)).catch(() => {}),
+        ),
+      );
+      showToast?.("Recent searches cleared.");
+    } catch (err) {
+      console.error("Failed to clear history:", err);
     }
   };
 
@@ -1218,24 +1275,40 @@ ${rawText.slice(0, 14000)}`;
                 </div>
 
                 <div className="pt-md border-t cm-border flex flex-wrap items-center justify-between gap-md">
-                  <span className="font-body text-body-md cm-muted">
-                    Source: {currentAnswer.source}
-                  </span>
-                  <a
-                    href={currentAnswer.url}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="font-label text-label-md cm-ink hover:underline"
-                  >
-                    Verify on Wikipedia / Further Reading →
-                  </a>
+                  <div className="flex flex-wrap items-center gap-sm">
+                    <span className="font-body text-body-md cm-muted">
+                      Source: {currentAnswer.source}
+                    </span>
+                    {restoredFromCache?.createdAt && (
+                      <span className="cm-pill font-label text-label-xs cm-muted">
+                        Saved {relativeDate(restoredFromCache.createdAt)}
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-md">
+                    <button
+                      type="button"
+                      disabled={searching}
+                      onClick={() => void handleExplore(queryText || currentAnswer.title)}
+                      className="cm-btn cm-btn-secondary !min-h-[34px] !py-xs !px-md font-label text-label-xs"
+                    >
+                      {searching ? "Regenerating…" : "Regenerate Fresh Answer"}
+                    </button>
+                    <a
+                      href={currentAnswer.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="font-label text-label-md cm-ink hover:underline"
+                    >
+                      Verify on Wikipedia / Further Reading →
+                    </a>
+                  </div>
                 </div>
               </article>
             )}
           </div>
 
           <aside className="cm-card p-2xl flex flex-col gap-md">
-            <h2 className="font-headline text-headline-md font-bold cm-text">Recent searches</h2>
             {(() => {
               const seen = new Set();
               const cleanHistory = history.filter((item) => {
@@ -1246,77 +1319,168 @@ ${rawText.slice(0, 14000)}`;
                 seen.add(key);
                 return true;
               });
-              const filteredHistory = cleanHistory.filter((item) =>
-                !historySearch.trim() ||
-                String(item.question || "").toLowerCase().includes(historySearch.trim().toLowerCase()),
-              );
+              const qFilter = historySearch.trim().toLowerCase();
+              const filteredHistory = cleanHistory.filter((item) => {
+                if (!qFilter) return true;
+                const haystack = [
+                  item.question,
+                  item.source,
+                  item.tier,
+                  item.answer?.title,
+                  item.answer?.domain,
+                  item.answer?.eli5,
+                  item.answer?.technical,
+                  ...(Array.isArray(item.answer?.steps) ? item.answer.steps : []),
+                  ...(Array.isArray(item.answer?.keyTakeaways) ? item.answer.keyTakeaways : []),
+                ]
+                  .filter(Boolean)
+                  .join(" ")
+                  .toLowerCase();
+                return haystack.includes(qFilter);
+              });
               const pageSize = 5;
               const totalPages = Math.max(1, Math.ceil(filteredHistory.length / pageSize));
               const safePage = Math.min(historyPage, totalPages);
               const pagedHistory = filteredHistory.slice((safePage - 1) * pageSize, safePage * pageSize);
 
-              if (cleanHistory.length === 0) {
-                return (
-                  <p className="font-body text-body-md cm-muted">
-                    Your search history will build your personal knowledge graph here.
-                  </p>
-                );
-              }
-
               return (
                 <>
-                  <input
-                    type="search"
-                    value={historySearch}
-                    onChange={(e) => {
-                      setHistorySearch(e.target.value);
-                      setHistoryPage(1);
-                    }}
-                    placeholder="Search recent topics…"
-                    className="cm-input !min-h-[38px] text-body-sm"
-                  />
-                  {pagedHistory.length === 0 ? (
-                    <p className="font-body text-body-sm cm-muted">No matching searches.</p>
+                  <div className="flex items-center justify-between gap-sm">
+                    <div className="flex items-center gap-xs">
+                      <h2 className="font-headline text-headline-md font-bold cm-text">
+                        Recent searches
+                      </h2>
+                      <span className="cm-pill font-label text-label-xs cm-muted">
+                        {cleanHistory.length}
+                      </span>
+                    </div>
+                    {cleanHistory.length > 0 && !confirmClearHistory && (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmClearHistory(true)}
+                        className="font-label text-label-xs cm-muted hover:cm-danger-ink cursor-pointer"
+                      >
+                        Clear All
+                      </button>
+                    )}
+                    {confirmClearHistory && (
+                      <div className="flex items-center gap-xs">
+                        <button
+                          type="button"
+                          onClick={() => void handleClearAllHistory()}
+                          className="font-label text-label-xs cm-danger-ink font-semibold hover:underline cursor-pointer"
+                        >
+                          Confirm
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmClearHistory(false)}
+                          className="font-label text-label-xs cm-muted hover:underline cursor-pointer"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    )}
+                  </div>
+
+                  {cleanHistory.length === 0 ? (
+                    <p className="font-body text-body-md cm-muted">
+                      Your search history will build your personal knowledge graph here.
+                    </p>
                   ) : (
-                    <ul className="flex flex-col gap-sm">
-                      {pagedHistory.map((item) => (
-                        <li key={item.id}>
+                    <>
+                      <div className="relative flex items-center">
+                        <input
+                          type="text"
+                          value={historySearch}
+                          onChange={(e) => {
+                            setHistorySearch(e.target.value);
+                            setHistoryPage(1);
+                          }}
+                          placeholder="Filter recent searches…"
+                          aria-label="Filter recent searches"
+                          className="cm-input !min-h-[38px] !pr-9 text-body-sm w-full"
+                        />
+                        {historySearch && (
                           <button
                             type="button"
-                            onClick={() => void handleExplore(item.question)}
-                            className="w-full text-left p-md rounded-sm cm-surface-2 border cm-border hover:[border-color:var(--primary)]"
+                            onClick={() => {
+                              setHistorySearch("");
+                              setHistoryPage(1);
+                            }}
+                            aria-label="Clear search filter"
+                            className="absolute right-2 px-1 font-label text-body-lg cm-muted hover:cm-text cursor-pointer"
                           >
-                            <p className="font-label text-label-md cm-text truncate">{item.question}</p>
-                            <p className="font-label text-label-sm cm-muted mt-xs">
-                              {relativeDate(item.createdAt)}
-                            </p>
+                            ×
                           </button>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                  {totalPages > 1 && (
-                    <div className="flex items-center justify-between gap-sm pt-xs">
-                      <button
-                        type="button"
-                        disabled={safePage <= 1}
-                        onClick={() => setHistoryPage((p) => Math.max(1, p - 1))}
-                        className="cm-btn cm-btn-secondary !min-h-[32px] !px-sm font-label text-label-xs disabled:opacity-50"
-                      >
-                        Prev
-                      </button>
-                      <span className="font-label text-label-xs cm-muted">
-                        Page {safePage} / {totalPages}
-                      </span>
-                      <button
-                        type="button"
-                        disabled={safePage >= totalPages}
-                        onClick={() => setHistoryPage((p) => Math.min(totalPages, p + 1))}
-                        className="cm-btn cm-btn-secondary !min-h-[32px] !px-sm font-label text-label-xs disabled:opacity-50"
-                      >
-                        Next
-                      </button>
-                    </div>
+                        )}
+                      </div>
+
+                      {pagedHistory.length === 0 ? (
+                        <p className="font-body text-body-sm cm-muted py-sm">
+                          No matching recent searches.
+                        </p>
+                      ) : (
+                        <ul className="flex flex-col gap-sm">
+                          {pagedHistory.map((item) => (
+                            <li key={item.id} className="group relative">
+                              <button
+                                type="button"
+                                onClick={() => handleRestoreHistory(item)}
+                                className="w-full text-left p-md pr-9 rounded-sm cm-surface-2 border cm-border hover:[border-color:var(--primary)] cursor-pointer"
+                              >
+                                <p className="font-label text-label-md cm-text truncate">
+                                  {item.question}
+                                </p>
+                                <div className="flex items-center justify-between gap-xs mt-xs">
+                                  <p className="font-label text-label-sm cm-muted">
+                                    {relativeDate(item.createdAt)}
+                                  </p>
+                                  {item.answer?.title && (
+                                    <span className="font-label text-label-xs cm-ink">
+                                      Cached
+                                    </span>
+                                  )}
+                                </div>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={(e) => void handleDeleteHistoryItem(item.id, e)}
+                                aria-label={`Delete ${item.question}`}
+                                title="Delete search"
+                                className="absolute right-2 top-2 px-1.5 py-0.5 rounded-sm font-label text-body-md cm-muted opacity-0 group-hover:opacity-100 focus:opacity-100 hover:cm-danger-ink transition-opacity cursor-pointer"
+                              >
+                                ×
+                              </button>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+
+                      {totalPages > 1 && (
+                        <div className="flex items-center justify-between gap-sm pt-xs">
+                          <button
+                            type="button"
+                            disabled={safePage <= 1}
+                            onClick={() => setHistoryPage((p) => Math.max(1, p - 1))}
+                            className="cm-btn cm-btn-secondary !min-h-[32px] !px-sm font-label text-label-xs disabled:opacity-50"
+                          >
+                            Prev
+                          </button>
+                          <span className="font-label text-label-xs cm-muted">
+                            Page {safePage} / {totalPages}
+                          </span>
+                          <button
+                            type="button"
+                            disabled={safePage >= totalPages}
+                            onClick={() => setHistoryPage((p) => Math.min(totalPages, p + 1))}
+                            className="cm-btn cm-btn-secondary !min-h-[32px] !px-sm font-label text-label-xs disabled:opacity-50"
+                          >
+                            Next
+                          </button>
+                        </div>
+                      )}
+                    </>
                   )}
                 </>
               );
