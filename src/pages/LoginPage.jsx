@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import BrandLogo from "../components/BrandLogo";
 import { allowRateLimitedAction } from "../lib/rateLimit";
 
 function friendlyError(err) {
@@ -104,10 +105,7 @@ export default function LoginPage() {
       <header className="sticky top-0 z-40 w-full h-16 cm-surface border-b cm-border">
         <div className="max-w-[1200px] mx-auto h-full px-lg md:px-2xl flex items-center justify-between">
           <Link to="/" className="cm-logo-link flex items-center">
-            <span className="inline-flex items-center gap-0">
-              <img src="/plain logo no bg.png" alt="" className="h-10 w-auto object-contain" />
-              <img src="/plain text no bg.png" alt="CareerMitra" className="h-24 -ml-11 w-auto object-contain" />
-            </span>
+            <BrandLogo size="md" />
           </Link>
           <div className="flex items-center gap-sm">
             <button

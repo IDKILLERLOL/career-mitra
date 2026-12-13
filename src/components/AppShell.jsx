@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { BUILT, NAV_META, getStage } from "../lib/stages";
 import { useAuth } from "../context/AuthContext";
 import { EASE_OUT, SPRING_DEFAULT } from "../lib/motion";
+import BrandLogo from "./BrandLogo";
 import ProfileMenu from "./ProfileMenu";
 
 export default function AppShell({ active, headerTitle, headerSubtitle, headerRight, children }) {
@@ -88,10 +89,7 @@ export default function AppShell({ active, headerTitle, headerSubtitle, headerRi
       >
         <div className="cm-sidebar-top flex w-full flex-col gap-2xl min-h-0 flex-1 overflow-y-auto pb-md">
           <Link to="/" className="cm-logo-link flex w-full items-center px-sm">
-            <span className="inline-flex items-center gap-2 py-0">
-              <img src="/plain logo no bg.png" alt="" className="h-8 w-auto object-contain" />
-              <img src="/plain text no bg.png" alt="CareerMitra" className="h-12 w-auto object-contain" />
-            </span>
+            <BrandLogo size="sm" />
           </Link>
 
           <nav aria-label="Primary" className="w-full">
@@ -238,10 +236,7 @@ export default function AppShell({ active, headerTitle, headerSubtitle, headerRi
               <div>
               <div className="flex items-center justify-between p-lg border-b cm-border">
                 <Link to="/" className="cm-logo-link flex items-center" onClick={() => setMobileNavOpen(false)}>
-                  <span className="inline-flex items-center gap-2 py-0">
-              <img src="/plain logo no bg.png" alt="" className="h-8 w-auto object-contain" />
-              <img src="/plain text no bg.png" alt="CareerMitra" className="h-12 w-auto object-contain" />
-            </span>
+                  <BrandLogo size="sm" />
                 </Link>
                 <button
                   type="button"

@@ -19,12 +19,15 @@ import { relativeDate } from "../lib/stages";
 import {
   answerTopicDoubtLocally,
   buildStructuredStudyPlan,
+  evaluateSyllabusProgressLocally,
   extractSyllabusFileText,
   generateAdaptiveSyllabusQuiz,
   generateDailyStudySchedule,
+  normalizeTopicStudyGuide,
 } from "../lib/learningEngine";
 import AppShell from "../components/AppShell";
 import { Magnetic } from "../components/Magnetic";
+import TaskValidationModal from "../components/TaskValidationModal";
 
 const SAMPLE_QUESTIONS = [
   "How does a TV work?",
@@ -234,6 +237,8 @@ export default function LearnPage() {
   const [doubtReply, setDoubtReply] = useState("");
   const [askingDoubt, setAskingDoubt] = useState(false);
   const [loadingLearn, setLoadingLearn] = useState(true);
+  const [validatingTask, setValidatingTask] = useState(null);
+  const [evaluatingProgress, setEvaluatingProgress] = useState(false);
 
   // Adaptive Quiz state
   const [quizQuestions, setQuizQuestions] = useState([]);
@@ -280,6 +285,15 @@ export default function LearnPage() {
         setTopics(topicDocs);
         if (planDoc?.examDate) setExamDate(planDoc.examDate);
         if (planDoc?.dailyMinutes) setDailyMinutes(planDoc.dailyMinutes);
+        if (planDoc && !planDoc.aiProgress && topicDocs.length > 0) {
+          const computed = evaluateSyllabusProgressLocally({
+            topics: topicDocs,
+            dailyPlan: planDoc.dailyPlan || [],
+            dailyMinutes: planDoc.dailyMinutes || 60,
+            examDate: planDoc.examDate || "",
+          });
+          setStudyPlan({ ...planDoc, aiProgress: computed });
+        }
         setQuizHistory(quizSnap.docs.map((d) => ({ id: d.id, ...d.data() })));
         setMyCourses(
           courseSnap.docs
@@ -432,6 +446,71 @@ export default function LearnPage() {
     return next;
   };
 
+  const computeAiProgress = async (targetTopics, targetPlan, { persist = true } = {}) => {
+    const localProgress = evaluateSyllabusProgressLocally({
+      topics: targetTopics,
+      dailyPlan: targetPlan?.dailyPlan || [],
+      dailyMinutes: targetPlan?.dailyMinutes || dailyMinutes,
+      examDate: targetPlan?.examDate || examDate,
+    });
+
+    setEvaluatingProgress(true);
+    let resolved = localProgress;
+    try {
+      const apiRes = await postLearnAi({
+        action: "evaluate-progress",
+        topics: targetTopics,
+        dailyPlan: targetPlan?.dailyPlan || [],
+        dailyMinutes: targetPlan?.dailyMinutes || dailyMinutes,
+        examDate: targetPlan?.examDate || examDate,
+      });
+
+      if (apiRes?.progress && typeof apiRes.progress.overallPercent === "number") {
+        resolved = { ...localProgress, ...apiRes.progress };
+      } else if (hasValidGeminiKey()) {
+        const prompt = `Evaluate this syllabus progress strictly from verified done=true tasks and topic workload.
+Topics: ${JSON.stringify(
+          targetTopics.map((t) => ({
+            title: t.title,
+            difficulty: t.difficulty,
+            estimatedMinutes: t.estimatedMinutes,
+            status: t.status,
+            needsRevision: Boolean(t.needsRevision),
+          })),
+        )}
+Daily Plan: ${JSON.stringify(targetPlan?.dailyPlan || [])}
+Daily budget: ${targetPlan?.dailyMinutes || dailyMinutes} min/day. Exam date: ${targetPlan?.examDate || examDate || "flexible"}.
+Return ONLY JSON: { "overallPercent": 0, "dailyTargetMinutes": 60, "dailyCompletedMinutes": 0, "dailyProgressPercent": 0, "tasksCompletedToday": 0, "tasksTargetToday": 2, "pacingStatus": "On Track", "paceSummary": "...", "nextFocusTopic": "..." }`;
+        const geminiRes = await generateGeminiJson(prompt, { temperature: 0.2, timeoutMs: 8000 }).catch(
+          () => null,
+        );
+        if (geminiRes && typeof geminiRes.overallPercent === "number") {
+          resolved = { ...localProgress, ...geminiRes, evaluatedAt: new Date().toISOString() };
+        }
+      }
+    } finally {
+      setEvaluatingProgress(false);
+    }
+
+    const clamped = {
+      ...resolved,
+      overallPercent: Math.max(0, Math.min(100, Math.round(Number(resolved.overallPercent) || 0))),
+      dailyProgressPercent: Math.max(
+        0,
+        Math.min(100, Math.round(Number(resolved.dailyProgressPercent) || 0)),
+      ),
+      dailyTargetMinutes: Math.max(20, Math.round(Number(resolved.dailyTargetMinutes) || 60)),
+      dailyCompletedMinutes: Math.max(0, Math.round(Number(resolved.dailyCompletedMinutes) || 0)),
+      tasksCompletedToday: Math.max(0, Math.round(Number(resolved.tasksCompletedToday) || 0)),
+      tasksTargetToday: Math.max(1, Math.round(Number(resolved.tasksTargetToday) || 1)),
+    };
+
+    if (persist && targetPlan) {
+      await persistStudyPlanDoc({ ...targetPlan, aiProgress: clamped, updatedAt: new Date().toISOString() });
+    }
+    return clamped;
+  };
+
   const handleAddSyllabus = async (e) => {
     e.preventDefault();
     if (!user) return;
@@ -445,7 +524,7 @@ export default function LearnPage() {
     setBuildingPlan(true);
     setSyllabusError("");
     try {
-      const aiData = await postLearnAi({
+      let aiData = await postLearnAi({
         action: "parse-syllabus",
         syllabusText: rawText,
         examDate,
@@ -453,6 +532,19 @@ export default function LearnPage() {
         stage: profile?.stage || "student",
         focusNote,
       });
+
+      if ((!aiData || !Array.isArray(aiData.topics) || aiData.topics.length === 0) && hasValidGeminiKey()) {
+        const today = new Date().toISOString().slice(0, 10);
+        const prompt = `Read this syllabus carefully and return ONLY valid JSON with:
+1. "roadmapSummary": string
+2. "subjects": [{ "name": string, "chapters": [{ "name": string, "topicTitles": string[] }] }]
+3. "topics": [{ "order": number, "subject": string, "chapter": string, "title": string, "subtopics": string[], "prerequisites": string[], "difficulty": "Easy"|"Medium"|"Hard", "estimatedMinutes": number, "lessonSummary": string, "keyPoints": string[], "analogy": string, "studyGuide": { "overview": string, "keyConcepts": [{ "title": string, "explanation": string }], "coreTakeaways": string[], "studyTips": string }, "recommendedCourses": [{ "title": string, "provider": string, "url": string, "free": boolean, "reason": string }], "recommendedVideos": [{ "title": string, "channel": string, "url": string, "duration": string, "focus": string }] }]
+4. "dailyPlan": [{ "day": number, "date": "YYYY-MM-DD", "totalMinutes": number, "tasks": [{ "topicTitle": string, "subject": string, "chapter": string, "taskTitle": string, "minutes": number, "difficulty": "Easy"|"Medium"|"Hard", "isRevision": false }] }]
+Today: ${today}. Daily budget: ${dailyMinutes} min/day. Exam date: ${examDate || "flexible"}. Note: "${focusNote || "none"}".
+SYLLABUS:
+${rawText.slice(0, 14000)}`;
+        aiData = await generateGeminiJson(prompt, { temperature: 0.25, timeoutMs: 14000 }).catch(() => null);
+      }
 
       const structured =
         aiData && Array.isArray(aiData.topics) && aiData.topics.length > 0
@@ -472,6 +564,7 @@ export default function LearnPage() {
       const now = new Date().toISOString();
       const createdTopics = [];
       for (const item of structured.topics.slice(0, 40)) {
+        const studyGuide = normalizeTopicStudyGuide(item);
         const topicDoc = {
           docType: "topic",
           order: item.order || createdTopics.length + 1,
@@ -486,9 +579,13 @@ export default function LearnPage() {
           needsRevision: false,
           incorrectCount: 0,
           weakScore: 0,
-          lessonSummary: String(item.lessonSummary || ""),
-          keyPoints: Array.isArray(item.keyPoints) ? item.keyPoints.slice(0, 8) : [],
-          analogy: String(item.analogy || ""),
+          lessonSummary: String(item.lessonSummary || studyGuide.overview || ""),
+          keyPoints:
+            Array.isArray(item.keyPoints) && item.keyPoints.length > 0
+              ? item.keyPoints.slice(0, 8)
+              : studyGuide.coreTakeaways.slice(0, 8),
+          analogy: String(item.analogy || studyGuide.studyTips || ""),
+          studyGuide,
           recommendedCourses: Array.isArray(item.recommendedCourses) ? item.recommendedCourses.slice(0, 3) : [],
           recommendedVideos: Array.isArray(item.recommendedVideos) ? item.recommendedVideos.slice(0, 3) : [],
           createdAt: now,
@@ -498,6 +595,10 @@ export default function LearnPage() {
       }
 
       const mergedTopics = [...createdTopics, ...topics].sort((a, b) => (a.order || 999) - (b.order || 999));
+      const topicIdByTitle = new Map(
+        mergedTopics.map((t) => [String(t.title || "").trim().toLowerCase(), t.id]),
+      );
+
       const computedDailyPlan =
         Array.isArray(structured.dailyPlan) && structured.dailyPlan.length > 0 && topics.length === 0
           ? structured.dailyPlan.map((d, dIdx) => ({
@@ -505,7 +606,11 @@ export default function LearnPage() {
               tasks: (d.tasks || []).map((task, tIdx) => ({
                 ...task,
                 id: task.id || `day-${dIdx + 1}-t-${tIdx + 1}`,
-                done: Boolean(task.done),
+                topicId:
+                  task.topicId ||
+                  topicIdByTitle.get(String(task.topicTitle || "").trim().toLowerCase()) ||
+                  null,
+                done: false,
               })),
             }))
           : generateDailyStudySchedule(mergedTopics, { examDate, dailyMinutes });
@@ -523,13 +628,14 @@ export default function LearnPage() {
         updatedAt: now,
       };
 
-      await persistStudyPlanDoc(planPayload);
+      const savedPlan = await persistStudyPlanDoc(planPayload);
       setTopics(mergedTopics);
       setActiveTopic(createdTopics[0] || null);
       setSyllabusText("");
       setUploadedFileName("");
+      await computeAiProgress(mergedTopics, savedPlan || planPayload);
       showToast(
-        `Built study plan: ${createdTopics.length} topics & ${computedDailyPlan.length} daily sessions!`
+        `Built study plan & Study Guides: ${createdTopics.length} topics across ${computedDailyPlan.length} daily sessions!`
       );
     } catch (err) {
       console.error(err);
@@ -540,89 +646,120 @@ export default function LearnPage() {
     }
   };
 
-  const regenerateSchedule = async (updatedTopics = topics) => {
+  const regenerateSchedule = async (updatedTopics = topics, currentPlan = studyPlan) => {
     if (!user || updatedTopics.length === 0) return;
-    const nextDailyPlan = generateDailyStudySchedule(updatedTopics, { examDate, dailyMinutes });
-    await persistStudyPlanDoc({
+    const verifiedTasks = (currentPlan?.dailyPlan || [])
+      .flatMap((d) => d.tasks || [])
+      .filter((t) => Boolean(t.done));
+    const generated = generateDailyStudySchedule(updatedTopics, { examDate, dailyMinutes });
+    const nextDailyPlan =
+      verifiedTasks.length > 0 && generated.length > 0
+        ? generated.map((d, idx) =>
+            idx === 0
+              ? {
+                  ...d,
+                  tasks: [
+                    ...verifiedTasks.filter((vt) =>
+                      updatedTopics.some(
+                        (ut) =>
+                          (vt.topicId && ut.id === vt.topicId) ||
+                          ut.title.toLowerCase() === String(vt.topicTitle || "").toLowerCase(),
+                      ),
+                    ),
+                    ...d.tasks,
+                  ],
+                }
+              : d,
+          )
+        : generated;
+
+    const basePlan = {
+      ...(currentPlan || {}),
       docType: "study_plan",
       roadmapSummary:
-        studyPlan?.roadmapSummary ||
+        currentPlan?.roadmapSummary ||
         `Updated study roadmap for ${updatedTopics.length} topics (${dailyMinutes} min/day).`,
       examDate: examDate || "",
       dailyMinutes: Number(dailyMinutes) || 60,
-      subjects: studyPlan?.subjects || [],
+      subjects: currentPlan?.subjects || [],
       dailyPlan: nextDailyPlan,
-      createdAt: studyPlan?.createdAt || new Date().toISOString(),
+      createdAt: currentPlan?.createdAt || new Date().toISOString(),
       updatedAt: new Date().toISOString(),
-    });
+    };
+    const saved = await persistStudyPlanDoc(basePlan);
+    await computeAiProgress(updatedTopics, saved || basePlan);
   };
 
-  const cycleTopicStatus = async (topic) => {
-    if (!user) return;
-    const order = ["Not Started", "In Progress", "Done"];
-    const nextStatus = order[(order.indexOf(topic.status) + 1) % order.length];
-    try {
-      const patch = {
-        status: nextStatus,
-        needsRevision: nextStatus === "Done" ? false : topic.needsRevision,
-      };
-      await updateDoc(doc(db, "users", user.uid, "syllabus", topic.id), patch);
-      const nextTopics = topics.map((t) => (t.id === topic.id ? { ...t, ...patch } : t));
-      setTopics(nextTopics);
-      if (activeTopic?.id === topic.id) setActiveTopic({ ...activeTopic, ...patch });
-      if (nextStatus === "Done") {
-        await saveProfile({ xp: (profile?.xp || 0) + 20 }).catch(() => {});
-        showToast("Topic completed! +20 XP");
-      }
-      await regenerateSchedule(nextTopics);
-    } catch {
-      showToast("Could not update topic.", "error");
-    }
-  };
-
-  const cycleTopicDifficulty = async (topic) => {
-    if (!user) return;
-    const order = ["Easy", "Medium", "Hard"];
-    const nextDifficulty = order[(order.indexOf(topic.difficulty || "Medium") + 1) % order.length];
-    try {
-      await updateDoc(doc(db, "users", user.uid, "syllabus", topic.id), { difficulty: nextDifficulty });
-      const nextTopics = topics.map((t) =>
-        t.id === topic.id ? { ...t, difficulty: nextDifficulty } : t
-      );
-      setTopics(nextTopics);
-      if (activeTopic?.id === topic.id) {
-        setActiveTopic({ ...activeTopic, difficulty: nextDifficulty });
-      }
-      await regenerateSchedule(nextTopics);
-      showToast(`Marked "${topic.title}" as ${nextDifficulty}. Study plan & quiz targeting updated.`);
-    } catch {
-      showToast("Could not update difficulty.", "error");
-    }
-  };
-
-  const toggleDailyTask = async (dayNumber, taskId) => {
+  const handleTaskValidationPassed = async (dayNumber, task, evalResult) => {
     if (!user || !studyPlan) return;
-    let xpEarned = 0;
+    const now = new Date().toISOString();
     const nextDailyPlan = (studyPlan.dailyPlan || []).map((day) => {
       if (day.day !== dayNumber) return day;
       return {
         ...day,
-        tasks: (day.tasks || []).map((task) => {
-          if (task.id !== taskId) return task;
-          if (!task.done) xpEarned = 10;
-          return { ...task, done: !task.done };
-        }),
+        tasks: (day.tasks || []).map((t) =>
+          t.id === task.id
+            ? {
+                ...t,
+                done: true,
+                verifiedByAi: true,
+                verifiedAt: now,
+                verifiedScore: `${evalResult.score}/${evalResult.total}`,
+              }
+            : t,
+        ),
       };
     });
-    try {
-      await persistStudyPlanDoc({ ...studyPlan, dailyPlan: nextDailyPlan, updatedAt: new Date().toISOString() });
-      if (xpEarned > 0) {
-        await saveProfile({ xp: (profile?.xp || 0) + xpEarned }).catch(() => {});
-        showToast("Daily task completed! +10 XP");
+
+    const allTasksAfter = nextDailyPlan.flatMap((d) => d.tasks || []);
+    const matchedTopic = topics.find(
+      (t) =>
+        (task.topicId && t.id === task.topicId) ||
+        t.title.toLowerCase() === String(task.topicTitle || "").toLowerCase(),
+    );
+
+    let nextTopics = topics;
+    let topicCompletedBonus = 0;
+
+    if (matchedTopic) {
+      const tasksForTopic = allTasksAfter.filter(
+        (t) =>
+          (t.topicId && t.topicId === matchedTopic.id) ||
+          String(t.topicTitle || "").toLowerCase() === matchedTopic.title.toLowerCase(),
+      );
+      const allTopicTasksDone = tasksForTopic.length > 0 && tasksForTopic.every((t) => Boolean(t.done));
+      const nextStatus = allTopicTasksDone ? "Done" : "In Progress";
+      if (matchedTopic.status !== "Done" && nextStatus === "Done") {
+        topicCompletedBonus = 20;
       }
-    } catch {
-      showToast("Could not update task.", "error");
+      const topicPatch = {
+        status: nextStatus,
+        needsRevision: nextStatus === "Done" ? false : matchedTopic.needsRevision,
+        lastReviewedAt: now,
+      };
+      await updateDoc(doc(db, "users", user.uid, "syllabus", matchedTopic.id), topicPatch).catch(() => {});
+      nextTopics = topics.map((t) => (t.id === matchedTopic.id ? { ...t, ...topicPatch } : t));
+      setTopics(nextTopics);
+      if (activeTopic?.id === matchedTopic.id) {
+        setActiveTopic({ ...activeTopic, ...topicPatch });
+      }
     }
+
+    const updatedPlan = {
+      ...studyPlan,
+      dailyPlan: nextDailyPlan,
+      updatedAt: now,
+    };
+    await persistStudyPlanDoc(updatedPlan);
+    await computeAiProgress(nextTopics, updatedPlan);
+
+    const xpGain = 15 + topicCompletedBonus;
+    await saveProfile({ xp: (profile?.xp || 0) + xpGain }).catch(() => {});
+    showToast(
+      topicCompletedBonus > 0
+        ? `AI validation passed! "${matchedTopic.title}" completed (+${xpGain} XP) and daily progress updated.`
+        : `AI validation passed! Task completed (+${xpGain} XP) and daily progress updated.`,
+    );
   };
 
   const handleDeleteTopic = async (id) => {
@@ -852,15 +989,36 @@ export default function LearnPage() {
     const weakCount = topics.filter((t) => t.needsRevision || (t.weakScore || 0) > 0).length;
     const allTasks = (studyPlan?.dailyPlan || []).flatMap((d) => d.tasks || []);
     const doneTasks = allTasks.filter((t) => t.done).length;
+    const aiProgress =
+      studyPlan?.aiProgress ||
+      evaluateSyllabusProgressLocally({
+        topics,
+        dailyPlan: studyPlan?.dailyPlan || [],
+        dailyMinutes: studyPlan?.dailyMinutes || dailyMinutes,
+        examDate: studyPlan?.examDate || examDate,
+      });
     return {
       totalTopics: topics.length,
       doneTopics,
       weakCount,
       totalTasks: allTasks.length,
       doneTasks,
-      pct: topics.length ? Math.round((doneTopics / topics.length) * 100) : 0,
+      pct: aiProgress.overallPercent ?? 0,
+      aiProgress,
     };
-  }, [topics, studyPlan]);
+  }, [topics, studyPlan, dailyMinutes, examDate]);
+
+  const activeStudyGuide = useMemo(
+    () => (activeTopic ? normalizeTopicStudyGuide(activeTopic) : null),
+    [activeTopic],
+  );
+
+  const findTopicForTask = (task) =>
+    topics.find(
+      (t) =>
+        (task?.topicId && t.id === task.topicId) ||
+        t.title.toLowerCase() === String(task?.topicTitle || "").toLowerCase(),
+    ) || null;
 
   return (
     <AppShell
@@ -1301,11 +1459,17 @@ export default function LearnPage() {
                     </p>
                   </div>
                   <div className="flex flex-wrap gap-sm">
+                    <span className="cm-pill cm-primary-soft cm-on-primary-soft font-label text-label-sm">
+                      <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
+                        auto_awesome
+                      </span>
+                      <span>AI Pacing: {planStats.aiProgress.pacingStatus || "On Track"}</span>
+                    </span>
                     <span className="cm-pill font-mono text-label-sm cm-text">
                       {planStats.doneTopics}/{planStats.totalTopics} topics ({planStats.pct}%)
                     </span>
                     <span className="cm-pill font-mono text-label-sm cm-text">
-                      {planStats.doneTasks}/{planStats.totalTasks} daily tasks
+                      {planStats.doneTasks}/{planStats.totalTasks} verified tasks
                     </span>
                     {planStats.weakCount > 0 && (
                       <span className="cm-pill font-label text-label-sm cm-warning-ink">
@@ -1315,11 +1479,59 @@ export default function LearnPage() {
                   </div>
                 </div>
 
-                <div className="w-full h-2.5 rounded-full cm-surface-2 overflow-hidden">
-                  <div
-                    className="h-full rounded-full cm-primary transition-all duration-300"
-                    style={{ width: `${planStats.pct}%` }}
-                  />
+                {/* AI-Determined Daily Progress & Pacing */}
+                <div className="p-lg rounded-sm cm-surface-2 border cm-border flex flex-col gap-md">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-lg">
+                    <div className="flex flex-col gap-xs">
+                      <div className="flex items-center justify-between gap-sm">
+                        <span className="font-label text-label-sm cm-text">
+                          Today&apos;s AI Progress Target
+                        </span>
+                        <span className="font-mono text-label-sm cm-ink font-semibold cm-num">
+                          {planStats.aiProgress.dailyProgressPercent}% ({planStats.aiProgress.tasksCompletedToday}/
+                          {planStats.aiProgress.tasksTargetToday} tasks · {planStats.aiProgress.dailyCompletedMinutes}/
+                          {planStats.aiProgress.dailyTargetMinutes} min)
+                        </span>
+                      </div>
+                      <div className="w-full h-2.5 rounded-full cm-surface border cm-border overflow-hidden">
+                        <div
+                          className="h-full rounded-full transition-all duration-300"
+                          style={{
+                            width: `${planStats.aiProgress.dailyProgressPercent}%`,
+                            backgroundColor: "#8B5CF6",
+                          }}
+                        />
+                      </div>
+                    </div>
+
+                    <div className="flex flex-col gap-xs">
+                      <div className="flex items-center justify-between gap-sm">
+                        <span className="font-label text-label-sm cm-text">
+                          Overall Syllabus Completion
+                        </span>
+                        <span className="font-mono text-label-sm cm-text font-semibold cm-num">
+                          {planStats.pct}% verified
+                        </span>
+                      </div>
+                      <div className="w-full h-2.5 rounded-full cm-surface border cm-border overflow-hidden">
+                        <div
+                          className="h-full rounded-full cm-primary transition-all duration-300"
+                          style={{ width: `${planStats.pct}%` }}
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-sm pt-xs border-t cm-border">
+                    <p className="font-body text-body-sm cm-muted">
+                      {evaluatingProgress ? "Recalculating AI pacing…" : planStats.aiProgress.paceSummary}
+                    </p>
+                    {planStats.aiProgress.nextFocusTopic && (
+                      <span className="font-label text-label-sm cm-ink shrink-0">
+                        Next focus: {planStats.aiProgress.nextFocusTopic}
+                      </span>
+                    )}
+                  </div>
                 </div>
 
                 <div className="flex flex-col gap-md">
@@ -1333,37 +1545,90 @@ export default function LearnPage() {
                           ~{day.totalMinutes || 45} mins
                         </span>
                       </div>
-                      <ul className="flex flex-col gap-xs">
-                        {(day.tasks || []).map((task) => (
-                          <li key={task.id} className="flex items-start gap-sm">
-                            <input
-                              type="checkbox"
-                              checked={Boolean(task.done)}
-                              onChange={() => void toggleDailyTask(day.day, task.id)}
-                              className="mt-1 w-4 h-4 accent-cm-primary cursor-pointer"
-                              aria-label={task.taskTitle}
-                            />
-                            <div className="min-w-0 flex-1">
-                              <span
-                                className={`font-body text-body-md ${
-                                  task.done ? "line-through cm-muted" : "cm-text"
-                                }`}
-                              >
-                                {task.taskTitle}
-                              </span>
-                              <div className="flex flex-wrap gap-xs mt-0.5">
-                                <span className="font-label text-label-sm cm-muted">
-                                  {task.subject} · {task.minutes} min
+                      <ul className="flex flex-col gap-sm">
+                        {(day.tasks || []).map((task) => {
+                          const linkedTopic = findTopicForTask(task);
+                          const isVerified = Boolean(task.done);
+                          return (
+                            <li
+                              key={task.id}
+                              className="p-md rounded-sm cm-surface border cm-border flex flex-col sm:flex-row sm:items-center justify-between gap-md"
+                            >
+                              <div className="flex items-start gap-sm min-w-0 flex-1">
+                                <span
+                                  className={`material-symbols-outlined text-headline-md mt-0.5 shrink-0 ${
+                                    isVerified ? "cm-success-ink" : "cm-muted"
+                                  }`}
+                                  data-fill={isVerified ? "1" : undefined}
+                                  aria-hidden="true"
+                                >
+                                  {isVerified ? "check_circle" : "radio_button_unchecked"}
                                 </span>
-                                {task.isRevision && (
-                                  <span className="cm-pill !py-0 !px-xs font-label text-label-sm cm-warning-ink">
-                                    Revisit weak area
+                                <div className="min-w-0 flex-1">
+                                  <span
+                                    className={`font-body text-body-md ${
+                                      isVerified ? "line-through cm-muted" : "cm-text font-medium"
+                                    }`}
+                                  >
+                                    {task.taskTitle}
                                   </span>
+                                  <div className="flex flex-wrap items-center gap-xs mt-1">
+                                    <span className="font-label text-label-sm cm-muted">
+                                      {task.subject} · {task.minutes} min
+                                    </span>
+                                    <span
+                                      className={`cm-pill !py-0 !px-xs font-label text-label-sm ${
+                                        isVerified ? "cm-success-ink" : "cm-muted"
+                                      }`}
+                                    >
+                                      {isVerified
+                                        ? `Completed${task.verifiedScore ? ` (${task.verifiedScore})` : ""}`
+                                        : "Pending AI check"}
+                                    </span>
+                                    {task.isRevision && (
+                                      <span className="cm-pill !py-0 !px-xs font-label text-label-sm cm-warning-ink">
+                                        Revisit weak area
+                                      </span>
+                                    )}
+                                  </div>
+                                </div>
+                              </div>
+
+                              <div className="flex flex-wrap items-center gap-xs shrink-0">
+                                {linkedTopic && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setActiveTopic(linkedTopic);
+                                      setDoubtReply("");
+                                    }}
+                                    className="cm-btn cm-btn-secondary !min-h-[36px] !py-xs !px-md font-label text-label-sm"
+                                  >
+                                    Study Guide
+                                  </button>
+                                )}
+                                {!isVerified && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setValidatingTask({
+                                        dayNumber: day.day,
+                                        task,
+                                        topic: linkedTopic,
+                                      })
+                                    }
+                                    className="cm-btn cm-btn-primary !min-h-[36px] !py-xs !px-md font-label text-label-sm"
+                                  >
+                                    <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
+                                      verified
+                                    </span>
+                                    <span>Verify / Validate Progress</span>
+                                  </button>
                                 )}
                               </div>
-                            </div>
-                          </li>
-                        ))}
+                            </li>
+                          );
+                        })}
                       </ul>
                     </div>
                   ))}
@@ -1475,9 +1740,9 @@ export default function LearnPage() {
 
           <aside className="cm-card p-2xl flex flex-col gap-lg sticky top-24">
             <h2 className="font-headline text-headline-md font-bold cm-text">
-              {activeTopic ? activeTopic.title : "Topic Guide, Courses & Videos"}
+              {activeTopic ? `${activeTopic.title} · Study Guide` : "Study Guide, Courses & Videos"}
             </h2>
-            {activeTopic ? (
+            {activeTopic && activeStudyGuide ? (
               <>
                 <div className="flex flex-wrap gap-xs">
                   {activeTopic.subject && (
@@ -1486,12 +1751,20 @@ export default function LearnPage() {
                   <span className="cm-pill font-label text-label-sm">
                     {activeTopic.difficulty || "Medium"}
                   </span>
+                  <span className="cm-pill font-label text-label-sm">
+                    {activeTopic.status}
+                  </span>
                 </div>
 
-                {(activeTopic.lessonSummary || activeTopic.description) && (
-                  <p className="font-body text-body-md cm-text">
-                    {activeTopic.lessonSummary || activeTopic.description}
-                  </p>
+                {activeStudyGuide.overview && (
+                  <div className="flex flex-col gap-xs">
+                    <p className="font-label text-label-sm cm-muted uppercase tracking-wider">
+                      Overview
+                    </p>
+                    <p className="font-body text-body-md cm-text leading-relaxed">
+                      {activeStudyGuide.overview}
+                    </p>
+                  </div>
                 )}
 
                 {Array.isArray(activeTopic.prerequisites) && activeTopic.prerequisites.length > 0 && (
@@ -1503,16 +1776,52 @@ export default function LearnPage() {
                   </div>
                 )}
 
-                {Array.isArray(activeTopic.keyPoints) && activeTopic.keyPoints.length > 0 && (
+                {activeStudyGuide.keyConcepts.length > 0 && (
+                  <div className="flex flex-col gap-sm">
+                    <p className="font-label text-label-sm cm-muted uppercase tracking-wider">
+                      Key concepts
+                    </p>
+                    <div className="flex flex-col gap-xs">
+                      {activeStudyGuide.keyConcepts.map((concept, idx) => (
+                        <div
+                          key={`${concept.title}-${idx}`}
+                          className="p-md rounded-sm cm-surface-2 border cm-border flex flex-col gap-xs"
+                        >
+                          <p className="font-label text-label-md font-semibold cm-text">
+                            {concept.title}
+                          </p>
+                          {concept.explanation && (
+                            <p className="font-body text-body-sm cm-muted">
+                              {concept.explanation}
+                            </p>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {activeStudyGuide.coreTakeaways.length > 0 && (
                   <div className="flex flex-col gap-xs">
                     <p className="font-label text-label-sm cm-muted uppercase tracking-wider">
-                      Key study points
+                      Core takeaways
                     </p>
                     <ul className="flex flex-col gap-xs font-body text-body-md cm-text list-disc pl-lg">
-                      {activeTopic.keyPoints.map((kp) => (
-                        <li key={kp}>{kp}</li>
+                      {activeStudyGuide.coreTakeaways.map((kp, idx) => (
+                        <li key={`${kp}-${idx}`}>{kp}</li>
                       ))}
                     </ul>
+                  </div>
+                )}
+
+                {activeStudyGuide.studyTips && (
+                  <div className="p-md rounded-sm cm-primary-soft border border-[color:var(--primary)]">
+                    <p className="font-label text-label-sm cm-on-primary-soft font-semibold">
+                      Study tip
+                    </p>
+                    <p className="font-body text-body-sm cm-text mt-xs">
+                      {activeStudyGuide.studyTips}
+                    </p>
                   </div>
                 )}
 
@@ -1978,6 +2287,23 @@ export default function LearnPage() {
             )}
           </aside>
         </div>
+      )}
+      {validatingTask && (
+        <TaskValidationModal
+          task={validatingTask.task}
+          topic={validatingTask.topic}
+          showToast={showToast}
+          onClose={() => setValidatingTask(null)}
+          onOpenStudyGuide={(topicObj) => {
+            if (topicObj) {
+              setActiveTopic(topicObj);
+              setDoubtReply("");
+            }
+          }}
+          onValidationPassed={(evalResult) =>
+            handleTaskValidationPassed(validatingTask.dayNumber, validatingTask.task, evalResult)
+          }
+        />
       )}
     </AppShell>
   );

@@ -52,6 +52,12 @@ Read the ENTIRE syllabus below carefully and produce ONLY a valid JSON object wi
    "lessonSummary": string,
    "keyPoints": string[],
    "analogy": string,
+   "studyGuide": {
+     "overview": string (concise 2-3 sentence explanation of the topic),
+     "keyConcepts": [{ "title": string, "explanation": string }],
+     "coreTakeaways": string[],
+     "studyTips": string
+   },
    "recommendedCourses": [{ "title": string, "provider": string, "url": string, "free": boolean, "reason": string }],
    "recommendedVideos": [{ "title": string, "channel": string, "url": string, "duration": string, "focus": string }]
 }]
@@ -71,7 +77,8 @@ Read the ENTIRE syllabus below carefully and produce ONLY a valid JSON object wi
 }]
 
 Rules:
-- Extract ALL subjects, chapters, topics, and subtopics from the user's syllabus. Do NOT invent unrelated topics.
+- Extract ALL units/chapters, topics, and sequential subtopics from the user's syllabus. Do NOT invent unrelated topics.
+- Generate a thorough, clear "studyGuide" for EVERY topic covering key concepts, concise explanations, and core takeaways.
 - Order topics logically with prerequisites before dependent topics.
 - Keep each day's totalMinutes <= ${dailyMinutes} (unless one topic minimally exceeds it) and respect exam date ${examDate || 'within 14-21 days'}.
 - Recommend REAL, relevant external courses (NPTEL, MIT OCW, Coursera, Khan Academy, freeCodeCamp, MDN, SWAYAM, etc.) and real concept-explanation video topics/YouTube links for each topic.
@@ -230,6 +237,161 @@ Rules:
           tier: `Verified · ${domain}`,
           url: wikiSearchUrl,
         },
+      });
+      return;
+    }
+
+    if (action === 'evaluate-progress') {
+      const topics = Array.isArray(body.topics) ? body.topics.slice(0, 50) : [];
+      const dailyPlan = Array.isArray(body.dailyPlan) ? body.dailyPlan.slice(0, 60) : [];
+      const dailyMinutes = Math.max(20, Number(body.dailyMinutes) || 60);
+      const examDate = String(body.examDate || '').trim();
+      const today = new Date().toISOString().slice(0, 10);
+
+      if (!topics.length) {
+        res.status(400).json({ error: 'NO_TOPICS', message: 'No syllabus topics to evaluate.' });
+        return;
+      }
+
+      const prompt = `You are CareerMitra's AI syllabus progress & pacing evaluator.
+Today's date: ${today}. User daily study budget: ${dailyMinutes} minutes/day. Exam/target date: ${examDate || 'flexible'}.
+
+Evaluate the total syllabus workload, verified completed tasks/topics, and daily pacing to calculate accurate daily progress targets and overall completion metrics.
+Only count tasks with done=true (AI-verified) as completed.
+
+Topics JSON:
+${JSON.stringify(topics.map((t: Record<string, unknown>) => ({
+  title: t.title,
+  difficulty: t.difficulty,
+  estimatedMinutes: t.estimatedMinutes,
+  status: t.status,
+  needsRevision: Boolean(t.needsRevision),
+})))}
+
+Daily Plan JSON:
+${JSON.stringify(dailyPlan)}
+
+Return ONLY valid JSON:
+{
+  "overallPercent": number (0-100 integer weighted by task/topic workload),
+  "dailyTargetMinutes": number,
+  "dailyCompletedMinutes": number,
+  "dailyProgressPercent": number (0-100 integer),
+  "tasksCompletedToday": number,
+  "tasksTargetToday": number,
+  "pacingStatus": "Ahead"|"On Track"|"Needs Focus"|"Behind",
+  "paceSummary": string (1-2 concise sentences summarizing today's target, remaining workload, and pacing),
+  "nextFocusTopic": string
+}`;
+
+      const result = await runGeminiJson<Record<string, unknown>>(prompt, apiKey);
+      if (!result.ok) {
+        res.status(result.status).json({ error: result.code, message: result.message });
+        return;
+      }
+      res.status(200).json({
+        source: 'ai',
+        progress: {
+          ...result.data,
+          evaluatedAt: new Date().toISOString(),
+        },
+      });
+      return;
+    }
+
+    if (action === 'generate-task-validation') {
+      const task = (body.task ?? {}) as Record<string, unknown>;
+      const topic = (body.topic ?? {}) as Record<string, unknown>;
+      const count = Math.min(4, Math.max(2, Number(body.count) || 3));
+
+      if (!task.taskTitle && !topic.title) {
+        res.status(400).json({ error: 'MISSING_TASK', message: 'Specify a study task to validate.' });
+        return;
+      }
+
+      const prompt = `You are CareerMitra's AI study progress validator.
+Generate EXACTLY ${count} targeted concept-verification questions based strictly on this study task and its Study Guide.
+CRITICAL OPTION LENGTH RULE: All 4 multiple-choice options MUST be similar in length (do NOT make the correct option noticeably longer than distractors).
+
+Study Task: ${JSON.stringify(task)}
+Topic & Study Guide: ${JSON.stringify(topic)}
+
+Return ONLY a JSON array of ${count} objects:
+[{
+  "id": string,
+  "conceptTitle": string (which concept from the Study Guide this checks),
+  "question": string,
+  "options": [string, string, string, string],
+  "correctIndex": 0|1|2|3,
+  "explanation": string (1 concise sentence referencing the Study Guide)
+}]`;
+
+      const result = await runGeminiJson<unknown[]>(prompt, apiKey);
+      if (!result.ok) {
+        res.status(result.status).json({ error: result.code, message: result.message });
+        return;
+      }
+      res.status(200).json({ source: 'ai', questions: result.data });
+      return;
+    }
+
+    if (action === 'evaluate-task-validation') {
+      const task = (body.task ?? {}) as Record<string, unknown>;
+      const topic = (body.topic ?? {}) as Record<string, unknown>;
+      const questions = Array.isArray(body.questions) ? body.questions : [];
+      const answers = Array.isArray(body.answers) ? body.answers : [];
+
+      if (!questions.length) {
+        res.status(400).json({ error: 'MISSING_QUESTIONS', message: 'No validation questions supplied.' });
+        return;
+      }
+
+      const results = questions.map((q: Record<string, unknown>, idx: number) => {
+        const selectedIndex = answers[idx];
+        const isCorrect = selectedIndex === q.correctIndex;
+        return {
+          id: String(q.id || `val-q-${idx}`),
+          conceptTitle: String(q.conceptTitle || topic.title || task.topicTitle || 'Concept'),
+          question: String(q.question || ''),
+          selectedIndex,
+          correctIndex: q.correctIndex,
+          isCorrect,
+          explanation: String(q.explanation || ''),
+        };
+      });
+
+      const total = results.length;
+      const passThreshold = Math.max(1, Math.ceil(total * 0.66));
+      const score = results.filter((r) => r.isCorrect).length;
+      const passed = score >= passThreshold;
+      const missedConcepts = Array.from(
+        new Set(results.filter((r) => !r.isCorrect).map((r) => r.conceptTitle)),
+      );
+
+      let feedbackSummary = passed
+        ? `Passed AI validation (${score}/${total}). Task verified and daily progress updated.`
+        : `Not passed yet (${score}/${total}; need ${passThreshold}/${total}). Review ${missedConcepts.join(', ') || 'the Study Guide'} and retry.`;
+
+      const prompt = `A student just took an AI progress validation check for task "${String(task.taskTitle || topic.title || '')}" (score ${score}/${total}, passed=${passed}).
+Missed concepts: ${JSON.stringify(missedConcepts)}.
+Topic Study Guide: ${JSON.stringify(topic.studyGuide || topic.lessonSummary || '')}.
+Write 1-2 concise sentences of specific, constructive feedback: ${passed ? 'confirm mastery and highlight the next step.' : 'explain clearly which concepts from the Study Guide to review before retrying.'}
+Return ONLY JSON: { "feedbackSummary": string }`;
+
+      const aiFeedback = await runGeminiJson<{ feedbackSummary: string }>(prompt, apiKey);
+      if (aiFeedback.ok && aiFeedback.data?.feedbackSummary) {
+        feedbackSummary = aiFeedback.data.feedbackSummary;
+      }
+
+      res.status(200).json({
+        source: aiFeedback.ok ? 'ai' : 'deterministic',
+        passed,
+        score,
+        total,
+        passThreshold,
+        missedConcepts,
+        feedbackSummary,
+        results,
       });
       return;
     }

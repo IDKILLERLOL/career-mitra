@@ -1,9 +1,15 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import opportunitiesPageSource from '../features/opportunities/pages/OpportunitiesPage.tsx?raw';
 import {
   buildStructuredStudyPlan,
+  buildTaskValidationAssessment,
+  evaluateSyllabusProgressLocally,
+  evaluateTaskValidationLocally,
   generateAdaptiveSyllabusQuiz,
   generateDailyStudySchedule,
+  normalizeTopicStudyGuide,
 } from '../lib/learningEngine';
 import { generateGoalRoadmap } from '../lib/goalEngine';
 import {
@@ -19,6 +25,12 @@ import profileMenuSource from '../components/ProfileMenu.jsx?raw';
 import supportSectionSource from '../components/SupportSection.jsx?raw';
 import networkStoreSource from '../features/network/services/networkStore.ts?raw';
 import firestoreRulesSource from '../../firestore.rules?raw';
+import landingPageSource from '../pages/LandingPage.jsx?raw';
+import brandLogoSource from '../components/BrandLogo.jsx?raw';
+import learnPageSource from '../pages/LearnPage.jsx?raw';
+import taskValidationModalSource from '../components/TaskValidationModal.jsx?raw';
+
+const indexCssSource = readFileSync(resolve(__dirname, '../index.css'), 'utf8');
 
 describe('Learn — Intelligent Syllabus Engine', () => {
   const sampleSyllabus = `Subject: Computer Science
@@ -216,5 +228,108 @@ describe('Profile Picture Upload, Top Toasts, Privacy Relocation & Support Upgra
   it('allows full avatar data URLs in networkStore and firestore.rules', () => {
     expect(networkStoreSource).toContain('MAX_AVATAR_URL_LEN = 150000');
     expect(firestoreRulesSource).toContain("isValidOptionalString(data, 'photoURL', 150000)");
+  });
+});
+
+describe('Landing Page Logo, Study Guides, AI Daily Progress & AI-Only Task Validation', () => {
+  it('renders Landing Page logo cleanly without negative overlap and supports dark-mode contrast', () => {
+    expect(landingPageSource).toContain('<BrandLogo');
+    expect(landingPageSource).not.toContain('-ml-11');
+    expect(brandLogoSource).toContain('/plain logo no bg.png');
+    expect(brandLogoSource).toContain('/plain text no bg.png');
+    expect(brandLogoSource).toContain('cm-brand-logo-img');
+    expect(indexCssSource).toContain('[data-theme="dark"] .cm-brand-logo-img');
+  });
+
+  it('generates structured Study Guides for parsed syllabus topics and normalizes legacy topics', () => {
+    const plan = buildStructuredStudyPlan({
+      syllabusText: `Subject: Computer Science
+Unit 1: Foundations
+- Recursion: base case, call stack, recurrence relations`,
+      dailyMinutes: 60,
+    });
+    expect(plan.topics[0].studyGuide).toBeDefined();
+    expect(plan.topics[0].studyGuide.overview.length).toBeGreaterThan(10);
+    expect(plan.topics[0].studyGuide.keyConcepts.length).toBeGreaterThanOrEqual(2);
+    expect(plan.topics[0].studyGuide.coreTakeaways.length).toBeGreaterThanOrEqual(2);
+
+    const legacyNormalized = normalizeTopicStudyGuide({
+      title: 'Binary Trees',
+      subtopics: ['Traversals', 'Height'],
+      lessonSummary: 'Hierarchical node structure.',
+      keyPoints: ['Inorder yields sorted BST order'],
+    });
+    expect(legacyNormalized.overview).toContain('Hierarchical');
+    expect(legacyNormalized.keyConcepts.length).toBe(2);
+    expect(legacyNormalized.coreTakeaways).toContain('Inorder yields sorted BST order');
+  });
+
+  it('evaluates AI daily syllabus progress dynamically and validates tasks only on passing score', () => {
+    const plan = buildStructuredStudyPlan({
+      syllabusText: `Subject: Math
+Unit 1: Calculus
+- Limits: continuity, one-sided limits
+- Derivatives: power rule, chain rule`,
+      dailyMinutes: 60,
+    });
+    const dailyTasks = (plan.dailyPlan[0]?.tasks ?? []) as Array<Record<string, unknown>>;
+    const topic = { ...plan.topics[0], id: 't-1' };
+    const task = { ...(dailyTasks[0] ?? {}), topicId: 't-1' };
+
+    const questions = buildTaskValidationAssessment({ task, topic, count: 3 });
+    expect(questions.length).toBe(3);
+
+    // Passing run: all correct
+    const passEval = evaluateTaskValidationLocally({
+      task,
+      topic,
+      questions,
+      answers: questions.map((q) => q.correctIndex),
+    });
+    expect(passEval.passed).toBe(true);
+    expect(passEval.score).toBe(3);
+
+    // Failing run: all wrong
+    const failEval = evaluateTaskValidationLocally({
+      task,
+      topic,
+      questions,
+      answers: questions.map((q) => (q.correctIndex + 1) % 4),
+    });
+    expect(failEval.passed).toBe(false);
+    expect(failEval.missedConcepts.length).toBeGreaterThan(0);
+
+    // Progress updates only after verified completion
+    const beforeProgress = evaluateSyllabusProgressLocally({
+      topics: plan.topics,
+      dailyPlan: plan.dailyPlan,
+      dailyMinutes: 60,
+    });
+    expect(beforeProgress.overallPercent).toBe(0);
+
+    const verifiedPlan = plan.dailyPlan.map((d, idx) =>
+      idx === 0
+        ? {
+            ...d,
+            tasks: (d.tasks as Array<Record<string, unknown>>).map((t, tIdx) =>
+              tIdx === 0 ? { ...t, done: true, verifiedAt: new Date().toISOString() } : t,
+            ),
+          }
+        : d,
+    );
+    const afterProgress = evaluateSyllabusProgressLocally({
+      topics: plan.topics,
+      dailyPlan: verifiedPlan,
+      dailyMinutes: 60,
+    });
+    expect(afterProgress.overallPercent).toBeGreaterThan(0);
+    expect(afterProgress.tasksCompletedToday).toBeGreaterThanOrEqual(1);
+  });
+
+  it('removes manual task completion checkboxes and enforces Verify / Validate Progress in LearnPage', () => {
+    expect(learnPageSource).not.toMatch(/toggleDailyTask|cycleTopicStatus|type="checkbox"/);
+    expect(learnPageSource).toContain('Verify / Validate Progress');
+    expect(learnPageSource).toContain('<TaskValidationModal');
+    expect(taskValidationModalSource).toContain('Submit for AI Validation');
   });
 });

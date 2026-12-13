@@ -186,13 +186,24 @@ export async function extractSyllabusFileText(file) {
   const bytes = new Uint8Array(buffer);
   const rawLatin = new TextDecoder("latin1").decode(bytes);
 
-  // Extract readable text tokens from PDF text operators (...) Tj / [...] TJ
+  // Extract readable text tokens from PDF text operators (...) Tj and [...] TJ
   const chunks = [];
   const tjRe = /\(([^()\\]{2,200})\)\s*Tj/g;
   let m;
   while ((m = tjRe.exec(rawLatin)) !== null) {
     const cleaned = m[1].replace(/[^\x20-\x7E\n]/g, " ").trim();
     if (cleaned.length >= 2) chunks.push(cleaned);
+  }
+  const tjArrRe = /\[([^\]]{2,800})\]\s*TJ/g;
+  while ((m = tjArrRe.exec(rawLatin)) !== null) {
+    const inner = [];
+    const partRe = /\(([^()\\]{1,200})\)/g;
+    let p;
+    while ((p = partRe.exec(m[1])) !== null) {
+      inner.push(p[1].replace(/[^\x20-\x7E]/g, " "));
+    }
+    const joined = inner.join("").replace(/\s+/g, " ").trim();
+    if (joined.length >= 3) chunks.push(joined);
   }
   if (chunks.length >= 5) {
     return chunks.join("\n");
@@ -319,6 +330,33 @@ export function buildStructuredStudyPlan({
       ? item.subtopics
       : [`Core principles of ${item.title}`, `Worked examples in ${item.title}`, `Common edge cases & exam pitfalls`];
 
+    const overview = `${item.title} (${item.chapter}) covers ${subtopicList.join(", ")}. ${
+      prevTopic ? `Build directly on "${prevTopic}" before attempting mixed problems.` : "Start here to establish your foundation."
+    }`;
+    const keyPoints = subtopicList.map((st, sIdx) =>
+      sIdx === 0
+        ? `Understand definitions and intuition behind ${st}.`
+        : `Work through 2–3 applied problems covering ${st}.`
+    );
+    const studyGuide = {
+      overview,
+      keyConcepts: subtopicList.slice(0, 5).map((st, sIdx) => ({
+        title: st,
+        explanation:
+          sIdx === 0
+            ? `Foundational concept within ${item.title}: establish core rules, terminology, and mental model for ${st}.`
+            : `Core mechanism in ${item.title}: trace how ${st} works step by step and practice boundary cases.`,
+      })),
+      coreTakeaways: [
+        `Master the relationship between ${subtopicList.slice(0, 2).join(" and ")} in ${item.title}.`,
+        prevTopic
+          ? `Connect ${item.title} back to prerequisite "${prevTopic}".`
+          : `Use ${item.title} as a building block for later ${item.chapter} topics.`,
+        `Validate understanding with a concept check before moving to the next task.`,
+      ],
+      studyTips: `Connect "${item.title}" to a concrete example first, then formalize rules across ${subtopicList[0]}.`,
+    };
+
     return {
       order: idx + 1,
       subject: item.subject,
@@ -332,15 +370,10 @@ export function buildStructuredStudyPlan({
       needsRevision: false,
       incorrectCount: 0,
       weakScore: 0,
-      lessonSummary: `${item.title} (${item.chapter}) covers ${subtopicList.join(", ")}. ${
-        prevTopic ? `Build directly on "${prevTopic}" before attempting mixed problems.` : "Start here to establish your foundation."
-      }`,
-      keyPoints: subtopicList.map((st, sIdx) =>
-        sIdx === 0
-          ? `Understand definitions and intuition behind ${st}.`
-          : `Work through 2–3 applied problems covering ${st}.`
-      ),
-      analogy: `Connect "${item.title}" to a concrete example first, then formalize rules across ${subtopicList[0]}.`,
+      lessonSummary: overview,
+      keyPoints,
+      analogy: studyGuide.studyTips,
+      studyGuide,
       recommendedCourses,
       recommendedVideos,
       stage,
@@ -617,4 +650,290 @@ export function answerTopicDoubtLocally(topic, question) {
   return `Regarding "${question}" in ${topic?.title} (${topic?.chapter || topic?.subject || "Syllabus"}): Focus on how this connects to ${subs
     .slice(0, 2)
     .join(" and ")}. ${prereqs} Try writing a small concrete example first, verify the rule or boundary case, and check the recommended concept video below if you want a visual walkthrough.`.trim();
+}
+
+/**
+ * Ensures any topic object (AI-generated, locally parsed, or legacy Firestore doc)
+ * exposes a clean, structured Study Guide.
+ */
+export function normalizeTopicStudyGuide(topic) {
+  const title = topic?.title || "Topic";
+  const subs = Array.isArray(topic?.subtopics) && topic.subtopics.length ? topic.subtopics : [title];
+  const rawGuide = topic?.studyGuide;
+  const overview =
+    (rawGuide && typeof rawGuide.overview === "string" && rawGuide.overview.trim()) ||
+    topic?.lessonSummary ||
+    topic?.description ||
+    `${title} covers ${subs.join(", ")}.`;
+
+  const keyConcepts =
+    rawGuide && Array.isArray(rawGuide.keyConcepts) && rawGuide.keyConcepts.length > 0
+      ? rawGuide.keyConcepts
+          .filter((c) => c && (c.title || c.explanation))
+          .map((c) => ({
+            title: String(c.title || title),
+            explanation: String(c.explanation || ""),
+          }))
+      : subs.slice(0, 4).map((sub, idx) => ({
+          title: String(sub),
+          explanation:
+            (Array.isArray(topic?.keyPoints) && topic.keyPoints[idx]) ||
+            `Core concept in ${title}: review definitions, rules, and worked examples for ${sub}.`,
+        }));
+
+  const coreTakeaways =
+    rawGuide && Array.isArray(rawGuide.coreTakeaways) && rawGuide.coreTakeaways.length > 0
+      ? rawGuide.coreTakeaways.map((x) => String(x)).filter(Boolean)
+      : Array.isArray(topic?.keyPoints) && topic.keyPoints.length > 0
+      ? topic.keyPoints.map((x) => String(x)).filter(Boolean)
+      : [`Master ${subs.slice(0, 2).join(" and ")} in ${title} and verify with a concept check.`];
+
+  const studyTips =
+    (rawGuide && typeof rawGuide.studyTips === "string" && rawGuide.studyTips.trim()) ||
+    topic?.analogy ||
+    "";
+
+  return {
+    overview,
+    keyConcepts,
+    coreTakeaways,
+    studyTips,
+  };
+}
+
+/**
+ * Dynamically calculates daily & overall syllabus progress from workload,
+ * verified task completions, completed topics, and daily pacing budget.
+ * @param {{ topics?: any[], dailyPlan?: any[], dailyMinutes?: number, examDate?: string }} [params]
+ */
+export function evaluateSyllabusProgressLocally({
+  topics = [],
+  dailyPlan = [],
+  dailyMinutes = 60,
+  examDate = "",
+} = {}) {
+  const todayStr = new Date().toISOString().slice(0, 10);
+  const budget = Math.max(20, Number(dailyMinutes) || 60);
+  const allTasks = Array.isArray(dailyPlan) ? dailyPlan.flatMap((d) => d.tasks || []) : [];
+
+  const totalTopicMinutes = topics.reduce((sum, t) => sum + (Number(t.estimatedMinutes) || 45), 0);
+  const doneTopicMinutes = topics
+    .filter((t) => t.status === "Done")
+    .reduce((sum, t) => sum + (Number(t.estimatedMinutes) || 45), 0);
+
+  const totalTaskMinutes = allTasks.reduce((sum, t) => sum + (Number(t.minutes) || 30), 0);
+  const doneTaskMinutes = allTasks
+    .filter((t) => Boolean(t.done))
+    .reduce((sum, t) => sum + (Number(t.minutes) || 30), 0);
+
+  const overallPercent =
+    totalTaskMinutes > 0
+      ? Math.round((doneTaskMinutes / totalTaskMinutes) * 100)
+      : totalTopicMinutes > 0
+      ? Math.round((doneTopicMinutes / totalTopicMinutes) * 100)
+      : 0;
+
+  // Determine today's active session & verified progress today
+  const verifiedTodayTasks = allTasks.filter(
+    (t) => Boolean(t.done) && String(t.verifiedAt || "").slice(0, 10) === todayStr
+  );
+  const todayDayMatch = (dailyPlan || []).find((d) => d.date === todayStr);
+  const firstIncompleteDay = (dailyPlan || []).find((d) => (d.tasks || []).some((t) => !t.done));
+  const activeDay =
+    todayDayMatch && (todayDayMatch.tasks || []).some((t) => !t.done)
+      ? todayDayMatch
+      : firstIncompleteDay || (dailyPlan || [])[dailyPlan.length - 1] || null;
+
+  const activeDayTasks = activeDay?.tasks || [];
+  const activeDayDoneTasks = activeDayTasks.filter((t) => Boolean(t.done));
+
+  const tasksCompletedToday = Math.max(verifiedTodayTasks.length, activeDayDoneTasks.length);
+  const tasksTargetToday = Math.max(
+    tasksCompletedToday,
+    activeDayTasks.length || Math.max(1, Math.round(budget / 30))
+  );
+
+  const verifiedTodayMinutes = verifiedTodayTasks.reduce((s, t) => s + (Number(t.minutes) || 30), 0);
+  const activeDayDoneMinutes = activeDayDoneTasks.reduce((s, t) => s + (Number(t.minutes) || 30), 0);
+  const dailyCompletedMinutes = Math.max(verifiedTodayMinutes, activeDayDoneMinutes);
+  const dailyTargetMinutes = Math.max(
+    dailyCompletedMinutes || 0,
+    Number(activeDay?.totalMinutes) || budget
+  );
+
+  const dailyProgressPercent =
+    tasksTargetToday > 0 && tasksCompletedToday >= tasksTargetToday
+      ? 100
+      : dailyTargetMinutes > 0
+      ? Math.min(100, Math.round((dailyCompletedMinutes / dailyTargetMinutes) * 100))
+      : 0;
+
+  const weakTopics = topics.filter((t) => t.needsRevision || (t.weakScore || 0) > 0);
+  const remainingMinutes = Math.max(0, (totalTaskMinutes || totalTopicMinutes) - (doneTaskMinutes || doneTopicMinutes));
+  const daysRemainingEstimate = Math.max(0, Math.ceil(remainingMinutes / budget));
+
+  let pacingStatus = "On Track";
+  if (overallPercent === 100) {
+    pacingStatus = "Ahead";
+  } else if (weakTopics.length > 0 && dailyProgressPercent < 100) {
+    pacingStatus = "Needs Focus";
+  } else if (examDate) {
+    const exam = new Date(examDate);
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    if (!Number.isNaN(exam.getTime())) {
+      const daysUntilExam = Math.max(1, Math.ceil((exam.getTime() - today.getTime()) / 86400000));
+      if (daysRemainingEstimate > daysUntilExam) pacingStatus = "Behind";
+      else if (dailyProgressPercent >= 100 && daysRemainingEstimate < daysUntilExam) pacingStatus = "Ahead";
+    }
+  } else if (dailyProgressPercent >= 100) {
+    pacingStatus = "Ahead";
+  }
+
+  const nextTask = activeDayTasks.find((t) => !t.done) || allTasks.find((t) => !t.done);
+  const nextFocusTopic =
+    nextTask?.topicTitle ||
+    weakTopics[0]?.title ||
+    topics.find((t) => t.status !== "Done")?.title ||
+    "All topics verified";
+
+  const paceSummary =
+    overallPercent === 100
+      ? `All ${topics.length} syllabus topics and ${allTasks.length} study tasks have been AI-verified.`
+      : `${tasksCompletedToday} of ${tasksTargetToday} tasks (${dailyCompletedMinutes}/${dailyTargetMinutes} min) verified for today's target. ${
+          remainingMinutes > 0
+            ? `~${daysRemainingEstimate} day${daysRemainingEstimate === 1 ? "" : "s"} of workload remaining at ${budget} min/day.`
+            : ""
+        }${weakTopics.length > 0 ? ` ${weakTopics.length} topic(s) flagged for review.` : ""}`.trim();
+
+  return {
+    overallPercent,
+    dailyTargetMinutes,
+    dailyCompletedMinutes,
+    dailyProgressPercent,
+    tasksCompletedToday,
+    tasksTargetToday,
+    pacingStatus,
+    paceSummary,
+    nextFocusTopic,
+    evaluatedAt: new Date().toISOString(),
+  };
+}
+
+/**
+ * Generates a 3-question concept verification check grounded in a task's topic & Study Guide.
+ * @param {{ task?: any, topic?: any, count?: number }} [params]
+ */
+export function buildTaskValidationAssessment({ task, topic, count = 3 } = {}) {
+  const guide = normalizeTopicStudyGuide(topic || { title: task?.topicTitle || "Topic" });
+  const topicTitle = topic?.title || task?.topicTitle || "this topic";
+  const subject = topic?.subject || task?.subject || "Syllabus";
+  const concepts = guide.keyConcepts;
+  const takeaways = guide.coreTakeaways;
+  const questions = [];
+
+  for (let i = 0; i < count; i++) {
+    if (i === 0 && concepts.length > 0) {
+      const targetConcept = concepts[0];
+      const correct = targetConcept.title;
+      const options = [
+        correct,
+        `Unrelated topic outside ${subject}`,
+        `Skipping ${topicTitle} fundamentals`,
+        `Ignoring ${guide.keyConcepts[1]?.title || "core examples"}`,
+      ];
+      const correctIndex = 1;
+      [options[0], options[correctIndex]] = [options[correctIndex], options[0]];
+      questions.push({
+        id: `val-q-0`,
+        conceptTitle: targetConcept.title,
+        question: `According to the "${topicTitle}" Study Guide, which core concept explains: "${targetConcept.explanation.slice(0, 110)}"?`,
+        options,
+        correctIndex,
+        explanation: `${targetConcept.title}: ${targetConcept.explanation}`,
+      });
+    } else if (i === 1 && takeaways.length > 0) {
+      const targetTakeaway = takeaways[0];
+      const options = [
+        targetTakeaway,
+        `Memorize isolated terms without practicing ${topicTitle} examples`,
+        `Skip prerequisite review and avoid checking edge cases`,
+        `Treat ${subject} concepts as unrelated to ${topicTitle}`,
+      ];
+      const correctIndex = 2;
+      [options[0], options[correctIndex]] = [options[correctIndex], options[0]];
+      questions.push({
+        id: `val-q-1`,
+        conceptTitle: concepts[1]?.title || topicTitle,
+        question: `Which statement accurately reflects a core takeaway from the "${topicTitle}" Study Guide?`,
+        options,
+        correctIndex,
+        explanation: targetTakeaway,
+      });
+    } else {
+      const conceptFocus = concepts[i % Math.max(1, concepts.length)]?.title || topicTitle;
+      const options = [
+        `Apply ${conceptFocus} step by step and verify boundary conditions`,
+        `Skip worked examples for ${conceptFocus} completely`,
+        `Avoid reviewing mistakes when practicing ${topicTitle}`,
+        `Rely only on guesswork instead of ${topicTitle} principles`,
+      ];
+      const correctIndex = 0;
+      questions.push({
+        id: `val-q-${i}`,
+        conceptTitle: conceptFocus,
+        question: `To complete "${task?.taskTitle || topicTitle}", what demonstrates mastery of ${conceptFocus}?`,
+        options,
+        correctIndex,
+        explanation: `Applying ${conceptFocus} step by step and testing boundary cases confirms readiness to move forward.`,
+      });
+    }
+  }
+
+  return questions;
+}
+
+/**
+ * Evaluates a user's answers to a task validation assessment.
+ * Passing threshold: >= 2 out of 3 (>= 67%).
+ * @param {{ task?: any, topic?: any, questions?: any[], answers?: any[] }} [params]
+ */
+export function evaluateTaskValidationLocally({ task, topic, questions = [], answers = [] } = {}) {
+  const total = questions.length;
+  const passThreshold = Math.max(1, Math.ceil(total * 0.66));
+  const results = questions.map((q, idx) => {
+    const selectedIndex = answers[idx];
+    const isCorrect = selectedIndex === q.correctIndex;
+    return {
+      id: q.id || `q-${idx}`,
+      conceptTitle: q.conceptTitle || topic?.title || task?.topicTitle || "Concept",
+      question: q.question,
+      selectedIndex,
+      correctIndex: q.correctIndex,
+      isCorrect,
+      explanation: q.explanation || "",
+    };
+  });
+
+  const score = results.filter((r) => r.isCorrect).length;
+  const passed = total > 0 && score >= passThreshold;
+  const missedConcepts = Array.from(
+    new Set(results.filter((r) => !r.isCorrect).map((r) => r.conceptTitle))
+  );
+
+  const feedbackSummary = passed
+    ? `Passed AI validation (${score}/${total}). "${task?.taskTitle || topic?.title}" is now marked Completed and your daily syllabus progress has been updated.`
+    : `Not passed yet (${score}/${total}; need at least ${passThreshold}/${total}). Review ${
+        missedConcepts.length ? missedConcepts.join(", ") : "the Study Guide concepts"
+      } and retry validation.`;
+
+  return {
+    passed,
+    score,
+    total,
+    passThreshold,
+    missedConcepts,
+    feedbackSummary,
+    results,
+  };
 }

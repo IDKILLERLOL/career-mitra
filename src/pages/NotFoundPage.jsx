@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import BrandLogo from "../components/BrandLogo";
 
 export default function NotFoundPage() {
   const { user, theme, setTheme } = useAuth();
@@ -21,10 +22,7 @@ export default function NotFoundPage() {
       <header className="cm-surface border-b cm-border">
         <div className="max-w-[1200px] mx-auto px-lg md:px-2xl h-16 flex items-center justify-between gap-lg">
           <Link to="/" className="cm-logo-link flex items-center shrink-0" aria-label="CareerMitra home">
-            <span className="inline-flex items-center gap-0">
-              <img src="/plain logo no bg.png" alt="" className="h-10 w-auto object-contain" />
-              <img src="/plain text no bg.png" alt="CareerMitra" className="h-24 -ml-11 w-auto object-contain" />
-            </span>
+            <BrandLogo size="md" />
           </Link>
 
           <div className="flex items-center gap-sm shrink-0">

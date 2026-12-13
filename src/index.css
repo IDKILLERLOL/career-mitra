@@ -675,6 +675,15 @@ textarea:focus-visible {
 }
 .cm-logo-link::after { display: none !important; }
 
+.cm-brand-logo-img {
+  display: block;
+  transition: filter 150ms ease-out;
+}
+
+[data-theme="dark"] .cm-brand-logo-img {
+  filter: brightness(1.4) contrast(1.06) saturate(1.12) drop-shadow(0 1px 4px rgba(129, 140, 248, 0.2));
+}
+
 .cm-outline-hover {
   position: relative;
   overflow: hidden;
