@@ -11,7 +11,14 @@ function needsLearning(path, goal) {
 export default function GoalRoadmap({ roadmap, goal, onSelectPath, onStepValidated }) {
   const [validating, setValidating] = useState({});
   const [validations, setValidations] = useState({});
+  const [localSelectedPathId, setLocalSelectedPathId] = useState(goal?.selectedPathId || "");
   if (!roadmap?.paths?.length) return null;
+
+  const activePathId = goal?.selectedPathId || localSelectedPathId;
+  const selectedPath =
+    roadmap.paths.length === 1
+      ? roadmap.paths[0]
+      : roadmap.paths.find((p) => p.id === activePathId) || null;
 
   const validateStep = async (path, step, stepKey) => {
     setValidating((current) => ({ ...current, [stepKey]: true }));
@@ -50,29 +57,59 @@ export default function GoalRoadmap({ roadmap, goal, onSelectPath, onStepValidat
         <strong className="cm-text">{roadmap.start?.title || "Start here"}</strong>
         <span className="cm-muted">{roadmap.start?.description}</span>
       </div>
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-md mt-md">
-        {roadmap.paths.map((path) => (
-          <article key={path.id} className={`cm-roadmap-path cm-surface border cm-border p-md ${goal?.selectedPathId === path.id ? "ring-2 ring-[var(--primary)]" : ""}`}>
-            <div className="flex items-center justify-between gap-sm">
-              <div>
-                <h5 className="font-label text-label-lg font-semibold cm-text">{path.title}</h5>
-                <p className="font-label text-label-sm cm-muted mt-xs">
-                  {needsLearning(path, goal) ? "Includes learning topics" : "No syllabus topics needed"}
-                </p>
+      <div className="grid grid-cols-1 gap-md mt-md">
+        {!selectedPath ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-md">
+            {roadmap.paths.map((path) => (
+              <article key={path.id} className="cm-roadmap-path cm-surface border cm-border p-md flex flex-col justify-between gap-sm">
+                <div>
+                  <div className="flex items-center justify-between gap-sm">
+                    <h5 className="font-label text-label-lg font-semibold cm-text">{path.title}</h5>
+                    <span className="cm-pill text-label-sm">{difficultyLabel[path.difficulty] || path.difficulty}</span>
+                  </div>
+                  <p className="font-label text-label-sm cm-muted mt-xs">
+                    {needsLearning(path, goal) ? "Includes learning topics" : "No syllabus topics needed"}
+                  </p>
+                  <p className="font-body text-body-md cm-muted mt-xs">{path.summary}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLocalSelectedPathId(path.id);
+                    onSelectPath?.(path);
+                  }}
+                  className="cm-btn cm-btn-primary mt-sm w-full"
+                >
+                  Choose this path to build roadmap
+                </button>
+              </article>
+            ))}
+          </div>
+        ) : (
+          [selectedPath].map((path) => (
+            <article key={path.id} className="cm-roadmap-path cm-surface border cm-border p-md ring-2 ring-[var(--primary)]">
+              <div className="flex flex-wrap items-center justify-between gap-sm">
+                <div>
+                  <h5 className="font-label text-label-lg font-semibold cm-text">{path.title}</h5>
+                  <p className="font-label text-label-sm cm-muted mt-xs">
+                    {needsLearning(path, goal) ? "Includes learning topics" : "No syllabus topics needed"}
+                  </p>
+                </div>
+                <div className="flex items-center gap-sm">
+                  <span className="cm-pill text-label-sm">{difficultyLabel[path.difficulty] || path.difficulty}</span>
+                  {roadmap.paths.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={() => setLocalSelectedPathId("")}
+                      className="font-label text-label-sm cm-ink hover:underline"
+                    >
+                      Change route
+                    </button>
+                  )}
+                </div>
               </div>
-              <span className="cm-pill text-label-sm">{difficultyLabel[path.difficulty] || path.difficulty}</span>
-            </div>
-            <p className="font-body text-body-md cm-muted mt-xs">{path.summary}</p>
-            {onSelectPath && (
-              <button
-                type="button"
-                onClick={() => onSelectPath(path)}
-                className={`cm-btn ${goal?.selectedPathId === path.id ? "cm-btn-primary" : "cm-btn-secondary"} mt-md w-full`}
-              >
-                {goal?.selectedPathId === path.id ? "Selected path" : "Choose this path"}
-              </button>
-            )}
-            <ol className="flex flex-col gap-sm mt-md">
+              <p className="font-body text-body-md cm-muted mt-xs">{path.summary}</p>
+              <ol className="flex flex-col gap-sm mt-md">
               {path.steps?.map((step, index) => (
                 <li key={step.id || index} className="flex items-start gap-sm">
                   <span className="cm-roadmap-step-number">{index + 1}</span>
@@ -80,7 +117,10 @@ export default function GoalRoadmap({ roadmap, goal, onSelectPath, onStepValidat
                     <p className="font-label text-label-md cm-text">{step.title}</p>
                     <p className="font-body text-body-md cm-muted">{step.description}</p>
                     <p className="font-label text-label-sm cm-ink">{difficultyLabel[step.difficulty] || step.difficulty} · {step.estimatedDays} days{step.requiresLearning ? " · syllabus" : ""}</p>
-                    {step.successCheck && <p className="font-body text-body-sm cm-muted mt-xs"><strong className="cm-text">Done when:</strong> {step.successCheck}</p>}
+                    <p className="font-body text-body-sm cm-muted mt-xs">
+                      <strong className="cm-text">To validate this step:</strong>{" "}
+                      {step.successCheck || (step.requiresLearning ? "Complete the linked course or pass a quiz on this topic." : "Complete the action above and submit your evidence.")}
+                    </p>
                     {step.resources?.length > 0 && (
                       <div className="flex flex-wrap gap-sm mt-xs">
                         {step.resources.map((resource) => resource.url ? (
@@ -119,7 +159,8 @@ export default function GoalRoadmap({ roadmap, goal, onSelectPath, onStepValidat
               ))}
             </ol>
           </article>
-        ))}
+        ))
+        )}
       </div>
       <div className="cm-roadmap-node cm-roadmap-end mt-md">
         <strong className="cm-text">{roadmap.end?.title || "Verified outcome"}</strong>

@@ -249,6 +249,7 @@ export default function GoalsPage() {
   const [saving, setSaving] = useState(false);
   const [completingGoal, setCompletingGoal] = useState(null);
   const [progressDrafts, setProgressDrafts] = useState({});
+  const [expandedGoalIds, setExpandedGoalIds] = useState({});
   const [opportunities, setOpportunities] = useState([]);
 
   useEffect(() => {
@@ -701,28 +702,41 @@ export default function GoalsPage() {
               const linkTo = g.linkTo || fallbackPlan?.linkTo || "/app/learn";
               const linkLabel = g.linkLabel || fallbackPlan?.linkLabel || "Open Learn";
 
+              const isExpanded = Boolean(expandedGoalIds[g.id]);
+
               return (
-                <article key={g.id} className="cm-card cm-shadow-1 p-2xl flex flex-col gap-lg">
-                  <div className="flex flex-wrap items-start justify-between gap-md">
+                <article key={g.id} className="cm-card cm-shadow-1 p-xl flex flex-col gap-md">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setExpandedGoalIds((prev) => ({ ...prev, [g.id]: !prev[g.id] }))
+                    }
+                    aria-expanded={isExpanded}
+                    className="w-full text-left flex flex-wrap items-start justify-between gap-md cursor-pointer"
+                  >
                     <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-xs mb-sm">
+                      <div className="flex flex-wrap items-center gap-xs mb-xs">
                         <span className="cm-pill font-label text-label-sm">{g.category}</span>
                         <span className="cm-pill font-label text-label-sm">
                           {g.skillLevel || "Beginner"}
                         </span>
+                        {g.deadline && (
+                          <span className="font-body text-label-sm cm-muted">
+                            Target: {g.deadline}
+                          </span>
+                        )}
                       </div>
                       <h3 className="font-headline text-headline-md font-bold cm-text">{g.title}</h3>
-                      {overview && (
-                        <p className="font-body text-body-md cm-muted mt-xs">{overview}</p>
-                      )}
-                      {g.deadline && (
-                        <p className="font-body text-label-sm cm-muted mt-xs">Target: {g.deadline}</p>
-                      )}
                     </div>
-                    <span className="font-mono text-headline-sm font-bold cm-ink cm-num">
-                      {g.progress || 0}%
-                    </span>
-                  </div>
+                    <div className="flex items-center gap-sm shrink-0">
+                      <span className="font-mono text-headline-sm font-bold cm-ink cm-num">
+                        {g.progress || 0}%
+                      </span>
+                      <span className="material-symbols-outlined cm-muted" aria-hidden="true">
+                        {isExpanded ? "expand_less" : "expand_more"}
+                      </span>
+                    </div>
+                  </button>
 
                   <div className="w-full h-2.5 rounded-full cm-surface-2 overflow-hidden">
                     <div
@@ -730,6 +744,12 @@ export default function GoalsPage() {
                       style={{ width: `${g.progress || 0}%` }}
                     />
                   </div>
+
+                  {isExpanded && (
+                    <>
+                      {overview && (
+                        <p className="font-body text-body-md cm-muted">{overview}</p>
+                      )}
 
                   {/* Prerequisites & Why They Matter */}
                   {prerequisites.length > 0 && (
@@ -944,46 +964,16 @@ export default function GoalsPage() {
 
                   <div className="mt-auto pt-md border-t cm-border flex flex-wrap items-center justify-between gap-sm">
                     <div className="flex flex-wrap items-center gap-sm">
-                      <div className="flex min-w-[220px] flex-col gap-xs">
-                        <label
-                          className="font-label text-label-sm cm-muted"
-                          htmlFor={`goal-progress-${g.id}`}
-                        >
-                          Progress: {progressDrafts[g.id] ?? g.progress ?? 0}%
-                        </label>
-                        <input
-                          id={`goal-progress-${g.id}`}
-                          type="range"
-                          min="0"
-                          max="99"
-                          step="1"
-                          value={progressDrafts[g.id] ?? g.progress ?? 0}
-                          onChange={(event) =>
-                            setProgressDrafts((prev) => ({
-                              ...prev,
-                              [g.id]: Number(event.target.value),
-                            }))
-                          }
-                        />
-                        <div className="flex flex-wrap gap-sm">
-                          <button
-                            type="button"
-                            onClick={() =>
-                              handleSetProgress(g, progressDrafts[g.id] ?? g.progress ?? 0)
-                            }
-                            className="cm-btn cm-btn-primary !min-h-[40px] !py-xs !px-md font-label text-label-md"
-                          >
-                            Save progress
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setCompletingGoal({ ...g, progress: 99 })}
-                            className="cm-btn cm-btn-secondary !min-h-[40px] !py-xs !px-md font-label text-label-md"
-                          >
-                            Submit completion proof
-                          </button>
-                        </div>
-                      </div>
+                      <p className="font-body text-body-sm cm-muted">
+                        Progress ({g.progress || 0}%) is monitored by AI as you validate steps.
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => setCompletingGoal({ ...g, progress: 99 })}
+                        className="cm-btn cm-btn-secondary !min-h-[40px] !py-xs !px-md font-label text-label-md"
+                      >
+                        Submit completion proof
+                      </button>
                       <Link to={linkTo} className="font-label text-label-md cm-ink hover:underline px-sm">
                         {linkLabel}
                       </Link>
@@ -996,6 +986,8 @@ export default function GoalsPage() {
                       Remove
                     </button>
                   </div>
+                    </>
+                  )}
                 </article>
               );
             })}
