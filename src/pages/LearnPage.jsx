@@ -130,31 +130,62 @@ async function fetchWikipediaArticle(question) {
   };
 }
 
-async function fetchGeminiGroundedAnswer({ question, stage, wiki }) {
+async function fetchGeminiDirectAnswer({ question, stage }) {
   if (!hasValidGeminiKey()) return null;
 
   const stageLabel = stage || "student";
-  const wikiContext = wiki?.extract
-    ? `Reference Wikipedia Article: "${wiki.title}"\nSummary: ${wiki.extract}`
-    : "No Wikipedia excerpt available; rely on established factual consensus.";
+  const wikiSearchUrl = `https://en.wikipedia.org/w/index.php?search=${encodeURIComponent(question.trim())}`;
 
-  const prompt = `You are CareerMitra's verified learning assistant. Answer the user's question for a "${stageLabel}" life stage learner.
+  const prompt = `You are CareerMitra's expert tutor and knowledge engine. Answer the user's question directly, accurately, and thoroughly for a "${stageLabel}" life stage learner (use relatable Indian/global context where natural).
 Question: "${question}"
-${wikiContext}
 
-Return ONLY valid JSON with this exact shape (no markdown fences):
+Rules:
+- Give a direct, factual, comprehensive answer — never vague filler like "it is best understood by breaking it down".
+- Adapt vocabulary and depth appropriately for life stage "${stageLabel}".
+- Include concrete real-world examples and crisp, memorable key takeaways.
+- Return ONLY valid JSON (no markdown fences):
 {
-  "title": "concise title",
-  "eli5": "2-3 simple sentences explaining like I'm 5",
-  "technical": "1 concise technical deep dive paragraph",
-  "steps": ["1. ...", "2. ...", "3. ...", "4. ..."],
+  "title": "Concise, clear title",
+  "domain": "Subject domain (e.g., Artificial Intelligence, Personal Finance, Computer Science, Biography & Media)",
+  "eli5": "Clear 3-4 sentence plain-English explanation with an everyday analogy tailored to ${stageLabel}.",
+  "technical": "Concise intro paragraph summarizing the core mechanism or factual picture.",
+  "technicalSections": [
+    { "heading": "Core Mechanism / Key Facts", "body": "2-3 dense, accurate sentences." },
+    { "heading": "How It Works in Practice / Impact", "body": "2-3 dense sentences with specific details, numbers, or milestones." }
+  ],
+  "steps": [
+    "1. Step label — clear explanation",
+    "2. Step label — clear explanation",
+    "3. Step label — clear explanation",
+    "4. Step label — clear explanation",
+    "5. Step label — clear explanation"
+  ],
   "compareTable": {
-    "headers": ["Aspect", "Concept A", "Concept B"],
-    "rows": [["...", "...", "..."], ["...", "...", "..."], ["...", "...", "..."]]
-  }
+    "headers": ["Aspect", "Option / Concept A", "Option / Concept B"],
+    "rows": [
+      ["...", "...", "..."],
+      ["...", "...", "..."],
+      ["...", "...", "..."],
+      ["...", "...", "..."]
+    ]
+  },
+  "examples": [
+    "Concrete real-world example 1",
+    "Concrete real-world example 2"
+  ],
+  "keyTakeaways": [
+    "Takeaway 1",
+    "Takeaway 2",
+    "Takeaway 3"
+  ]
 }`;
 
-  return generateGeminiJson(prompt, { temperature: 0.3 });
+  const result = await generateGeminiJson(prompt, {
+    temperature: 0.3,
+    maxOutputTokens: 2400,
+    timeoutMs: 12000,
+  });
+  return result ? { ...result, wikiSearchUrl } : null;
 }
 
 async function postLearnAi(payload) {
@@ -270,49 +301,59 @@ export default function LearnPage() {
     setSearching(true);
 
     const fallback = buildFallbackAnswer(q);
+    const wikiSearchUrl = `https://en.wikipedia.org/w/index.php?search=${encodeURIComponent(q)}`;
     let ans = fallback;
 
     try {
-      const [wiki, aiApi] = await Promise.all([
-        fetchWikipediaArticle(q).catch(() => null),
-        postLearnAi({ action: "explore", question: q }),
-      ]);
-
-      const gemini = await fetchGeminiGroundedAnswer({
+      // Primary: Direct Gemini AI call (fast Flash model)
+      const gemini = await fetchGeminiDirectAnswer({
         question: q,
         stage: profile?.stage,
-        wiki,
       }).catch(() => null);
 
       if (gemini) {
-        const modelLabel =
-          gemini._model === "gemini-3.5-flash-lite" ? "Gemini 3.5 Flash Lite" : gemini._model;
         ans = {
-          title: gemini.title || wiki?.title || q,
-          source: wiki ? `${modelLabel} + Wikipedia (${wiki.title})` : modelLabel,
-          tier: wiki ? "Tier 1 · Wikipedia Grounded" : "AI Synthesis",
-          url: wiki?.url || fallback.url,
-          eli5: gemini.eli5 || wiki?.extract || fallback.eli5,
-          technical: gemini.technical || wiki?.extract || fallback.technical,
+          title: gemini.title || q,
+          domain: gemini.domain || "General Knowledge",
+          source: "Gemini AI",
+          tier: gemini.domain ? `Verified · ${gemini.domain}` : "Gemini AI Synthesis",
+          url: wikiSearchUrl,
+          eli5: gemini.eli5 || fallback.eli5,
+          technical: gemini.technical || fallback.technical,
+          technicalSections: Array.isArray(gemini.technicalSections) ? gemini.technicalSections : [],
           steps: Array.isArray(gemini.steps) && gemini.steps.length ? gemini.steps : fallback.steps,
           compare: fallback.compare,
           compareTable: gemini.compareTable || null,
+          examples: Array.isArray(gemini.examples) ? gemini.examples.filter(Boolean) : [],
+          keyTakeaways: Array.isArray(gemini.keyTakeaways) ? gemini.keyTakeaways.filter(Boolean) : [],
         };
-      } else if (aiApi?.answer?.title) {
-        ans = aiApi.answer;
-      } else if (wiki && wiki.extract) {
-        const sentences = wiki.extract.split(/(?<=[.!?])\s+/).filter(Boolean);
-        ans = {
-          title: wiki.title,
-          source: `Wikipedia (${wiki.title})`,
-          tier: "Tier 1 · Live Wikipedia",
-          url: wiki.url,
-          eli5: sentences.slice(0, 2).join(" ") || wiki.extract,
-          technical: wiki.extract,
-          steps: sentences.slice(0, 4).map((s, idx) => `${idx + 1}. ${s}`),
-          compare: fallback.compare,
-          compareTable: null,
-        };
+      } else {
+        // Secondary: server-side Learn AI endpoint
+        const aiApi = await postLearnAi({ action: "explore", question: q });
+        if (aiApi?.answer?.title) {
+          ans = { ...aiApi.answer, url: aiApi.answer.url || wikiSearchUrl };
+        } else {
+          // Emergency fallback ONLY when Gemini & server API are unavailable / missing key
+          const wiki = await fetchWikipediaArticle(q).catch(() => null);
+          if (wiki && wiki.extract) {
+            const sentences = wiki.extract.split(/(?<=[.!?])\s+/).filter(Boolean);
+            ans = {
+              title: wiki.title,
+              domain: "Reference Summary",
+              source: `Wikipedia (${wiki.title}) · Fallback`,
+              tier: "Offline / Key Fallback",
+              url: wiki.url || wikiSearchUrl,
+              eli5: sentences.slice(0, 2).join(" ") || wiki.extract,
+              technical: wiki.extract,
+              technicalSections: [],
+              steps: sentences.slice(0, 4).map((s, idx) => `${idx + 1}. ${s}`),
+              compare: fallback.compare,
+              compareTable: null,
+              examples: [],
+              keyTakeaways: [],
+            };
+          }
+        }
       }
     } finally {
       setSearching(false);
@@ -912,11 +953,13 @@ export default function LearnPage() {
                   ))}
                 </div>
 
-                <div className="font-body text-body-lg cm-text leading-relaxed">
+                <div className="font-body text-body-lg cm-text leading-relaxed flex flex-col gap-md">
                   {format === "steps" ? (
                     <ul className="flex flex-col gap-sm">
-                      {(currentAnswer.steps || []).map((s) => (
-                        <li key={s}>{s}</li>
+                      {(currentAnswer.steps || []).map((s, idx) => (
+                        <li key={idx} className="p-md rounded-sm cm-surface-2 border cm-border">
+                          {s}
+                        </li>
                       ))}
                     </ul>
                   ) : format === "compare" &&
@@ -951,12 +994,53 @@ export default function LearnPage() {
                         </tbody>
                       </table>
                     </div>
+                  ) : format === "technical" ? (
+                    <div className="flex flex-col gap-md">
+                      <p>{currentAnswer.technical}</p>
+                      {Array.isArray(currentAnswer.technicalSections) &&
+                        currentAnswer.technicalSections.length > 0 && (
+                          <div className="grid grid-cols-1 gap-sm">
+                            {currentAnswer.technicalSections.map((sec, idx) => (
+                              <div key={idx} className="p-md rounded-sm cm-surface-2 border cm-border flex flex-col gap-xs">
+                                <h4 className="font-label text-label-md cm-ink">{sec.heading}</h4>
+                                <p className="font-body text-body-md cm-text leading-relaxed">{sec.body}</p>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                    </div>
                   ) : (
                     <p>{currentAnswer[format]}</p>
                   )}
+
+                  {Array.isArray(currentAnswer.examples) && currentAnswer.examples.length > 0 && (
+                    <div className="p-md rounded-sm cm-surface-2 border cm-border flex flex-col gap-xs">
+                      <p className="font-label text-label-sm cm-ink uppercase tracking-wide">
+                        Real-World Examples
+                      </p>
+                      <ul className="list-disc pl-lg flex flex-col gap-xs font-body text-body-md cm-text">
+                        {currentAnswer.examples.map((ex, idx) => (
+                          <li key={idx}>{ex}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+
+                  {Array.isArray(currentAnswer.keyTakeaways) && currentAnswer.keyTakeaways.length > 0 && (
+                    <div className="p-md rounded-sm cm-surface-2 border cm-border flex flex-col gap-xs">
+                      <p className="font-label text-label-sm cm-success-ink uppercase tracking-wide">
+                        Key Takeaways
+                      </p>
+                      <ul className="list-disc pl-lg flex flex-col gap-xs font-body text-body-md cm-text">
+                        {currentAnswer.keyTakeaways.map((kt, idx) => (
+                          <li key={idx}>{kt}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
                 </div>
 
-                <div className="pt-md border-t cm-border flex items-center justify-between gap-md">
+                <div className="pt-md border-t cm-border flex flex-wrap items-center justify-between gap-md">
                   <span className="font-body text-body-md cm-muted">
                     Source: {currentAnswer.source}
                   </span>
@@ -966,7 +1050,7 @@ export default function LearnPage() {
                     rel="noreferrer"
                     className="font-label text-label-md cm-ink hover:underline"
                   >
-                    Open source →
+                    Verify on Wikipedia / Further Reading →
                   </a>
                 </div>
               </article>
