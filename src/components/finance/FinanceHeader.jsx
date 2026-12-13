@@ -20,16 +20,6 @@ export default function FinanceHeader({ onAddTransaction, onImportCsv }) {
       <div className="flex items-center gap-sm">
         <button
           type="button"
-          onClick={onImportCsv}
-          className="inline-flex items-center justify-center gap-sm min-h-5xl px-lg py-md rounded-sm border border-light-border bg-light-surface text-light-text hover:bg-light-surface-2"
-        >
-          <span className="material-symbols-outlined text-headline-md" aria-hidden="true">
-            upload_file
-          </span>
-          <span className="font-label text-label-md">Import CSV</span>
-        </button>
-        <button
-          type="button"
           onClick={onAddTransaction}
           data-component-id="button-primary"
           data-component-type="button"

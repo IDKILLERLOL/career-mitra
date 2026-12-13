@@ -147,16 +147,6 @@ export default function FinancePage() {
       </button>
       <button
         type="button"
-        onClick={() => setIsCsvModalOpen(true)}
-        className="cm-btn cm-btn-secondary !min-h-10 !px-md !py-sm !text-label-md"
-      >
-        <span className="material-symbols-outlined text-headline-md" aria-hidden="true">
-          upload_file
-        </span>
-        <span className="hidden sm:inline">Import CSV</span>
-      </button>
-      <button
-        type="button"
         onClick={() => {
           setEditingTx(null);
           setIsTxModalOpen(true);
