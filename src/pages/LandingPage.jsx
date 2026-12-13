@@ -99,7 +99,7 @@ export default function LandingPage() {
 
               <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-md pt-xs">
                 <Magnetic className="inline-flex w-full sm:w-auto">
-                  <Link to={user ? "/app/dashboard" : "/login"} className="group cm-btn cm-btn-primary w-full sm:w-auto">
+                  <Link to={user ? "/app/dashboard" : "/login"} className="group cm-btn cm-btn-primary w-full sm:w-auto no-underline hover:no-underline">
                     <span>{user ? "Open your dashboard" : "Get started free"}</span>
                     <span
                       className="material-symbols-outlined text-headline-md transition-transform duration-150 group-hover:translate-x-1"
@@ -383,7 +383,7 @@ export default function LandingPage() {
               everything you do is kept safely in your account.
             </p>
             <Magnetic className="inline-flex w-full sm:w-auto">
-              <Link to={user ? "/app/dashboard" : "/login"} className="group cm-btn cm-btn-primary w-full sm:w-auto">
+              <Link to={user ? "/app/dashboard" : "/login"} className="group cm-btn cm-btn-primary w-full sm:w-auto no-underline hover:no-underline">
                 <span>{user ? "Go to your dashboard" : "Continue with Google"}</span>
                 <span
                   className="material-symbols-outlined text-headline-md transition-transform duration-150 group-hover:translate-x-1"
