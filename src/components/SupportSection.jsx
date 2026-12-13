@@ -230,10 +230,11 @@ export default function SupportSection({ user, profile, showToast, initialCatego
         ...(attachment ? { attachment } : {}),
       });
       if (recipientEmail) {
-        fetch("/api/send-support-email", {
+        fetch("/api/send-verification-email", {
           method: "POST",
           headers: { "Content-Type": "application/json", ...(await apiAuthHeaders()) },
           body: JSON.stringify({
+            kind: "support",
             to: recipientEmail,
             type: "created",
             ticketSubject: cleanSubject,
