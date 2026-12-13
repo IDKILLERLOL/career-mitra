@@ -20,6 +20,7 @@ import AppShell from "../components/AppShell";
 import GoalCompletionModal from "../components/GoalCompletionModal";
 import GoalRoadmap, { GoalRecommendations } from "../components/GoalRoadmap";
 import { monitorGoalProgress } from "../services/goals/goalMonitor";
+import { validateGoalStep } from "../services/goals/goalStepValidation";
 
 const CATEGORIES = ["All", "Learning", "Career", "Financial", "Health", "Personal"];
 const SKILL_LEVELS = ["Beginner", "Intermediate", "Advanced"];
@@ -458,6 +459,23 @@ export default function GoalsPage() {
 
   const handleToggleTask = async (goal, milestoneId, taskId) => {
     if (!user || !Array.isArray(goal.milestones)) return;
+    const targetMilestone = goal.milestones.find((m) => m.id === milestoneId);
+    const targetTask = targetMilestone?.tasks?.find((t) => t.id === taskId);
+    if (!targetTask) return;
+
+    if (!targetTask.done) {
+      const validation = await validateGoalStep({
+        goalTitle: goal.title,
+        goalCategory: goal.category,
+        pathTitle: targetMilestone.title,
+        step: { title: targetTask.title, description: targetTask.exercise || targetMilestone.whyThisOrder || "" },
+      });
+      if (validation?.verdict === "incorrect") {
+        showToast(validation.correction || validation.rationale || "Step could not be validated.", "error");
+        return;
+      }
+    }
+
     let xpDelta = 0;
     const nextMilestones = goal.milestones.map((m) => {
       if (m.id !== milestoneId) return m;
