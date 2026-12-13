@@ -185,7 +185,7 @@ export default function AppShell({ active, headerTitle, headerSubtitle, headerRi
                 whileTap={{ scale: 0.92 }}
                 onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
                 aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
-                className="cm-theme-toggle !h-[44px] !min-h-[44px] !w-[44px] flex items-center justify-center cm-surface border cm-border cm-text hover:[background-color:var(--surface-2)] overflow-hidden"
+                className="cm-theme-toggle !h-[44px] !min-h-[44px] !w-[44px] !p-0 rounded-full flex items-center justify-center cm-surface border cm-border cm-text hover:[background-color:var(--surface-2)] overflow-hidden shrink-0"
               >
                 <motion.span
                   key={theme}
@@ -200,26 +200,9 @@ export default function AppShell({ active, headerTitle, headerSubtitle, headerRi
                 <span className="sr-only">{theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}</span>
               </motion.button>
               {headerRight && (
-                <>
-                  <div className="cm-desktop-header-actions hidden lg:flex items-center gap-sm">
-                    {headerRight}
-                  </div>
-                  <div className="cm-mobile-more-wrap lg:hidden">
-                    <button
-                      type="button"
-                      aria-label={moreOpen ? "Close more actions" : "Show more actions"}
-                      aria-expanded={moreOpen}
-                      onClick={() => setMoreOpen((open) => !open)}
-                      className="cm-mobile-more-toggle cm-btn cm-btn-secondary !min-h-[44px] !px-md !py-sm"
-                    >
-                      <span className="material-symbols-outlined text-headline-md" aria-hidden="true">
-                        {moreOpen ? "close" : "more_horiz"}
-                      </span>
-                      <span className="font-label text-label-md">More</span>
-                    </button>
-                    {moreOpen && <div className="cm-mobile-more-menu">{headerRight}</div>}
-                  </div>
-                </>
+                <div className="cm-desktop-header-actions hidden lg:flex items-center gap-sm">
+                  {headerRight}
+                </div>
               )}
             </div>
           </div>
