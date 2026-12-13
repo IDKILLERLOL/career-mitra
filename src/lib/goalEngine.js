@@ -352,6 +352,85 @@ function buildFinancialRoadmap(title, skillLevel) {
 }
 
 function buildCareerRoadmap(title, skillLevel, existingSkills) {
+  const lower = title.toLowerCase();
+  if (/\b(engineer|engineering|b\.?tech|btech|diploma)\b/.test(lower)) {
+    return {
+      overview: `Full qualification roadmap for "${title}": choose your entry route (JEE Main / State CET → 4-year B.Tech, or Polytechnic Diploma → Lateral Entry B.Tech), complete core coursework & internships, and graduate as a qualified engineer.`,
+      prerequisitesIntro: "Becoming a qualified engineer requires completing an accredited engineering degree (B.Tech/B.E.) or Polytechnic Diploma.",
+      prerequisites: [
+        { concept: "Class 10/12 Physics, Chemistry & Mathematics (PCM)", whyNeeded: "Mandatory academic foundation for JEE Main, State CETs, and B.Tech admissions.", alreadyCovered: skillLevel !== "Beginner", resourceTitle: "NCERT PCM Textbooks", resourceUrl: "https://ncert.nic.in/textbook.php" },
+      ],
+      milestones: [
+        {
+          id: "eng-p1",
+          phase: "Phase 1 · Entry Route & Entrance Prep",
+          title: "Qualify for Engineering Admission (JEE / State CET or Diploma)",
+          whyThisOrder: "You must clear an entrance exam or secure diploma admission before starting your engineering degree.",
+          tasks: [
+            { id: "eng-t1", title: "Master Class 11–12 PCM & solve 10 years of JEE / State CET PYQs", exercise: "Complete timed mock tests for JEE Main or your state CET (MHT-CET, KCET, WBJEE), or apply for AICTE Polytechnic Diploma.", resourceTitle: "NTA Abhyas / JEE Main", resourceUrl: "https://jeemain.nta.nic.in/" },
+            { id: "eng-t2", title: "Complete JoSAA / State CET / Polytechnic Counselling", exercise: "Submit ranks, lock college & branch preferences, and confirm your seat.", resourceTitle: "JoSAA Counselling", resourceUrl: "https://josaa.nic.in/" },
+          ],
+          measurableOutcome: "Confirmed admission in B.Tech/B.E. or Polytechnic Diploma.",
+          done: false,
+        },
+        {
+          id: "eng-p2",
+          phase: "Phase 2 · Degree Coursework & Internships",
+          title: "Complete Core Engineering Degree & Practical Projects",
+          whyThisOrder: "Accredited degree coursework + real projects + internships make you employable upon graduation.",
+          tasks: [
+            { id: "eng-t3", title: "Clear all semester exams & core branch labs (maintain 7.5+ CGPA)", exercise: "Complete core engineering subjects, labs, and minor/major capstone projects.", resourceTitle: "NPTEL Engineering Courses", resourceUrl: "https://nptel.ac.in/" },
+            { id: "eng-t4", title: "Complete at least 1 industry internship & build 2 portfolio projects", exercise: "Apply to engineering internships on CareerMitra Opportunities and document your work.", resourceTitle: "CareerMitra Opportunities", resourceUrl: "/opportunities" },
+          ],
+          measurableOutcome: "B.Tech/B.E. degree completed with internship experience.",
+          done: false,
+        },
+      ],
+      tip: "If you prefer a hands-on route without JEE/CET pressure, a 3-year Polytechnic Diploma lets you enter directly into 2nd-year B.Tech via Lateral Entry.",
+      recommendedResources: ["NCERT PCM", "NPTEL", "JoSAA / State CET Portal"],
+      linkTo: "/app/learn",
+      linkLabel: "Open Learn",
+    };
+  }
+
+  if (/\b(doctor|mbbs|medical|physician|surgeon)\b/.test(lower)) {
+    return {
+      overview: `Full medical qualification roadmap for "${title}": qualify NEET-UG, complete the 5.5-year MBBS degree (including 1-year compulsory internship), and obtain Medical Council registration.`,
+      prerequisitesIntro: "Practicing as a doctor in India requires an accredited MBBS degree and registration with the National/State Medical Council.",
+      prerequisites: [
+        { concept: "Class 11–12 Physics, Chemistry & Biology (PCB)", whyNeeded: "Mandatory eligibility and syllabus for NEET-UG.", alreadyCovered: skillLevel !== "Beginner", resourceTitle: "NCERT PCB Textbooks", resourceUrl: "https://ncert.nic.in/textbook.php" },
+      ],
+      milestones: [
+        {
+          id: "med-p1",
+          phase: "Phase 1 · NEET-UG Qualification",
+          title: "Clear NEET-UG & Secure MBBS Seat",
+          whyThisOrder: "NEET-UG is the mandatory single-window entrance exam for all MBBS seats in India.",
+          tasks: [
+            { id: "med-t1", title: "Master NCERT Biology, Chemistry & Physics and solve NEET PYQs", exercise: "Score consistently above the qualifying cutoff in full-length 720-mark mock tests.", resourceTitle: "NTA NEET Portal", resourceUrl: "https://neet.nta.nic.in/" },
+          ],
+          measurableOutcome: "MBBS seat allotted via MCC / State counselling.",
+          done: false,
+        },
+        {
+          id: "med-p2",
+          phase: "Phase 2 · MBBS Degree & Registration",
+          title: "Complete 4.5-year MBBS + 1-year Internship & Register",
+          whyThisOrder: "Clinical rotations, internship, and council registration are legally required to practice.",
+          tasks: [
+            { id: "med-t2", title: "Pass all MBBS professional exams & complete 1-year rotating internship", exercise: "Complete pre-clinical, para-clinical, and clinical postings.", resourceTitle: "NMC Guidelines", resourceUrl: "https://www.nmc.org.in/" },
+          ],
+          measurableOutcome: "Permanent Medical Council registration obtained.",
+          done: false,
+        },
+      ],
+      tip: "Focus 85% of your NEET-UG Biology and Chemistry prep strictly on NCERT line-by-line.",
+      recommendedResources: ["NCERT PCB", "NTA NEET", "National Medical Commission (NMC)"],
+      linkTo: "/app/learn",
+      linkLabel: "Open Learn",
+    };
+  }
+
   const q = encodeURIComponent(title);
   return {
     overview: `Targeted ${skillLevel.toLowerCase()} career roadmap for "${title}" covering skill-gap closure, proof-of-work portfolio, and targeted outreach.`,
