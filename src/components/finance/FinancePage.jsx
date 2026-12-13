@@ -84,11 +84,41 @@ export default function FinancePage() {
   const [isCsvModalOpen, setIsCsvModalOpen] = useState(false);
 
   const currentMonthKey = new Date().toISOString().slice(0, 7);
+  const [selectedMonth, setSelectedMonth] = useState(() => {
+    const hasCurrent =
+      transactions.some((t) => (t.date || "").slice(0, 7) === currentMonthKey) ||
+      salaries.some((s) => (s.date || "").slice(0, 7) === currentMonthKey);
+    return hasCurrent || (transactions.length === 0 && salaries.length === 0)
+      ? currentMonthKey
+      : "all";
+  });
 
-  const monthlySummary = useMemo(
-    () => calculateMonthlySummary(transactions, currentMonthKey),
-    [transactions, currentMonthKey]
-  );
+  const availableMonths = useMemo(() => {
+    const months = new Set([currentMonthKey]);
+    for (const t of transactions) {
+      const m = (t.date || "").slice(0, 7);
+      if (/^\d{4}-\d{2}$/.test(m)) months.add(m);
+    }
+    for (const s of salaries) {
+      const m = (s.date || "").slice(0, 7);
+      if (/^\d{4}-\d{2}$/.test(m)) months.add(m);
+    }
+    return Array.from(months).sort().reverse();
+  }, [transactions, salaries, currentMonthKey]);
+
+  const activeMonthKey = selectedMonth === "all" ? "" : selectedMonth;
+
+  const monthlySummary = useMemo(() => {
+    const base = calculateMonthlySummary(transactions, activeMonthKey);
+    const salaryIncome = salaries.reduce((sum, s) => {
+      if (activeMonthKey && (s.date || "").slice(0, 7) !== activeMonthKey) return sum;
+      return sum + (Number(s.amount) || 0);
+    }, 0);
+    const income = base.income + salaryIncome;
+    const savings = income - base.expense;
+    const savingsRate = income > 0 ? Math.round((savings / income) * 100) : 0;
+    return { ...base, income, savings, savingsRate };
+  }, [transactions, salaries, activeMonthKey]);
 
   const totalBudgetLimit = useMemo(
     () => budgets.reduce((sum, b) => sum + (Number(b.limit) || 0), 0),
@@ -169,12 +199,13 @@ export default function FinancePage() {
       headerRight={headerActions}
     >
       <div className="flex flex-col gap-2xl">
-          {/* Sub-navigation Tabs */}
-          <div
-            role="tablist"
-            aria-label="Finance sections"
-            className="cm-finance-tabs flex items-center gap-sm border-b cm-border overflow-x-auto"
-          >
+          {/* Sub-navigation Tabs + Month Filter */}
+          <div className="flex flex-wrap items-center justify-between gap-md border-b cm-border">
+            <div
+              role="tablist"
+              aria-label="Finance sections"
+              className="cm-finance-tabs flex items-center gap-sm overflow-x-auto"
+            >
             {TABS.map((tab) => {
               const selected = activeTab === tab;
               return (
@@ -194,6 +225,23 @@ export default function FinancePage() {
                 </button>
               );
             })}
+            </div>
+            <label className="flex items-center gap-xs pb-sm font-label text-label-sm cm-muted">
+              <span>Period:</span>
+              <select
+                aria-label="Filter finance summary by month"
+                value={selectedMonth}
+                onChange={(e) => setSelectedMonth(e.target.value)}
+                className="cm-surface border cm-border rounded-md px-sm py-xs font-label text-label-sm cm-text"
+              >
+                <option value="all">All time</option>
+                {availableMonths.map((m) => (
+                  <option key={m} value={m}>
+                    {m === currentMonthKey ? `${m} (This month)` : m}
+                  </option>
+                ))}
+              </select>
+            </label>
           </div>
 
           {activeTab === "Overview" && (
