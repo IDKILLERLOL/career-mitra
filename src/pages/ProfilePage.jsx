@@ -103,6 +103,10 @@ export default function ProfilePage({ view = "profile" }) {
       showToast("Please add your name first.", "error");
       return;
     }
+    if (name.toLowerCase().includes("admin")) {
+      showToast("Name cannot contain 'admin'.", "error");
+      return;
+    }
 
     setSaving(true);
     try {
@@ -499,6 +503,48 @@ export default function ProfilePage({ view = "profile" }) {
             /* ── Edit Mode (P-02) ── */
             <div className="max-w-[760px]">
               <form onSubmit={handleSave} className="flex flex-col gap-2xl" noValidate>
+                <section className="cm-card cm-shadow-1 p-xl flex flex-wrap items-center gap-md">
+                  <div className="flex flex-col gap-xs">
+                    <label htmlFor="prof-avatar-upload" className="font-label text-label-md cm-text">
+                      Profile Picture (max 200 KB)
+                    </label>
+                    <input
+                      id="prof-avatar-upload"
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        if (!file) return;
+                        if (file.size > 200 * 1024) {
+                          showToast("Profile picture must be under 200 KB.", "error");
+                          e.target.value = "";
+                          return;
+                        }
+                        const reader = new FileReader();
+                        reader.onload = () => {
+                          const img = new Image();
+                          img.onload = () => {
+                            const canvas = document.createElement("canvas");
+                            canvas.width = 64;
+                            canvas.height = 64;
+                            const ctx = canvas.getContext("2d");
+                            ctx?.drawImage(img, 0, 0, 64, 64);
+                            const dataUrl = canvas.toDataURL("image/jpeg", 0.7);
+                            if (dataUrl.length <= 2000) {
+                              setDraft((prev) => ({ ...prev, photoURL: dataUrl }));
+                              showToast("Profile picture ready. Click Save changes.");
+                            } else {
+                              showToast("Image too large after compression. Try a smaller picture.", "error");
+                            }
+                          };
+                          img.src = String(reader.result || "");
+                        };
+                        reader.readAsDataURL(file);
+                      }}
+                      className="font-body text-body-sm cm-muted"
+                    />
+                  </div>
+                </section>
                 <section className="cm-card cm-shadow-1 p-2xl flex flex-col gap-xl">
                   <div>
                     <h2 className="font-headline text-headline-md font-bold cm-text">About you</h2>

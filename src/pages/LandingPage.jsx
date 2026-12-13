@@ -4,7 +4,7 @@ import { useAuth } from "../context/AuthContext";
 import { Magnetic } from "../components/Magnetic";
 
 export default function LandingPage() {
-  const { user, theme, setTheme } = useAuth();
+  const { user, profile, theme, setTheme } = useAuth();
   const [activeNav, setActiveNav] = useState(null);
 
   const scrollTo = (id) => (e) => {
@@ -24,25 +24,6 @@ export default function LandingPage() {
             </span>
           </Link>
 
-          <nav aria-label="Main" className="hidden md:flex items-center gap-3xl">
-            <a
-              href="#stages"
-              onClick={scrollTo("stages")}
-              data-active={activeNav === "stages"}
-              className="cm-nav-link font-label text-label-lg font-medium cm-muted py-xs"
-            >
-              Life stages
-            </a>
-            <a
-              href="#how"
-              onClick={scrollTo("how")}
-              data-active={activeNav === "how"}
-              className="cm-nav-link font-label text-label-lg font-medium cm-muted py-xs"
-            >
-              How it works
-            </a>
-          </nav>
-
           <div className="flex items-center gap-sm shrink-0">
             <button
               type="button"
@@ -54,15 +35,48 @@ export default function LandingPage() {
                 {theme === "dark" ? "light_mode" : "dark_mode"}
               </span>
             </button>
-            <Link
-              to={user ? "/app/profile" : "/login"}
-              className="cm-outline-hover hidden sm:inline-flex cm-btn cm-btn-ghost"
-            >
-              {user ? "Profile" : "Sign in"}
-            </Link>
-            <Link to={user ? "/app/dashboard" : "/login"} className="cm-btn cm-btn-primary">
-              {user ? "Open app" : "Get started"}
-            </Link>
+            {user ? (
+              <Link
+                to="/app/dashboard"
+                className="flex items-center gap-sm px-md py-xs rounded-md cm-surface border cm-border hover:[border-color:var(--primary)] transition-colors"
+              >
+                {profile?.photoURL || user.photoURL ? (
+                  <img
+                    src={profile?.photoURL || user.photoURL}
+                    alt=""
+                    className="w-8 h-8 rounded-full object-cover shrink-0"
+                  />
+                ) : (
+                  <span className="w-8 h-8 rounded-full cm-primary-soft cm-on-primary-soft flex items-center justify-center font-label text-label-sm font-bold shrink-0">
+                    {(profile?.displayName || user.displayName || user.email || "U")
+                      .split(/\s+/)
+                      .slice(0, 2)
+                      .map((w) => w[0]?.toUpperCase() || "")
+                      .join("")}
+                  </span>
+                )}
+                <div className="flex flex-col leading-tight">
+                  <span className="font-label text-label-md font-semibold cm-text">
+                    {profile?.displayName || user.displayName || user.email?.split("@")[0] || "Member"}
+                  </span>
+                  <span className="font-mono text-label-xs cm-muted">
+                    {Number(profile?.xp) || 0} XP
+                  </span>
+                </div>
+              </Link>
+            ) : (
+              <>
+                <Link
+                  to="/login"
+                  className="cm-outline-hover hidden sm:inline-flex cm-btn cm-btn-ghost"
+                >
+                  Sign in
+                </Link>
+                <Link to="/login" className="cm-btn cm-btn-primary">
+                  Get started
+                </Link>
+              </>
+            )}
           </div>
         </div>
       </header>
@@ -388,6 +402,11 @@ export default function LandingPage() {
                 <li>
                   <Link to={user ? "/app/dashboard" : "/login"} className="cm-nav-link font-label text-label-md cm-muted hover:[color:var(--text)]">
                     {user ? "Dashboard" : "Sign in"}
+                  </Link>
+                </li>
+                <li>
+                  <Link to={user ? "/app/profile" : "/login"} className="cm-nav-link font-label text-label-md cm-muted hover:[color:var(--text)]">
+                    Support
                   </Link>
                 </li>
               </ul>
