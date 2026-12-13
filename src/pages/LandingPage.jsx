@@ -137,7 +137,7 @@ export default function LandingPage() {
                 name: "Student",
                 tagline: "School & College",
                 icon: "school",
-                image: "/Student.png",
+                image: "/students.png",
                 varName: "--stage-student",
                 borderCls: "cm-stage-border-student",
                 blurb: "Stay on top of board exams, entrance tests, and stream choices.",
@@ -169,7 +169,7 @@ export default function LandingPage() {
                 name: "Adult",
                 tagline: "Long-Term Growth",
                 icon: "account_balance",
-                image: "/adult.png",
+                image: "/adults.png",
                 varName: "--stage-adult",
                 borderCls: "cm-stage-border-adult",
                 blurb: "Plan career pivots, family goals, and long-term financial security.",
@@ -189,16 +189,16 @@ export default function LandingPage() {
                 key={s.name}
                 onMouseEnter={() => setHoveredStage(s.name)}
                 onMouseLeave={() => setHoveredStage((prev) => (prev === s.name ? null : prev))}
-                className={`cm-card cm-shadow-1 p-xl flex flex-col justify-between gap-md border-t-[3px] transition-all duration-200 ${s.borderCls} ${
+                className={`relative cm-card cm-shadow-1 p-xl flex flex-col justify-between gap-md border-t-[3px] transition-all duration-200 ${s.borderCls} ${
                   s.featured ? "ring-2 ring-[color:var(--primary)]" : ""
                 }`}
               >
+                {isExpanded && (
+                  <div className="mb-sm w-full h-36 rounded-sm overflow-hidden border cm-border cm-surface-2 shadow-md">
+                    <img src={s.image} alt={s.name} className="w-full h-full object-cover" />
+                  </div>
+                )}
                 <div className="flex flex-col gap-md">
-                  {isExpanded && (
-                    <div className="w-full h-36 rounded-sm overflow-hidden border cm-border cm-surface-2">
-                      <img src={s.image} alt={s.name} className="w-full h-full object-cover" />
-                    </div>
-                  )}
                   <div className="flex items-center justify-between gap-sm">
                     <div className="w-10 h-10 rounded-sm cm-surface-2 border cm-border flex items-center justify-center">
                       <span
