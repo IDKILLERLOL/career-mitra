@@ -107,20 +107,19 @@ export function fallbackRoadmap(title, category = "General") {
 }
 
 export async function generateGoalRoadmap({ title, category, deadline, stage }) {
-  const fallback = fallbackRoadmap(title, category);
   try {
     const currentUser = auth.currentUser;
-    if (!currentUser) return fallback;
+    if (!currentUser) return null;
     const token = await currentUser.getIdToken();
     const response = await fetch("/api/goal-ai?action=roadmap", {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
       body: JSON.stringify({ title, category, deadline, stage }),
     });
-    if (!response.ok) return fallback;
+    if (!response.ok) return null;
     const data = await response.json();
-    return data.roadmap || fallback;
+    return data.roadmap || null;
   } catch {
-    return fallback;
+    return null;
   }
 }

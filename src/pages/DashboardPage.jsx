@@ -95,13 +95,17 @@ export default function DashboardPage() {
     }
     setSavingGoal(true);
     try {
+      const roadmap = await generateGoalRoadmap({ title, category: goalCategory, deadline: goalDeadline, stage: profile?.stage });
+      if (!roadmap) {
+        throw new Error("The grounded roadmap API is unavailable. Configure server authentication and try again.");
+      }
       const newGoal = {
         title,
         category: goalCategory,
         deadline: goalDeadline || "",
         progress: 0,
         createdAt: new Date().toISOString(),
-        roadmap: await generateGoalRoadmap({ title, category: goalCategory, deadline: goalDeadline, stage: profile?.stage }),
+        roadmap,
       };
       const ref = await addDoc(collection(db, "users", user.uid, "goals"), newGoal);
       const nextGoals = [{ id: ref.id, ...newGoal }, ...goals];

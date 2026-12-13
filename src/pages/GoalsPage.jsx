@@ -355,12 +355,10 @@ export default function GoalsPage() {
         stage: profile?.stage || "student",
         existingSkills: profile?.skills || [],
       });
-      const plan = roadmapToPlan(dualRoadmap, category) || buildLocalGoalRoadmap({
-        title: t,
-        category,
-        skillLevel,
-        existingSkills: profile?.skills || [],
-      });
+      if (!dualRoadmap) {
+        throw new Error("The grounded roadmap API is unavailable. Configure server authentication and try again.");
+      }
+      const plan = roadmapToPlan(dualRoadmap, category);
 
       const item = {
         title: t,
@@ -414,7 +412,7 @@ export default function GoalsPage() {
       showToast("Goal created with personalised prerequisites & milestones!");
     } catch (err) {
       console.error(err);
-      showToast("Could not create goal.", "error");
+      showToast(err?.message || "Could not create goal.", "error");
     } finally {
       setSaving(false);
     }
