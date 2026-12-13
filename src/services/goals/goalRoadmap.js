@@ -5,6 +5,28 @@ export function fallbackRoadmap(title, category = "General") {
   const lower = goal.toLowerCase();
   const learningGoal = category === "Learning";
 
+  if (/\b(doctor|mbbs|medical|neet|physician|surgeon)\b/.test(lower)) {
+    return {
+      start: { title: "Start here", description: `Begin the mandatory medical qualification path for ${goal}.` },
+      end: { title: `${goal} qualified`, description: `Complete MBBS, internship, and medical registration.` },
+      paths: [
+        {
+          id: "med-mbbs",
+          title: "NEET-UG -> MBBS Degree -> Internship & Registration",
+          summary: "The mandatory medical route: clear NEET-UG, complete the 5.5-year MBBS degree (including 1-year internship), and register.",
+          focus: "Official medical degree & licensing pathway.",
+          requiresLearning: true,
+          difficulty: "hard",
+          steps: [
+            { id: "neet-prep", title: "Clear NEET-UG (Physics, Chemistry, Biology)", description: "Master NCERT Class 11–12 PCB and qualify in NEET-UG.", difficulty: "hard", estimatedDays: 90, requiresLearning: true, isCritical: true, successCheck: "Qualify NEET-UG cutoff for MBBS admission." },
+            { id: "mbbs-degree", title: "Complete 4.5-year MBBS Degree + 1-year Internship", description: "Finish pre-clinical, para-clinical, clinical rotations, and compulsory rotating medical internship.", difficulty: "hard", estimatedDays: 180, requiresLearning: true, isCritical: true, successCheck: "Pass all MBBS professional exams and complete internship." },
+            { id: "med-reg", title: "Obtain State/National Medical Council Registration", description: "Register as a licensed medical practitioner (MBBS).", difficulty: "medium", estimatedDays: 14, requiresLearning: false, isCritical: true, successCheck: "Receive permanent medical registration number." },
+          ],
+        },
+      ],
+    };
+  }
+
   if (/\b(engineer|engineering|b\.?tech|jee|cet|diploma)\b/.test(lower)) {
     return {
       start: { title: "Start here", description: `Choose your entry route into engineering based on your current class/qualification.` },

@@ -127,7 +127,14 @@ export default function GoalRoadmap({ roadmap, goal, onSelectPath, onStepValidat
                 <li key={step.id || index} className="flex items-start gap-sm">
                   <span className="cm-roadmap-step-number">{index + 1}</span>
                   <div className="min-w-0 flex-1">
-                    <p className="font-label text-label-md cm-text">{step.title}</p>
+                    <div className="flex flex-wrap items-center gap-xs">
+                      <p className="font-label text-label-md cm-text">{step.title}</p>
+                      {step.isCritical && (
+                        <span className="cm-pill font-label text-label-xs cm-primary-soft cm-on-primary-soft border-[color:var(--primary)]">
+                          Required Milestone
+                        </span>
+                      )}
+                    </div>
                     <p className="font-body text-body-md cm-muted">{step.description}</p>
                     <p className="font-label text-label-sm cm-ink">{difficultyLabel[step.difficulty] || step.difficulty} · {step.estimatedDays} days{step.requiresLearning ? " · syllabus" : ""}</p>
                     <p className="font-body text-body-sm cm-muted mt-xs">
