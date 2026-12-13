@@ -11,6 +11,7 @@ import {
   orderBy,
 } from "firebase/firestore";
 import { db } from "../lib/firebase";
+import { generateGeminiJson } from "../lib/gemini";
 import { apiAuthHeaders } from "../lib/apiAuth";
 import { useAuth } from "../context/AuthContext";
 import { generateGoalRoadmap as buildLocalGoalRoadmap } from "../lib/goalEngine";
@@ -24,17 +25,103 @@ import { monitorGoalProgress } from "../services/goals/goalMonitor";
 const CATEGORIES = ["All", "Learning", "Career", "Financial", "Health", "Personal"];
 const SKILL_LEVELS = ["Beginner", "Intermediate", "Advanced"];
 
+function computeTimelineText(deadline) {
+  if (!deadline) return "No fixed deadline specified (plan across realistic weekly phases).";
+  const target = new Date(deadline);
+  if (Number.isNaN(target.getTime())) return `Target deadline: ${deadline}.`;
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  target.setHours(0, 0, 0, 0);
+  const diffDays = Math.max(1, Math.round((target.getTime() - today.getTime()) / 86400000));
+  const diffWeeks = Math.max(1, Math.round(diffDays / 7));
+  return `${diffDays} days (~${diffWeeks} weeks) remaining until ${deadline}.`;
+}
+
+async function requestClientGeminiRoadmap({ title, category, skillLevel, currentContext, deadline, stage, existingSkills }) {
+  const timeline = computeTimelineText(deadline);
+  const skillsText = Array.isArray(existingSkills) && existingSkills.length ? existingSkills.join(", ") : "None listed";
+  const contextText = currentContext?.trim() ? currentContext.trim() : "None specified";
+
+  const prompt = `You are CareerMitra's expert Indian mentor and strategist. Design a deeply specialized, concrete, non-generic roadmap for this EXACT goal:
+- Goal Name: "${title}"
+- Category: "${category}"
+- Life Stage: "${stage || "student"}"
+- Skill Level: "${skillLevel || "Beginner"}"
+- Existing Skills: ${skillsText}
+- User Context: ${contextText}
+- Timeline: ${timeline}
+
+STRICT RULES:
+- NEVER write generic boilerplate such as "Research the topic", "Make a study schedule", "Practice consistently", "Review and improve", or "Follow the plan".
+- Name EXACT subjects, exam patterns, formulas, financial instruments, tools, platforms, or monthly Rupee calculations specific to "${title}".
+- Calculate numbers precisely where applicable (e.g., for savings goals, compute exact monthly SIP/RD amounts; for exam goals like GATE/NEET/JEE/UPSC, name exact high-weightage subjects, PYQ targets, and mock test cadence).
+- Ensure all milestones fit realistically within the exact timeline (${timeline}).
+
+Return ONLY valid JSON matching this exact structure (no markdown fences):
+{
+  "prepOverview": "Sharp 3-4 sentence strategy mentioning exact exam patterns, skills, financial instruments, or milestones specific to this goal and timeline.",
+  "prerequisitesIntro": "1-2 sentences explaining why the foundational concepts below come first.",
+  "prerequisites": [
+    {
+      "concept": "Specific foundational concept",
+      "whyNeeded": "Concrete reason it matters for this goal",
+      "alreadyCovered": false,
+      "resourceTitle": "Specific free resource name",
+      "resourceUrl": "https://..."
+    }
+  ],
+  "milestones": [
+    {
+      "phase": "Phase 1 (exact weeks/dates within timeline)",
+      "title": "Concrete phase title",
+      "whyThisOrder": "Why this comes at this point in the timeline",
+      "measurableOutcome": "Exact measurable exit criterion (score, amount, deliverable)",
+      "tasks": [
+        {
+          "title": "Hyper-specific actionable task naming exact topic/tool/number",
+          "exercise": "Concrete practice drill or action",
+          "resourceTitle": "Exact resource name",
+          "resourceUrl": "https://..."
+        }
+      ]
+    }
+  ],
+  "weeklySteps": [
+    "5-6 hyper-specific actionable checklist tasks with exact topics, tools, platforms, or Rupee/problem targets"
+  ],
+  "cheaperFasterHack": "Specific high-leverage shortcut naming exact free Indian/global resources (e.g., NPTEL, GeeksforGeeks, GATE Overflow, Zerodha Varsity, RBI/SEBI portals, govt schemes).",
+  "recommendedResources": [
+    "Specific book, course, website, or tool 1",
+    "Specific book, course, website, or tool 2",
+    "Specific book, course, website, or tool 3"
+  ]
+}`;
+
+  return generateGeminiJson(prompt, { temperature: 0.35 });
+}
+
 async function requestGoalRoadmap(payload) {
+  const clientResult = await requestClientGeminiRoadmap(payload);
+  if (clientResult) return clientResult;
+
   try {
     const res = await fetch("/api/goal-roadmap", {
       method: "POST",
       headers: { "Content-Type": "application/json", ...(await apiAuthHeaders()) },
       body: JSON.stringify(payload),
     });
-    if (!res.ok) return null;
+    if (!res.ok) {
+      if (import.meta.env.DEV) {
+        console.warn(`[Goals] /api/goal-roadmap returned ${res.status}; falling back.`);
+      }
+      return null;
+    }
     const data = await res.json();
     return data?.roadmap || null;
-  } catch {
+  } catch (err) {
+    if (import.meta.env.DEV) {
+      console.warn("[Goals] /api/goal-roadmap request failed:", err);
+    }
     return null;
   }
 }
@@ -73,13 +160,27 @@ function normalizeRoadmapResponse(aiRoadmap, category) {
     })),
   }));
 
+  const overviewText = String(aiRoadmap.prepOverview || aiRoadmap.overview || "");
+  const tipText = String(aiRoadmap.cheaperFasterHack || aiRoadmap.tip || "");
+  const weeklySteps = Array.isArray(aiRoadmap.weeklySteps)
+    ? aiRoadmap.weeklySteps.map((s) => String(s)).filter(Boolean)
+    : milestones.flatMap((m) => m.tasks.map((t) => `${m.phase}: ${t.title}`));
+  const recommendedResources = Array.isArray(aiRoadmap.recommendedResources)
+    ? aiRoadmap.recommendedResources.map((r) => String(r)).filter(Boolean).slice(0, 4)
+    : [];
+
   return {
-    overview: String(aiRoadmap.overview || ""),
+    overview: overviewText,
+    prepOverview: overviewText,
     prerequisitesIntro: String(aiRoadmap.prerequisitesIntro || ""),
     prerequisites: Array.isArray(aiRoadmap.prerequisites) ? aiRoadmap.prerequisites : [],
     milestones,
-    steps: milestones.flatMap((m) => m.tasks.map((t) => `${m.phase}: ${t.title}`)),
-    tip: String(aiRoadmap.tip || ""),
+    steps: weeklySteps,
+    weeklySteps,
+    tip: tipText,
+    cheaperFasterHack: tipText,
+    recommendedResources,
+    aiModel: aiRoadmap._model || "server-api",
     linkTo,
     linkLabel,
   };
@@ -160,8 +261,13 @@ export default function GoalsPage() {
         fetchDualRouteRoadmap({ title: t, category, deadline, stage: profile?.stage }).catch(() => null),
       ]);
 
+      const normalizedAi = normalizeRoadmapResponse(aiRaw, category);
+      if (!normalizedAi && import.meta.env.DEV) {
+        console.warn("[Goals] Both Gemini client & /api/goal-roadmap returned null; using local fallback.");
+      }
+
       const plan =
-        normalizeRoadmapResponse(aiRaw, category) ||
+        normalizedAi ||
         buildLocalGoalRoadmap({
           title: t,
           category,
@@ -177,11 +283,16 @@ export default function GoalsPage() {
         deadline: deadline || "",
         progress: 0,
         overview: plan.overview,
+        prepOverview: plan.prepOverview || plan.overview,
         prerequisitesIntro: plan.prerequisitesIntro,
         prerequisites: plan.prerequisites,
         milestones: plan.milestones,
         steps: plan.steps,
+        weeklySteps: plan.weeklySteps || plan.steps || [],
         tip: plan.tip,
+        cheaperFasterHack: plan.cheaperFasterHack || plan.tip,
+        recommendedResources: plan.recommendedResources || [],
+        aiModel: plan.aiModel || "fallback",
         linkTo: plan.linkTo,
         linkLabel: plan.linkLabel,
         ...(dualRoadmap ? { roadmap: dualRoadmap } : {}),
@@ -191,6 +302,23 @@ export default function GoalsPage() {
       const nextGoals = [{ id: ref.id, ...item }, ...goals];
       setGoals(nextGoals);
       syncGoalsToPeer(nextGoals);
+
+      // Auto-sync Learning goals & milestones to Learn → Syllabus
+      if (category === "Learning") {
+        const syllabusItems = [
+          t,
+          ...(plan.milestones || []).slice(0, 3).map((m) => (typeof m === "string" ? m : m.title)),
+        ].filter(Boolean);
+        for (const topicTitle of syllabusItems) {
+          await addDoc(collection(db, "users", user.uid, "syllabus"), {
+            title: topicTitle,
+            status: "Not Started",
+            minutes: 30,
+            linkedGoalId: ref.id,
+            createdAt: new Date().toISOString(),
+          }).catch(() => {});
+        }
+      }
 
       setTitle("");
       setCurrentContext("");
@@ -671,7 +799,20 @@ export default function GoalsPage() {
 
                   {tip && (
                     <div className="p-md rounded-sm cm-surface-2 border cm-border font-body text-body-md cm-muted">
-                      <strong className="cm-text">Practical tip:</strong> {tip}
+                      <strong className="cm-text">Cheaper / Faster Way:</strong> {tip}
+                    </div>
+                  )}
+
+                  {Array.isArray(g.recommendedResources) && g.recommendedResources.length > 0 && (
+                    <div className="flex flex-col gap-xs">
+                      <p className="font-label text-label-sm cm-text">Recommended Resources</p>
+                      <div className="flex flex-wrap gap-xs">
+                        {g.recommendedResources.map((res, idx) => (
+                          <span key={idx} className="cm-pill font-label text-label-sm cm-text">
+                            {res}
+                          </span>
+                        ))}
+                      </div>
                     </div>
                   )}
 
