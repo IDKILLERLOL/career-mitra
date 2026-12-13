@@ -463,8 +463,8 @@ export default function GoalsPage() {
       if (m.id !== milestoneId) return m;
       const tasks = (m.tasks || []).map((task) => {
         if (task.id !== taskId) return task;
-        if (!task.done) xpDelta = 15;
-        return { ...task, done: !task.done };
+        if (!task.done && !task.xpAwarded) xpDelta = 15;
+        return { ...task, done: !task.done, xpAwarded: Boolean(task.xpAwarded || !task.done) };
       });
       const allDone = tasks.length > 0 && tasks.every((t) => t.done);
       return { ...m, tasks, done: allDone };
