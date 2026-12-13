@@ -743,7 +743,7 @@ export default function DashboardPage() {
                 tier: "Well established",
                 summary:
                   "Check scholarships, internships, and events filtered by your current stage and skills.",
-                to: "/app/world",
+                to: "/opportunities",
               },
               {
                 id: "feed-3",

@@ -183,6 +183,29 @@ export async function extractSyllabusFileText(file) {
     return await file.text();
   }
   const buffer = await file.arrayBuffer();
+  try {
+    const pdfjs = await import("pdfjs-dist");
+    pdfjs.GlobalWorkerOptions.workerSrc = new URL(
+      "pdfjs-dist/build/pdf.worker.min.mjs",
+      import.meta.url,
+    ).toString();
+    const pdf = await pdfjs.getDocument({ data: new Uint8Array(buffer) }).promise;
+    const pages = [];
+    for (let i = 1; i <= pdf.numPages; i++) {
+      const page = await pdf.getPage(i);
+      const content = await page.getTextContent();
+      const text = content.items
+        .map((item) => ("str" in item ? item.str : ""))
+        .join(" ")
+        .replace(/\s+/g, " ")
+        .trim();
+      if (text) pages.push(text);
+    }
+    const fullText = pages.join("\n").trim();
+    if (fullText.length > 0) return fullText;
+  } catch (err) {
+    console.warn("[extractSyllabusFileText] pdfjs-dist failed, falling back:", err);
+  }
   const bytes = new Uint8Array(buffer);
   const rawLatin = new TextDecoder("latin1").decode(bytes);
 
