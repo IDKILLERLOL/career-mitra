@@ -88,9 +88,9 @@ export default function AppShell({ active, headerTitle, headerSubtitle, headerRi
       >
         <div className="cm-sidebar-top flex w-full flex-col gap-2xl min-h-0 flex-1 overflow-y-auto pb-md">
           <Link to="/" className="cm-logo-link flex w-full items-center px-sm">
-            <span className="inline-flex items-center gap-0">
-              <img src="/plain logo no bg.png" alt="" className="h-9 w-auto object-contain" />
-              <img src="/plain text no bg.png" alt="CareerMitra" className="h-24 -ml-11 w-auto object-contain" />
+            <span className="inline-flex items-center gap-2 py-0">
+              <img src="/plain logo no bg.png" alt="" className="h-8 w-auto object-contain" />
+              <img src="/plain text no bg.png" alt="CareerMitra" className="h-12 w-auto object-contain" />
             </span>
           </Link>
 
@@ -238,9 +238,9 @@ export default function AppShell({ active, headerTitle, headerSubtitle, headerRi
               <div>
               <div className="flex items-center justify-between p-lg border-b cm-border">
                 <Link to="/" className="cm-logo-link flex items-center" onClick={() => setMobileNavOpen(false)}>
-                  <span className="inline-flex items-center gap-0">
-              <img src="/plain logo no bg.png" alt="" className="h-9 w-auto object-contain" />
-              <img src="/plain text no bg.png" alt="CareerMitra" className="h-24 -ml-11 w-auto object-contain" />
+                  <span className="inline-flex items-center gap-2 py-0">
+              <img src="/plain logo no bg.png" alt="" className="h-8 w-auto object-contain" />
+              <img src="/plain text no bg.png" alt="CareerMitra" className="h-12 w-auto object-contain" />
             </span>
                 </Link>
                 <button
