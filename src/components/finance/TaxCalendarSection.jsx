@@ -1,17 +1,33 @@
-import React, { useState } from "react";
-import { formatDateLabel } from "../../services/finance/financeConstants";
+import React, { useMemo, useState } from "react";
+import { formatDateLabel, formatINR } from "../../services/finance/financeConstants";
+import { estimateIndianTax } from "../../services/finance/taxService";
 
 export default function TaxCalendarSection({
   fyStartYear,
   onChangeFy,
   reminders,
+  annualIncome = 0,
   onAddReminder,
   onToggleReminder,
   onDeleteReminder,
 }) {
   const [title, setTitle] = useState("");
   const [dueDate, setDueDate] = useState(`${fyStartYear}-07-31`);
-  const [category, setCategory] = useState("ITR Filing");
+  const [category] = useState("ITR Filing");
+  const [regime, setRegime] = useState("new");
+  const [deductions80C, setDeductions80C] = useState("0");
+  const [otherDeductions, setOtherDeductions] = useState("0");
+
+  const taxEstimate = useMemo(
+    () =>
+      estimateIndianTax({
+        annualIncome,
+        regime,
+        deductions80C: Number(deductions80C) || 0,
+        otherDeductions: Number(otherDeductions) || 0,
+      }),
+    [annualIncome, regime, deductions80C, otherDeductions]
+  );
 
   const handleSubmit = (e) => {
     e.preventDefault();
@@ -24,10 +40,78 @@ export default function TaxCalendarSection({
     <div className="flex flex-col gap-2xl">
       <div className="p-lg rounded-md border border-warning bg-light-surface-2">
         <p className="font-body text-body-md text-light-text">
-          <strong>Informational reminders only:</strong> Dates below are configurable by financial
-          year for general awareness and do not constitute personalised tax advice.
+          <strong>Informational reminders only:</strong> Dates and tax estimates below are based on
+          your logged FY {fyStartYear}-{String(fyStartYear + 1).slice(-2)} income for general awareness
+          and do not constitute personalised tax advice.
         </p>
       </div>
+
+      <section className="bg-light-surface border border-light-border rounded-md p-2xl flex flex-col gap-lg shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-md">
+          <div>
+            <h2 className="font-headline text-headline-md text-light-text">
+              FY {fyStartYear}-{String(fyStartYear + 1).slice(-2)} Income Tax Estimate
+            </h2>
+            <p className="font-label text-label-sm text-light-text-muted">
+              Calculated automatically from your logged salaries and income transactions
+            </p>
+          </div>
+          <select
+            value={regime}
+            onChange={(e) => setRegime(e.target.value)}
+            aria-label="Select Tax Regime"
+            className="rounded-sm border border-light-border bg-light-surface px-md py-xs font-label text-label-md"
+          >
+            <option value="new">New Regime (Std. ₹75,000)</option>
+            <option value="old">Old Regime (Std. ₹50,000 + 80C/Other)</option>
+          </select>
+        </div>
+
+        {regime === "old" && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-md">
+            <div className="flex flex-col gap-xs">
+              <label className="font-label text-label-sm text-light-text">80C Deductions (max ₹1,50,000)</label>
+              <input
+                type="number"
+                min="0"
+                max="150000"
+                value={deductions80C}
+                onChange={(e) => setDeductions80C(e.target.value)}
+                className="rounded-sm border border-light-border bg-light-surface px-md py-sm font-mono text-mono-md"
+              />
+            </div>
+            <div className="flex flex-col gap-xs">
+              <label className="font-label text-label-sm text-light-text">Other Eligible Deductions (₹)</label>
+              <input
+                type="number"
+                min="0"
+                value={otherDeductions}
+                onChange={(e) => setOtherDeductions(e.target.value)}
+                className="rounded-sm border border-light-border bg-light-surface px-md py-sm font-mono text-mono-md"
+              />
+            </div>
+          </div>
+        )}
+
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-md">
+          <div className="p-md rounded-sm bg-light-surface-2">
+            <p className="font-label text-label-sm text-light-text-muted">FY Gross Income</p>
+            <p className="font-mono text-headline-sm text-light-text tabular-nums">{formatINR(taxEstimate.gross)}</p>
+          </div>
+          <div className="p-md rounded-sm bg-light-surface-2">
+            <p className="font-label text-label-sm text-light-text-muted">Total Deductions</p>
+            <p className="font-mono text-headline-sm text-success tabular-nums">{formatINR(taxEstimate.totalDeductions)}</p>
+          </div>
+          <div className="p-md rounded-sm bg-light-surface-2">
+            <p className="font-label text-label-sm text-light-text-muted">Taxable Income</p>
+            <p className="font-mono text-headline-sm text-light-text tabular-nums">{formatINR(taxEstimate.taxableIncome)}</p>
+          </div>
+          <div className="p-md rounded-sm bg-light-surface-2">
+            <p className="font-label text-label-sm text-light-text-muted">Est. Tax + 4% Cess</p>
+            <p className="font-mono text-headline-sm text-light-primary tabular-nums">{formatINR(taxEstimate.totalTax)}</p>
+          </div>
+        </div>
+      </section>
 
       <section className="bg-light-surface border border-light-border rounded-md p-2xl flex flex-col gap-lg shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-md">

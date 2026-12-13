@@ -52,6 +52,7 @@ export default function TransactionList({
               <option value="all">All types</option>
               <option value="expense">Expense</option>
               <option value="income">Income</option>
+              <option value="transfer">Transfer</option>
             </select>
             <select
               value={categoryFilter}
@@ -80,6 +81,7 @@ export default function TransactionList({
         <div className="divide-y divide-light-border">
           {filtered.map((tx) => {
             const isIncome = tx.type === "income";
+            const isTransfer = tx.type === "transfer";
             return (
               <div key={tx.id} className="py-md flex items-center justify-between gap-md">
                 <div className="min-w-0">
@@ -87,16 +89,16 @@ export default function TransactionList({
                     {tx.description}
                   </p>
                   <p className="font-label text-label-sm text-light-text-muted">
-                    {tx.category} · {formatDateLabel(tx.date)}
+                    {tx.category} · {isTransfer ? "Transfer (not counted as spending) · " : ""}{formatDateLabel(tx.date)}
                   </p>
                 </div>
                 <div className="flex items-center gap-md shrink-0">
                   <span
                     className={`font-mono text-mono-md tabular-nums ${
-                      isIncome ? "text-success" : "text-light-text"
+                      isIncome ? "text-success" : isTransfer ? "text-light-primary" : "text-light-text"
                     }`}
                   >
-                    {isIncome ? "+" : "-"}
+                    {isIncome ? "+" : isTransfer ? "⇄ " : "-"}
                     {formatINR(tx.amount)}
                   </span>
                   <button

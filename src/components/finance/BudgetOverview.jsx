@@ -33,14 +33,17 @@ export default function BudgetOverview({ budgets, spendingByCategory }) {
                 <div className="w-full h-sm rounded-full bg-light-surface-2 overflow-hidden">
                   <div className={`h-full rounded-full ${barColor}`} style={{ width: `${barWidth}%` }} />
                 </div>
-                {isOver && (
+                {isOver ? (
                   <span className="font-label text-label-sm text-danger">
                     Overspent by {formatINR(spent - limit)}
                   </span>
-                )}
-                {isWarn && (
+                ) : isWarn ? (
                   <span className="font-label text-label-sm text-warning">
-                    Warning: {pct}% of budget used
+                    Warning: {pct}% used · {formatINR(limit - spent)} remaining
+                  </span>
+                ) : (
+                  <span className="font-label text-label-sm text-light-text-muted">
+                    {formatINR(limit - spent)} remaining
                   </span>
                 )}
               </div>

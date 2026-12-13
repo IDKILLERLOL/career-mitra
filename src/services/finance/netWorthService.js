@@ -44,11 +44,43 @@ export function deleteNetWorthEntry(kind, id) {
   return saveNetWorthData(updated);
 }
 
-export function calculateNetWorthTotals(data) {
+export function toggleAssetCashflowSync(id) {
+  const data = getNetWorthData();
+  const updated = {
+    ...data,
+    assets: (data.assets || []).map((a) => ({
+      ...a,
+      autoSyncCashflow: a.id === id ? !a.autoSyncCashflow : false,
+    })),
+  };
+  return saveNetWorthData(updated);
+}
+
+export function adjustSyncedAssetBalance(delta) {
+  if (!Number.isFinite(delta) || delta === 0) return getNetWorthData();
+  const data = getNetWorthData();
+  const assets = data.assets || [];
+  if (!assets.some((a) => a.autoSyncCashflow)) return data;
+  const updated = {
+    ...data,
+    assets: assets.map((a) =>
+      a.autoSyncCashflow ? { ...a, amount: (Number(a.amount) || 0) + delta } : a
+    ),
+  };
+  return saveNetWorthData(updated);
+}
+
+export function calculateNetWorthTotals(data, unpaidBills = []) {
   const totalAssets = (data.assets || []).reduce((sum, a) => sum + (Number(a.amount) || 0), 0);
-  const totalLiabilities = (data.liabilities || []).reduce((sum, l) => sum + (Number(l.amount) || 0), 0);
+  const manualLiabilities = (data.liabilities || []).reduce((sum, l) => sum + (Number(l.amount) || 0), 0);
+  const unpaidBillsTotal = (unpaidBills || [])
+    .filter((b) => !b.paid)
+    .reduce((sum, b) => sum + (Number(b.amount) || 0), 0);
+  const totalLiabilities = manualLiabilities + unpaidBillsTotal;
   return {
     totalAssets,
+    manualLiabilities,
+    unpaidBillsTotal,
     totalLiabilities,
     netWorth: totalAssets - totalLiabilities,
   };

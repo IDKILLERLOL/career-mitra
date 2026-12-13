@@ -55,3 +55,83 @@ export function deleteTaxReminder(fyStartYear, id) {
     list.filter((r) => r.id !== id)
   );
 }
+
+export function getFyAnnualIncome(transactions = [], salaries = [], fyStartYear = 2026) {
+  const startDate = `${fyStartYear}-04-01`;
+  const endDate = `${fyStartYear + 1}-03-31`;
+  const inFy = (dateStr) => Boolean(dateStr && dateStr >= startDate && dateStr <= endDate);
+
+  const txIds = new Set(transactions.map((t) => t.id));
+  const txIncome = transactions.reduce((sum, t) => {
+    if (t.type !== "income" || !inFy(t.date)) return sum;
+    return sum + (Number(t.amount) || 0);
+  }, 0);
+  const unlinkedSalary = salaries.reduce((sum, s) => {
+    if ((s.txId && txIds.has(s.txId)) || !inFy(s.date)) return sum;
+    return sum + (Number(s.amount) || 0);
+  }, 0);
+  return txIncome + unlinkedSalary;
+}
+
+export function estimateIndianTax({
+  annualIncome = 0,
+  regime = "new",
+  deductions80C = 0,
+  otherDeductions = 0,
+}) {
+  const gross = Math.max(0, Number(annualIncome) || 0);
+  const standardDeduction = regime === "new" ? 75000 : 50000;
+  const extraDeductions =
+    regime === "old"
+      ? Math.min(150000, Math.max(0, Number(deductions80C) || 0)) + Math.max(0, Number(otherDeductions) || 0)
+      : 0;
+  const totalDeductions = Math.min(gross, standardDeduction + extraDeductions);
+  const taxableIncome = Math.max(0, gross - totalDeductions);
+
+  let baseTax = 0;
+  if (regime === "new") {
+    const slabs = [
+      [400000, 0],
+      [400000, 0.05],
+      [400000, 0.1],
+      [400000, 0.15],
+      [400000, 0.2],
+      [400000, 0.25],
+      [Infinity, 0.3],
+    ];
+    let rem = taxableIncome;
+    for (const [span, rate] of slabs) {
+      if (rem <= 0) break;
+      const chunk = Math.min(rem, span);
+      baseTax += chunk * rate;
+      rem -= chunk;
+    }
+    if (taxableIncome <= 1200000) baseTax = 0;
+  } else {
+    const slabs = [
+      [250000, 0],
+      [250000, 0.05],
+      [500000, 0.2],
+      [Infinity, 0.3],
+    ];
+    let rem = taxableIncome;
+    for (const [span, rate] of slabs) {
+      if (rem <= 0) break;
+      const chunk = Math.min(rem, span);
+      baseTax += chunk * rate;
+      rem -= chunk;
+    }
+    if (taxableIncome <= 500000) baseTax = 0;
+  }
+
+  const cess = Math.round(baseTax * 0.04);
+  const totalTax = Math.round(baseTax) + cess;
+  return {
+    gross,
+    totalDeductions,
+    taxableIncome,
+    baseTax: Math.round(baseTax),
+    cess,
+    totalTax,
+  };
+}

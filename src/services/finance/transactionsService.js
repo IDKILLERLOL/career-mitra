@@ -130,7 +130,10 @@ export function calculateMonthlySummary(transactions, monthKey) {
   for (const tx of transactions) {
     if (monthKey && getMonthKey(tx.date) !== monthKey) continue;
     const amt = Number(tx.amount) || 0;
-    if (tx.type === "income") {
+    if (tx.type === "transfer") {
+      // Transfers to savings goals or investment accounts move assets without inflating spending.
+      continue;
+    } else if (tx.type === "income") {
       income += amt;
     } else {
       expense += amt;

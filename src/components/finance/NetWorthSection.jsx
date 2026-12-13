@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { ASSET_TYPES, LIABILITY_TYPES } from "../../services/finance/netWorthService";
 import { formatINR } from "../../services/finance/financeConstants";
 
-export default function NetWorthSection({ data, totals, onAdd, onDelete }) {
+export default function NetWorthSection({ data, totals, onAdd, onDelete, onToggleCashflowSync }) {
   const [kind, setKind] = useState("assets");
   const [name, setName] = useState("");
   const [type, setType] = useState("Savings Account");
@@ -115,25 +115,55 @@ export default function NetWorthSection({ data, totals, onAdd, onDelete }) {
           <div>
             <h3 className="font-headline text-headline-sm text-light-text mb-sm">Assets</h3>
             <div className="divide-y divide-light-border">
-              {(data.assets || []).map((a) => (
-                <div key={a.id} className="py-sm flex items-center justify-between">
-                  <div>
-                    <p className="font-body text-body-md text-light-text">{a.name}</p>
-                    <p className="font-label text-label-sm text-light-text-muted">{a.type}</p>
+              {(data.assets || []).map((a) => {
+                const isLiquid = a.type === "Savings Account" || a.type === "Cash";
+                return (
+                  <div key={a.id} className="py-sm flex items-center justify-between gap-sm">
+                    <div>
+                      <p className="font-body text-body-md text-light-text">{a.name}</p>
+                      <p className="font-label text-label-sm text-light-text-muted">
+                        {a.type}
+                        {a.autoSyncCashflow ? " · Synced with transactions" : ""}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-sm">
+                      {isLiquid && onToggleCashflowSync && (
+                        <button
+                          type="button"
+                          onClick={() => onToggleCashflowSync(a.id)}
+                          className={`px-sm py-xs rounded-sm border font-label text-label-sm ${
+                            a.autoSyncCashflow
+                              ? "border-[color:var(--primary)] bg-light-primary-soft text-light-on-primary-soft"
+                              : "border-light-border text-light-text-muted hover:text-light-text"
+                          }`}
+                        >
+                          {a.autoSyncCashflow ? "Synced" : "Sync cashflow"}
+                        </button>
+                      )}
+                      <span className="font-mono text-mono-md text-success tabular-nums">{formatINR(a.amount)}</span>
+                      <button type="button" onClick={() => onDelete("assets", a.id)} className="p-xs text-light-text-muted hover:text-danger" aria-label={`Delete ${a.name}`}>
+                        <span className="material-symbols-outlined text-headline-sm" aria-hidden="true">delete</span>
+                      </button>
+                    </div>
                   </div>
-                  <div className="flex items-center gap-sm">
-                    <span className="font-mono text-mono-md text-success tabular-nums">{formatINR(a.amount)}</span>
-                    <button type="button" onClick={() => onDelete("assets", a.id)} className="p-xs text-light-text-muted hover:text-danger" aria-label={`Delete ${a.name}`}>
-                      <span className="material-symbols-outlined text-headline-sm" aria-hidden="true">delete</span>
-                    </button>
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </div>
           <div>
             <h3 className="font-headline text-headline-sm text-light-text mb-sm">Liabilities</h3>
             <div className="divide-y divide-light-border">
+              {totals.unpaidBillsTotal > 0 && (
+                <div className="py-sm flex items-center justify-between">
+                  <div>
+                    <p className="font-body text-body-md text-light-text">Unpaid &amp; upcoming bills</p>
+                    <p className="font-label text-label-sm text-light-text-muted">Auto-linked from Bills</p>
+                  </div>
+                  <span className="font-mono text-mono-md text-danger tabular-nums">
+                    {formatINR(totals.unpaidBillsTotal)}
+                  </span>
+                </div>
+              )}
               {(data.liabilities || []).map((l) => (
                 <div key={l.id} className="py-sm flex items-center justify-between">
                   <div>

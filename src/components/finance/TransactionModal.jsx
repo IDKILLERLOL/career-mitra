@@ -39,7 +39,7 @@ export default function TransactionModal({ isOpen, initialTransaction, onClose, 
   const handleDescriptionChange = (val) => {
     setDescription(val);
     if (!categoryTouched) {
-      setCategory(autoCategorize(val, type));
+      setCategory(type === "transfer" ? "Investments" : autoCategorize(val, type));
     }
   };
 
@@ -108,13 +108,14 @@ export default function TransactionModal({ isOpen, initialTransaction, onClose, 
                 const nextType = e.target.value;
                 setType(nextType);
                 if (!categoryTouched) {
-                  setCategory(autoCategorize(description, nextType));
+                  setCategory(nextType === "transfer" ? "Investments" : autoCategorize(description, nextType));
                 }
               }}
               className="rounded-sm border border-light-border bg-light-surface text-light-text px-md py-sm font-body text-body-md"
             >
               <option value="expense">Expense</option>
               <option value="income">Income</option>
+              <option value="transfer">Transfer / Savings / Investment</option>
             </select>
           </div>
 

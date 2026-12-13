@@ -39,3 +39,17 @@ export function getBillStatus(bill, todayStr = new Date().toISOString().slice(0,
   if (bill.dueDate < todayStr) return "overdue";
   return "upcoming";
 }
+
+export function advanceBillDueDate(dueDate, frequency) {
+  if (!dueDate || frequency === "one-time") return dueDate;
+  const d = new Date(`${dueDate}T00:00:00`);
+  if (Number.isNaN(d.getTime())) return dueDate;
+  if (frequency === "weekly") d.setDate(d.getDate() + 7);
+  else if (frequency === "monthly") d.setMonth(d.getMonth() + 1);
+  else if (frequency === "quarterly") d.setMonth(d.getMonth() + 3);
+  else if (frequency === "yearly") d.setFullYear(d.getFullYear() + 1);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}

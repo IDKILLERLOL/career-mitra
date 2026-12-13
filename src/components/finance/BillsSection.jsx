@@ -157,6 +157,7 @@ export default function BillsSection({ bills, onAdd, onUpdate, onDelete }) {
                     </div>
                     <p className="font-label text-label-sm text-light-text-muted">
                       {bill.category} · {bill.frequency} · Due {formatDateLabel(bill.dueDate)}
+                      {bill.lastPaidDate ? ` · Last paid ${formatDateLabel(bill.lastPaidDate)}` : ""}
                     </p>
                   </div>
                   <div className="flex items-center gap-md">
@@ -168,7 +169,11 @@ export default function BillsSection({ bills, onAdd, onUpdate, onDelete }) {
                       onClick={() => onUpdate(bill.id, { paid: !bill.paid })}
                       className="px-md py-xs rounded-sm border border-light-border font-label text-label-sm hover:bg-light-surface-2"
                     >
-                      {bill.paid ? "Mark unpaid" : "Mark paid"}
+                      {bill.paid
+                        ? "Mark unpaid"
+                        : bill.frequency === "one-time"
+                        ? "Mark paid"
+                        : "Pay & schedule next"}
                     </button>
                     <button
                       type="button"

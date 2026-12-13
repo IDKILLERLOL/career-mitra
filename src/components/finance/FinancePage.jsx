@@ -23,6 +23,7 @@ import {
 } from "../../services/finance/transactionsService";
 import {
   addBill,
+  advanceBillDueDate,
   deleteBill,
   getBills,
   getBillStatus,
@@ -41,9 +42,11 @@ import {
 } from "../../services/finance/salariesService";
 import {
   addNetWorthEntry,
+  adjustSyncedAssetBalance,
   calculateNetWorthTotals,
   deleteNetWorthEntry,
   getNetWorthData,
+  toggleAssetCashflowSync,
 } from "../../services/finance/netWorthService";
 import {
   addGoal,
@@ -54,10 +57,11 @@ import {
 import {
   addTaxReminder,
   deleteTaxReminder,
+  getFyAnnualIncome,
   getTaxReminders,
   toggleTaxReminder,
 } from "../../services/finance/taxService";
-import { formatDateLabel, formatINR } from "../../services/finance/financeConstants";
+import { formatDateLabel, formatINR, getTodayISO } from "../../services/finance/financeConstants";
 import { downloadFinanceXlsx } from "../../services/finance/exportXlsx";
 
 const TABS = [
@@ -175,8 +179,13 @@ export default function FinancePage() {
     totalBudgetLimit > 0 ? Math.round((monthlySummary.expense / totalBudgetLimit) * 100) : 0;
 
   const netWorthTotals = useMemo(
-    () => calculateNetWorthTotals(netWorthData),
-    [netWorthData]
+    () => calculateNetWorthTotals(netWorthData, bills),
+    [netWorthData, bills]
+  );
+
+  const fyAnnualIncome = useMemo(
+    () => getFyAnnualIncome(transactions, salaries, fyStartYear),
+    [transactions, salaries, fyStartYear]
   );
 
   const goalProgressPct = useMemo(() => {
@@ -190,10 +199,21 @@ export default function FinancePage() {
     [bills]
   );
 
+  const txCashflowDelta = (tx) => {
+    if (!tx || tx.type === "transfer") return 0;
+    const amt = Number(tx.amount) || 0;
+    return tx.type === "income" ? amt : -amt;
+  };
+
   const handleSaveTx = (txData) => {
     if (txData.id) {
+      const oldTx = transactions.find((t) => t.id === txData.id);
       const updatedTxs = updateTransaction(txData.id, txData);
       setTransactions(updatedTxs);
+      const balanceDiff = txCashflowDelta(txData) - txCashflowDelta(oldTx);
+      if (balanceDiff !== 0) {
+        setNetWorthData(adjustSyncedAssetBalance(balanceDiff));
+      }
       const linkedSalary = salaries.find((s) => s.txId === txData.id);
       if (linkedSalary) {
         if (txData.type === "income" && txData.category === "Salary") {
@@ -222,6 +242,10 @@ export default function FinancePage() {
     } else {
       const updatedTxs = addTransaction(txData);
       setTransactions(updatedTxs);
+      const delta = txCashflowDelta(txData);
+      if (delta !== 0) {
+        setNetWorthData(adjustSyncedAssetBalance(delta));
+      }
       const createdTx = updatedTxs[0];
       if (createdTx && txData.type === "income" && txData.category === "Salary") {
         setSalaries(
@@ -239,7 +263,12 @@ export default function FinancePage() {
   };
 
   const handleDeleteTx = (id) => {
+    const oldTx = transactions.find((t) => t.id === id);
     setTransactions(deleteTransaction(id));
+    const delta = -txCashflowDelta(oldTx);
+    if (delta !== 0) {
+      setNetWorthData(adjustSyncedAssetBalance(delta));
+    }
     const linkedSalary = salaries.find((s) => s.txId === id);
     if (linkedSalary) {
       setSalaries(deleteSalary(linkedSalary.id));
@@ -247,14 +276,16 @@ export default function FinancePage() {
   };
 
   const handleAddSalary = (salaryData) => {
+    const amt = Number(salaryData.amount);
     const updatedTxs = addTransaction({
       type: "income",
       category: "Salary",
-      amount: Number(salaryData.amount),
+      amount: amt,
       date: salaryData.date,
       description: salaryData.description,
     });
     setTransactions(updatedTxs);
+    setNetWorthData(adjustSyncedAssetBalance(amt));
     const createdTx = updatedTxs[0];
     setSalaries(addSalary({ ...salaryData, txId: createdTx?.id }));
   };
@@ -263,12 +294,99 @@ export default function FinancePage() {
     const target = salaries.find((s) => s.id === id);
     setSalaries(deleteSalary(id));
     if (target?.txId) {
+      const oldTx = transactions.find((t) => t.id === target.txId);
       setTransactions(deleteTransaction(target.txId));
+      const delta = -txCashflowDelta(oldTx);
+      if (delta !== 0) {
+        setNetWorthData(adjustSyncedAssetBalance(delta));
+      }
+    }
+  };
+
+  const handleUpdateBill = (id, updates) => {
+    const existing = bills.find((b) => b.id === id);
+    if (!existing) return;
+
+    if (updates.paid === true && !existing.paid) {
+      const today = getTodayISO();
+      const billAmount = Number(existing.amount) || 0;
+      const updatedTxs = addTransaction({
+        type: "expense",
+        category: existing.category || "Utilities",
+        amount: billAmount,
+        date: today,
+        description: `${existing.name} (Bill payment)`,
+        billId: existing.id,
+      });
+      setTransactions(updatedTxs);
+      setNetWorthData(adjustSyncedAssetBalance(-billAmount));
+      const createdTx = updatedTxs[0];
+
+      if (existing.frequency && existing.frequency !== "one-time") {
+        setBills(
+          updateBill(id, {
+            paid: false,
+            dueDate: advanceBillDueDate(existing.dueDate, existing.frequency),
+            lastPaidDate: today,
+          })
+        );
+      } else {
+        setBills(
+          updateBill(id, {
+            paid: true,
+            lastPaidDate: today,
+            lastPaidTxId: createdTx?.id || null,
+          })
+        );
+      }
+      return;
+    }
+
+    if (updates.paid === false && existing.paid) {
+      if (existing.lastPaidTxId) {
+        const oldTx = transactions.find((t) => t.id === existing.lastPaidTxId);
+        setTransactions(deleteTransaction(existing.lastPaidTxId));
+        const delta = -txCashflowDelta(oldTx);
+        if (delta !== 0) {
+          setNetWorthData(adjustSyncedAssetBalance(delta));
+        }
+      }
+      setBills(updateBill(id, { paid: false, lastPaidTxId: null }));
+      return;
+    }
+
+    setBills(updateBill(id, updates));
+  };
+
+  const handleAllocateGoal = (id, updates) => {
+    const existing = goals.find((g) => g.id === id);
+    setGoals(updateGoal(id, updates));
+    if (existing && updates.currentAmount != null) {
+      const delta = Number(updates.currentAmount) - (Number(existing.currentAmount) || 0);
+      if (delta > 0) {
+        setTransactions(
+          addTransaction({
+            type: "transfer",
+            category: "Investments",
+            amount: delta,
+            date: getTodayISO(),
+            description: `Savings allocation: ${existing.name}`,
+          })
+        );
+      }
     }
   };
 
   const handleImportCsv = (items) => {
-    setTransactions(importTransactionsBulk(items));
+    const beforeIds = new Set(transactions.map((t) => t.id));
+    const updatedTxs = importTransactionsBulk(items);
+    setTransactions(updatedTxs);
+    const addedDelta = updatedTxs
+      .filter((t) => !beforeIds.has(t.id))
+      .reduce((sum, t) => sum + txCashflowDelta(t), 0);
+    if (addedDelta !== 0) {
+      setNetWorthData(adjustSyncedAssetBalance(addedDelta));
+    }
   };
 
   const handleChangeFy = (year) => {
@@ -278,6 +396,14 @@ export default function FinancePage() {
 
   const headerActions = (
     <div className="flex items-center gap-sm">
+      <button
+        type="button"
+        onClick={() => setIsCsvModalOpen(true)}
+        className="cm-btn cm-btn-secondary !min-h-10 !px-md !py-sm !text-label-md"
+      >
+        <span className="material-symbols-outlined text-headline-md" aria-hidden="true">upload_file</span>
+        <span className="hidden sm:inline">Import CSV</span>
+      </button>
       <button
         type="button"
         onClick={() => downloadFinanceXlsx(transactions)}
@@ -496,7 +622,7 @@ export default function FinancePage() {
             <BillsSection
               bills={bills}
               onAdd={(b) => setBills(addBill(b))}
-              onUpdate={(id, u) => setBills(updateBill(id, u))}
+              onUpdate={handleUpdateBill}
               onDelete={(id) => setBills(deleteBill(id))}
             />
           )}
@@ -511,7 +637,7 @@ export default function FinancePage() {
               monthlySavings={monthlySummary.savings}
               savingsRate={monthlySummary.savingsRate}
               goals={goals}
-              onUpdateGoal={(id, u) => setGoals(updateGoal(id, u))}
+              onUpdateGoal={handleAllocateGoal}
               onGoToGoals={() => setActiveTab("Budgets & Goals")}
               periodLabel={periodLabel}
             />
@@ -529,7 +655,7 @@ export default function FinancePage() {
                 goals={goals}
                 monthlySavingsPace={Math.max(0, monthlySummary.savings)}
                 onAdd={(g) => setGoals(addGoal(g))}
-                onUpdate={(id, u) => setGoals(updateGoal(id, u))}
+                onUpdate={handleAllocateGoal}
                 onDelete={(id) => setGoals(deleteGoal(id))}
               />
             </div>
@@ -542,11 +668,13 @@ export default function FinancePage() {
                 totals={netWorthTotals}
                 onAdd={(kind, entry) => setNetWorthData(addNetWorthEntry(kind, entry))}
                 onDelete={(kind, id) => setNetWorthData(deleteNetWorthEntry(kind, id))}
+                onToggleCashflowSync={(id) => setNetWorthData(toggleAssetCashflowSync(id))}
               />
               <TaxCalendarSection
                 fyStartYear={fyStartYear}
                 onChangeFy={handleChangeFy}
                 reminders={taxReminders}
+                annualIncome={fyAnnualIncome}
                 onAddReminder={(r) => setTaxReminders(addTaxReminder(fyStartYear, r))}
                 onToggleReminder={(id) => setTaxReminders(toggleTaxReminder(fyStartYear, id))}
                 onDeleteReminder={(id) => setTaxReminders(deleteTaxReminder(fyStartYear, id))}

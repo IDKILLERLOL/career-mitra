@@ -90,14 +90,17 @@ export default function BudgetsSection({ budgets, spendingByCategory, onUpsert, 
                   <div className="w-full h-sm rounded-full bg-light-surface-2 overflow-hidden">
                     <div className={`h-full rounded-full ${barColor}`} style={{ width: `${Math.min(100, pct)}%` }} />
                   </div>
-                  {isOver && (
+                  {isOver ? (
                     <span className="font-label text-label-sm text-danger">
                       Overspent by {formatINR(spent - b.limit)}
                     </span>
-                  )}
-                  {isWarn && (
+                  ) : isWarn ? (
                     <span className="font-label text-label-sm text-warning">
-                      Approaching limit ({pct}% used)
+                      Approaching limit ({pct}% used · {formatINR(b.limit - spent)} remaining)
+                    </span>
+                  ) : (
+                    <span className="font-label text-label-sm text-light-text-muted">
+                      {formatINR(b.limit - spent)} remaining
                     </span>
                   )}
                 </div>
