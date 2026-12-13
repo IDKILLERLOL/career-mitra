@@ -259,6 +259,8 @@ export default function LearnPage() {
   const [courseOutcomes, setCourseOutcomes] = useState("");
   const [coursePrerequisites, setCoursePrerequisites] = useState("");
   const [myCourses, setMyCourses] = useState([]);
+  const [selectedCourse, setSelectedCourse] = useState(null);
+  const [registeredCourseIds, setRegisteredCourseIds] = useState({});
   const [savingCourse, setSavingCourse] = useState(false);
 
   useEffect(() => {
@@ -2304,7 +2306,11 @@ ${rawText.slice(0, 20000)}`;
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-md">
               {myCourses.map((course) => (
-                <article key={course.id} className="cm-card p-lg flex flex-col gap-sm">
+                <article
+                  key={course.id}
+                  onClick={() => setSelectedCourse(course)}
+                  className="cm-card p-lg flex flex-col gap-sm cursor-pointer hover:border-[color:var(--primary)] transition-colors"
+                >
                   <div className="flex items-start justify-between gap-md">
                     <h3 className="font-headline text-headline-sm font-bold cm-text">{course.title}</h3>
                     <span className="cm-pill font-label text-label-sm">
@@ -2335,6 +2341,67 @@ ${rawText.slice(0, 20000)}`;
             </div>
           )}
         </section>
+      )}
+
+      {selectedCourse && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-lg"
+          onClick={() => setSelectedCourse(null)}
+        >
+          <div
+            className="cm-card w-full max-w-md p-xl flex flex-col gap-md"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-sm">
+              <div>
+                <span className="cm-pill font-label text-label-sm mb-xs inline-block">
+                  {selectedCourse.level || "Beginner"} · {selectedCourse.category || "General"}
+                </span>
+                <h3 className="font-headline text-headline-md font-bold cm-text">
+                  {selectedCourse.title}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedCourse(null)}
+                className="cm-btn cm-btn-secondary cm-btn-sm"
+                aria-label="Close course modal"
+              >
+                <span className="material-symbols-outlined text-headline-sm" aria-hidden="true">
+                  close
+                </span>
+              </button>
+            </div>
+            <p className="font-body text-body-md cm-muted">
+              {selectedCourse.description || "A structured path with lessons and practice."}
+            </p>
+            {selectedCourse.learningOutcomes?.length > 0 && (
+              <p className="font-body text-body-sm cm-muted">
+                <strong className="cm-text">You will learn:</strong>{" "}
+                {selectedCourse.learningOutcomes.join(", ")}
+              </p>
+            )}
+            <div className="flex items-center justify-end gap-sm pt-sm border-t cm-border">
+              <button
+                type="button"
+                onClick={() => setSelectedCourse(null)}
+                className="cm-btn cm-btn-secondary"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={Boolean(registeredCourseIds[selectedCourse.id])}
+                onClick={() => {
+                  setRegisteredCourseIds((prev) => ({ ...prev, [selectedCourse.id]: true }));
+                }}
+                className="cm-btn cm-btn-primary"
+              >
+                {registeredCourseIds[selectedCourse.id] ? "Registered ✓" : "Register to this course"}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
       {tab === "create-course" && (
