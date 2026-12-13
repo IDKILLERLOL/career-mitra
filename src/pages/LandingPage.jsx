@@ -192,8 +192,8 @@ export default function LandingPage() {
                 className="relative flex flex-col"
               >
                 {isExpanded && (
-                  <div className="mb-sm w-full h-36 rounded-sm overflow-hidden border cm-border cm-surface-2 shadow-md">
-                    <img src={s.image} alt={s.name} className="w-full h-full object-cover" />
+                  <div className="mb-sm w-full h-44 rounded-sm overflow-hidden border cm-border cm-surface-2 shadow-md flex items-center justify-center">
+                    <img src={s.image} alt={s.name} className="w-full h-full object-contain" />
                   </div>
                 )}
                 <div
