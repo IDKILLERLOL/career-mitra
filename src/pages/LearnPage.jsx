@@ -195,9 +195,14 @@ async function postLearnAi(payload) {
       headers: { "Content-Type": "application/json", ...(await apiAuthHeaders()) },
       body: JSON.stringify(payload),
     });
-    if (!res.ok) return null;
+    if (!res.ok) {
+      const errText = await res.text().catch(() => "");
+      console.warn(`[Learn] /api/learn-ai returned ${res.status}:`, errText.slice(0, 200));
+      return null;
+    }
     return await res.json();
-  } catch {
+  } catch (err) {
+    console.warn("[Learn] /api/learn-ai request failed:", err);
     return null;
   }
 }

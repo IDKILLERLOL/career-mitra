@@ -167,7 +167,14 @@ export interface GroundingChunk {
   web?: { uri?: string; title?: string };
 }
 
-export const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
+export const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-3.1-flash-lite';
+
+const GEMINI_FALLBACK_MODELS = [
+  ...(process.env.GEMINI_MODEL ? [process.env.GEMINI_MODEL] : []),
+  'gemini-3.1-flash-lite',
+  'gemini-3-flash-preview',
+  'gemini-3.5-flash-lite',
+].filter((model, index, arr) => arr.indexOf(model) === index);
 
 export async function runGeminiJson<T>(
   input: string | Array<Record<string, unknown>>,
@@ -186,79 +193,106 @@ export async function runGeminiJson<T>(
     };
   }
 
-  try {
-    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${encodeURIComponent(apiKey.trim())}`;
-    const parts = Array.isArray(input) ? input : [{ text: input }];
+  const parts = Array.isArray(input) ? input : [{ text: input }];
+  let lastError: { ok: false; code: string; status: number; message: string } = {
+    ok: false,
+    code: 'GEMINI_REQUEST_FAILED',
+    status: 502,
+    message: 'All Gemini models failed.',
+  };
 
-    const bodyPayload: Record<string, unknown> = {
-      contents: [{ role: 'user', parts }],
-      generationConfig: {
+  for (const model of GEMINI_FALLBACK_MODELS) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 12_000);
+    try {
+      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey.trim())}`;
+
+      const generationConfig: Record<string, unknown> = {
         temperature: 0.25,
-      },
-    };
-    if (options.useSearch) {
-      bodyPayload.tools = [{ google_search: {} }];
-    }
-
-    const response = await fetch(endpoint, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(bodyPayload),
-    });
-
-    if (!response.ok) {
-      const errText = await response.text();
-      return {
-        ok: false,
-        code: 'GEMINI_UPSTREAM_ERROR',
-        status: response.status,
-        message: `Gemini API returned ${response.status}: ${errText.slice(0, 220)}`,
       };
-    }
+      if (!options.useSearch) {
+        generationConfig.responseMimeType = 'application/json';
+      }
+      if (!model.includes('lite')) {
+        generationConfig.thinkingConfig = { thinkingBudget: 0 };
+      }
 
-    const json = (await response.json()) as {
-      candidates?: Array<{
-        content?: { parts?: Array<{ text?: string }> };
-        groundingMetadata?: { groundingChunks?: GroundingChunk[] };
-      }>;
-    };
+      const bodyPayload: Record<string, unknown> = {
+        contents: [{ role: 'user', parts }],
+        generationConfig,
+      };
+      if (options.useSearch) {
+        bodyPayload.tools = [{ google_search: {} }];
+      }
 
-    const candidate = json.candidates?.[0];
-    const rawText = candidate?.content?.parts?.map((p) => p.text ?? '').join('\n') ?? '';
-    const groundingUrls = (candidate?.groundingMetadata?.groundingChunks ?? [])
-      .map((c) => ({
-        url: c.web?.uri ?? '',
-        title: c.web?.title ?? '',
-      }))
-      .filter((g) => g.url.startsWith('http'));
+      const response = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        signal: controller.signal,
+        body: JSON.stringify(bodyPayload),
+      });
 
-    const cleaned = rawText
-      .replace(/^```json\s*/i, '')
-      .replace(/^```\s*/i, '')
-      .replace(/```\s*$/i, '')
-      .trim();
+      if (!response.ok) {
+        const errText = await response.text();
+        lastError = {
+          ok: false,
+          code: 'GEMINI_UPSTREAM_ERROR',
+          status: response.status,
+          message: `Gemini API (${model}) returned ${response.status}: ${errText.slice(0, 220)}`,
+        };
+        continue;
+      }
 
-    const firstBrace = cleaned.search(/[\[{]/);
-    const lastBrace = Math.max(cleaned.lastIndexOf('}'), cleaned.lastIndexOf(']'));
-    if (firstBrace === -1 || lastBrace === -1) {
-      return {
+      const json = (await response.json()) as {
+        candidates?: Array<{
+          content?: { parts?: Array<{ text?: string }> };
+          groundingMetadata?: { groundingChunks?: GroundingChunk[] };
+        }>;
+      };
+
+      const candidate = json.candidates?.[0];
+      const rawText = candidate?.content?.parts?.map((p) => p.text ?? '').join('\n') ?? '';
+      const groundingUrls = (candidate?.groundingMetadata?.groundingChunks ?? [])
+        .map((c) => ({
+          url: c.web?.uri ?? '',
+          title: c.web?.title ?? '',
+        }))
+        .filter((g) => g.url.startsWith('http'));
+
+      const cleaned = rawText
+        .replace(/^```json\s*/i, '')
+        .replace(/^```\s*/i, '')
+        .replace(/```\s*$/i, '')
+        .trim();
+
+      const firstBrace = cleaned.search(/[\[{]/);
+      const lastBrace = Math.max(cleaned.lastIndexOf('}'), cleaned.lastIndexOf(']'));
+      if (firstBrace === -1 || lastBrace === -1) {
+        lastError = {
+          ok: false,
+          code: 'PARSE_ERROR',
+          status: 502,
+          message: `Structured JSON could not be parsed from ${model} response.`,
+        };
+        continue;
+      }
+
+      const parsed = JSON.parse(cleaned.slice(firstBrace, lastBrace + 1)) as T;
+      return { ok: true, data: parsed, groundingUrls };
+    } catch (error) {
+      lastError = {
         ok: false,
-        code: 'PARSE_ERROR',
+        code: 'GEMINI_REQUEST_FAILED',
         status: 502,
-        message: 'Structured JSON could not be parsed from the AI response.',
+        message: error instanceof Error ? `${model}: ${error.message}` : `Gemini (${model}) request failed.`,
       };
+      continue;
+    } finally {
+      clearTimeout(timer);
     }
-
-    const parsed = JSON.parse(cleaned.slice(firstBrace, lastBrace + 1)) as T;
-    return { ok: true, data: parsed, groundingUrls };
-  } catch (error) {
-    return {
-      ok: false,
-      code: 'GEMINI_REQUEST_FAILED',
-      status: 502,
-      message: error instanceof Error ? error.message : 'Gemini request failed.',
-    };
   }
+
+  return lastError;
 }
 
 export async function runGroundedGeminiJson<T>(
