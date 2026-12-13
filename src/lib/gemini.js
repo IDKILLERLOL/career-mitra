@@ -43,9 +43,7 @@ export async function generateGeminiJson(
 ) {
   const apiKey = import.meta.env.VITE_GEMINI_API_KEY;
   if (!hasValidGeminiKey(apiKey)) {
-    if (import.meta.env.DEV) {
-      console.warn("[Gemini] VITE_GEMINI_API_KEY is missing or still a placeholder; falling back.");
-    }
+    console.warn("[Gemini] VITE_GEMINI_API_KEY is missing or still a placeholder; falling back.");
     return null;
   }
 

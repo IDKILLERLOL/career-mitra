@@ -76,31 +76,64 @@ Return ONLY valid JSON (no markdown):
       maxOutputTokens: 700,
       timeoutMs: 8000,
     });
-    if (!res || typeof res.needsClarification !== "boolean") {
-      return { needsClarification: false, question: "", options: [] };
+    if (res && typeof res.needsClarification === "boolean") {
+      const options = Array.isArray(res.options)
+        ? res.options
+            .map((opt, idx) => ({
+              id: String(opt?.id || `opt-${idx + 1}`),
+              title: String(opt?.title || "").trim(),
+              subtitle: String(opt?.subtitle || "").trim(),
+            }))
+            .filter((opt) => opt.title)
+            .slice(0, 4)
+        : [];
+      if (!res.needsClarification || options.length < 2) {
+        return { needsClarification: false, question: "", options: [] };
+      }
+      return {
+        needsClarification: true,
+        question: String(res.question || "Which pathway fits your background and timeline best?").trim(),
+        options,
+      };
     }
-    const options = Array.isArray(res.options)
-      ? res.options
-          .map((opt, idx) => ({
-            id: String(opt?.id || `opt-${idx + 1}`),
-            title: String(opt?.title || "").trim(),
-            subtitle: String(opt?.subtitle || "").trim(),
-          }))
-          .filter((opt) => opt.title)
-          .slice(0, 4)
-      : [];
-    if (!res.needsClarification || options.length < 2) {
-      return { needsClarification: false, question: "", options: [] };
+
+    // Fallback to server-side /api/goal-ai?action=pathways when client VITE_GEMINI_API_KEY is missing or unavailable
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 8000);
+    try {
+      const apiRes = await fetch("/api/goal-ai?action=pathways", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...(await apiAuthHeaders()) },
+        signal: controller.signal,
+        body: JSON.stringify({ title, category, deadline, stage, skillLevel, currentContext }),
+      });
+      if (apiRes.ok) {
+        const data = await apiRes.json();
+        const apiOptions = Array.isArray(data?.options)
+          ? data.options
+              .map((opt, idx) => ({
+                id: String(opt?.id || `opt-${idx + 1}`),
+                title: String(opt?.title || "").trim(),
+                subtitle: String(opt?.subtitle || "").trim(),
+              }))
+              .filter((opt) => opt.title)
+              .slice(0, 4)
+          : [];
+        if (data?.needsClarification && apiOptions.length >= 2) {
+          return {
+            needsClarification: true,
+            question: String(data.question || "Which pathway fits your background and timeline best?").trim(),
+            options: apiOptions,
+          };
+        }
+      }
+    } finally {
+      clearTimeout(timer);
     }
-    return {
-      needsClarification: true,
-      question: String(res.question || "Which pathway fits your background and timeline best?").trim(),
-      options,
-    };
+
+    return { needsClarification: false, question: "", options: [] };
   } catch (err) {
-    if (import.meta.env.DEV) {
-      console.warn("[Goals] Pathway detection failed; proceeding directly to blueprint:", err);
-    }
+    console.warn("[Goals] Pathway detection failed; proceeding directly to blueprint:", err);
     return { needsClarification: false, question: "", options: [] };
   }
 }

@@ -1,6 +1,6 @@
 import { getFirestore } from "firebase-admin/firestore";
 import { adminApp, guardApi } from "./_auth.js";
-import { enforceRateLimit, runGroundedGeminiJson, type ApiRequest, type ApiResponse } from "./_geminiGrounding.js";
+import { enforceRateLimit, runGeminiJson, runGroundedGeminiJson, type ApiRequest, type ApiResponse } from "./_geminiGrounding.js";
 
 type Roadmap = {
   start: { title: string; description: string };
@@ -73,11 +73,72 @@ async function validateStep(req: ApiRequest, res: ApiResponse, uid: string) {
   res.status(200).json({ validation: { ...result.data, suggestedProgress } });
 }
 
+async function pathways(req: ApiRequest, res: ApiResponse, uid: string) {
+  if (!(await enforceRateLimit(req, res, "goal-pathways", 30, 10 * 60_000, uid))) return;
+  const body = (req.body ?? {}) as {
+    title?: string;
+    category?: string;
+    deadline?: string;
+    stage?: string;
+    skillLevel?: string;
+    currentContext?: string;
+  };
+  const title = String(body.title || "").trim().slice(0, 160);
+  if (!title) { res.status(400).json({ error: "GOAL_TITLE_REQUIRED" }); return; }
+  const prompt = `Evaluate if this user goal has 2 or more meaningfully distinct strategies, tracks, or entry routes in an Indian context.
+Goal: "${title}" | Category: "${String(body.category || "Learning")}" | Life Stage: "${String(body.stage || "student")}" | Skill Level: "${String(body.skillLevel || "Beginner")}" | Context: "${String(body.currentContext || "None").slice(0, 240)}" | Deadline: "${String(body.deadline || "flexible")}"
+
+Rules:
+- Set needsClarification=true ONLY when the goal is broad/ambiguous and has fundamentally different strategic tracks, instruments, or credentials in India (e.g. "Become an Engineer", "Get Fit", "Learn Coding", "Start Investing", "Prepare for Civil Services", "Learn full-stack development").
+- Set needsClarification=false when the goal names a specific single activity, daily habit/challenge, exact exam+subject, or exact financial product (e.g. "Score 90% in CBSE Class 12 Maths", "Save ₹10,000/month in a Recurring Deposit", "Complete 30 days of Surya Namaskar"). Do NOT invent artificial location/app choices like "Studio vs App vs Solo" for a specific single habit.
+- When needsClarification=true, provide 3-4 genuinely distinct, realistic options tailored to this exact goal in India.
+- When needsClarification=false, return options: [].
+
+Return ONLY valid JSON (no markdown):
+{
+  "trackCheck": "1 short phrase explaining whether the goal is already single-track or multi-track",
+  "needsClarification": true or false,
+  "question": "Concise 1-sentence question asking which route fits their background and timeline best (empty string if false).",
+  "options": [
+    {
+      "id": "opt-1",
+      "title": "Clear short route name",
+      "subtitle": "1-line comparison of timeline, prerequisites, and best fit."
+    }
+  ]
+}`;
+  const result = await runGeminiJson<{
+    needsClarification?: boolean;
+    question?: string;
+    options?: Array<{ id?: string; title?: string; subtitle?: string }>;
+  }>(prompt, process.env.GEMINI_API_KEY, { useSearch: false });
+  if (!result.ok) { res.status(result.status).json({ error: result.code, message: result.message }); return; }
+  const options = Array.isArray(result.data?.options)
+    ? result.data.options
+        .map((opt, idx) => ({
+          id: String(opt?.id || `opt-${idx + 1}`),
+          title: String(opt?.title || "").trim(),
+          subtitle: String(opt?.subtitle || "").trim(),
+        }))
+        .filter((opt) => opt.title)
+        .slice(0, 4)
+    : [];
+  const needsClarification = Boolean(result.data?.needsClarification) && options.length >= 2;
+  res.status(200).json({
+    needsClarification,
+    question: needsClarification
+      ? String(result.data?.question || "Which pathway fits your background and timeline best?").trim()
+      : "",
+    options: needsClarification ? options : [],
+  });
+}
+
 export default async function handler(req: ApiRequest, res: ApiResponse) {
   if (req.method !== "POST") { res.status(405).json({ error: "METHOD_NOT_ALLOWED" }); return; }
   const user = await guardApi(req, res);
   if (!user) return;
   const action = actionOf(req);
+  if (action === "pathways") return pathways(req, res, user.uid);
   if (action === "roadmap") return roadmap(req, res, user.uid);
   if (action === "monitor") return monitor(req, res, user.uid);
   if (action === "validate-step") return validateStep(req, res, user.uid);
