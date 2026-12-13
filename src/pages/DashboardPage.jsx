@@ -29,6 +29,7 @@ export default function DashboardPage() {
   const [tab, setTab] = useState("today");
 
   const [goals, setGoals] = useState([]);
+  const [expandedGoalIds, setExpandedGoalIds] = useState({});
   const [loadingGoals, setLoadingGoals] = useState(true);
   const [showGoalForm, setShowGoalForm] = useState(false);
   const [goalTitle, setGoalTitle] = useState("");
@@ -542,9 +543,18 @@ export default function DashboardPage() {
                 </div>
               ) : (
                 <div className="flex flex-col gap-md">
-                  {goals.map((g) => (
+                  {goals.map((g) => {
+                    const isExpanded = Boolean(expandedGoalIds[g.id]);
+                    return (
                     <div key={g.id} className="cm-card p-xl flex flex-col gap-md">
-                      <div className="flex items-start justify-between gap-md">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setExpandedGoalIds((prev) => ({ ...prev, [g.id]: !prev[g.id] }))
+                        }
+                        aria-expanded={isExpanded}
+                        className="w-full text-left flex items-start justify-between gap-md cursor-pointer"
+                      >
                         <div className="min-w-0">
                           <div className="flex items-center gap-sm flex-wrap">
                             <h3 className="font-headline text-headline-sm font-bold cm-text">
@@ -560,10 +570,15 @@ export default function DashboardPage() {
                             </p>
                           )}
                         </div>
-                        <span className="font-mono text-body-md font-bold cm-ink cm-num">
-                          {g.progress || 0}%
-                        </span>
-                      </div>
+                        <div className="flex items-center gap-sm shrink-0">
+                          <span className="font-mono text-body-md font-bold cm-ink cm-num">
+                            {g.progress || 0}%
+                          </span>
+                          <span className="material-symbols-outlined cm-muted" aria-hidden="true">
+                            {isExpanded ? "expand_less" : "expand_more"}
+                          </span>
+                        </div>
+                      </button>
 
                       <div className="w-full h-2 rounded-full cm-surface-2 overflow-hidden">
                         <div
@@ -572,7 +587,9 @@ export default function DashboardPage() {
                         />
                       </div>
 
-                      <GoalRoadmap roadmap={g.roadmap} goal={g} onSelectPath={(path) => handleSelectGoalPath(g, path)} />
+                      {isExpanded && (
+                        <>
+                          <GoalRoadmap roadmap={g.roadmap} goal={g} onSelectPath={(path) => handleSelectGoalPath(g, path)} />
                       <GoalRecommendations monitor={g.aiMonitor} />
 
                       <div className="flex flex-col gap-sm">
@@ -620,8 +637,11 @@ export default function DashboardPage() {
                           Remove
                         </button>
                       </div>
+                        </>
+                      )}
                     </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </section>

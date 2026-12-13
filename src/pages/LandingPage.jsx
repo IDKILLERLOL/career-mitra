@@ -228,40 +228,55 @@ export default function LandingPage() {
           </ul>
         </section>
 
-        {/* 4. Four Places. That is the whole app. */}
+        {/* 4. Seven Spaces. Everything you need. */}
         <section id="how" className="cm-surface-2 border-y cm-border">
           <div className="max-w-[1200px] mx-auto px-lg md:px-2xl py-4xl md:py-6xl">
             <div className="max-w-[60ch] flex flex-col gap-md mb-3xl">
               <h2 className="font-headline text-headline-lg md:text-display-lg-mobile cm-text">
-                Four places. That is the whole app.
+                Seven spaces. Everything you need.
               </h2>
               <p className="font-body text-body-lg cm-muted">
-                No cluttered menus or hidden tabs. Everything you do lives in four simple rooms, and
-                the ones you do not need yet stay out of your way.
+                No cluttered menus or hidden tabs. Everything you do lives in seven focused spaces,
+                working together from learning to career execution.
               </p>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-xl">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-xl">
               {[
+                {
+                  icon: "dynamic_feed",
+                  title: "Feed",
+                  desc: "Personalized updates, daily momentum, and curated signals tailored to your life stage and interests.",
+                },
                 {
                   icon: "school",
                   title: "Learn",
-                  desc: "Short daily lessons, syllabus study plans, and quizzes on what you are about to forget. Every answer shows where it came from.",
+                  desc: "AI-generated syllabus study plans, concept roadmaps, and adaptive quizzes with equal-length options and clear explanations.",
                 },
                 {
                   icon: "flag",
                   title: "Goals",
-                  desc: "Break big milestones like NEET 2027 or a job switch into small, calm weekly steps and check in without nagging.",
+                  desc: "Choose your feasible route, validate each step with AI, and track AI-monitored progress with relevant opportunity recommendations.",
+                },
+                {
+                  icon: "work",
+                  title: "Opportunities",
+                  desc: "Scholarships, internships, jobs, hackathons, and financial/investment opportunities — every listing explains why it matched you.",
+                },
+                {
+                  icon: "group",
+                  title: "Network",
+                  desc: "Discover peers across Science, Commerce, Arts, and Law who share your interests, skills, and goals.",
                 },
                 {
                   icon: "public",
                   title: "World",
-                  desc: "Scholarships, internships, courses, and people who can open doors — every listing explains clearly why it matched you.",
+                  desc: "Live events, competitions, and workshops across every field — with closed events automatically filtered out.",
                 },
                 {
-                  icon: "payments",
-                  title: "Money",
-                  desc: "Track expenses, bills, and monthly ₹ savings pace with clear numbers — without connecting your bank.",
+                  icon: "person",
+                  title: "Profile",
+                  desc: "Showcase your skills, streaks, and participated events — including division-level competition rankings.",
                 },
               ].map((card) => (
                 <article key={card.title} className="cm-card p-2xl flex items-start gap-lg">
