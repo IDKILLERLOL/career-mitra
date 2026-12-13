@@ -799,7 +799,7 @@ export default function DashboardPage() {
                 tier: "Highest trust",
                 summary:
                   "Reviewing a concept right before you forget it strengthens memory far better than re-reading notes.",
-                to: "/app/learn",
+                href: "https://www.nature.com/search?q=spaced%20repetition",
               },
               {
                 id: "feed-2",
@@ -836,9 +836,20 @@ export default function DashboardPage() {
                 <p className="font-body text-body-md cm-muted">{card.summary}</p>
                 <div className="mt-auto pt-md border-t cm-border flex items-center justify-between">
                   <span className="font-label text-label-sm cm-muted">{card.source}</span>
-                  <Link to={card.to} className="font-label text-label-md cm-ink hover:underline">
-                    Open →
-                  </Link>
+                  {card.href ? (
+                    <a
+                      href={card.href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="font-label text-label-md cm-ink hover:underline"
+                    >
+                      Open →
+                    </a>
+                  ) : (
+                    <Link to={card.to} className="font-label text-label-md cm-ink hover:underline">
+                      Open →
+                    </Link>
+                  )}
                 </div>
               </article>
             ))}
