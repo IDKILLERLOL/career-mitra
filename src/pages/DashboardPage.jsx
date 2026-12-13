@@ -30,6 +30,8 @@ export default function DashboardPage() {
 
   const [goals, setGoals] = useState([]);
   const [expandedGoalIds, setExpandedGoalIds] = useState({});
+  const [skillsModalOpen, setSkillsModalOpen] = useState(false);
+  const [skillsSearch, setSkillsSearch] = useState("");
   const [loadingGoals, setLoadingGoals] = useState(true);
   const [showGoalForm, setShowGoalForm] = useState(false);
   const [goalTitle, setGoalTitle] = useState("");
@@ -492,7 +494,11 @@ export default function DashboardPage() {
                   <p className="font-label text-label-sm cm-muted">Active goals</p>
                 </div>
               </div>
-              <div className="cm-card p-lg flex items-center gap-md">
+              <button
+                type="button"
+                onClick={() => setSkillsModalOpen(true)}
+                className="cm-card p-lg flex items-center gap-md text-left hover:border-[color:var(--primary)] transition-colors cursor-pointer"
+              >
                 <span className="material-symbols-outlined text-headline-lg cm-ink" aria-hidden="true">
                   workspace_premium
                 </span>
@@ -502,7 +508,67 @@ export default function DashboardPage() {
                   </p>
                   <p className="font-label text-label-sm cm-muted">Skills</p>
                 </div>
-              </div>
+              </button>
+              {skillsModalOpen && (
+                <div
+                  className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-lg"
+                  onClick={() => setSkillsModalOpen(false)}
+                >
+                  <div
+                    className="cm-card w-full max-w-md p-xl flex flex-col gap-md max-h-[80vh]"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <div className="flex items-center justify-between gap-sm">
+                      <h3 className="font-headline text-headline-md font-bold cm-text">
+                        Your Skills ({(profile?.skills || []).length})
+                      </h3>
+                      <button
+                        type="button"
+                        onClick={() => setSkillsModalOpen(false)}
+                        className="cm-btn cm-btn-secondary cm-btn-sm"
+                        aria-label="Close skills modal"
+                      >
+                        <span className="material-symbols-outlined text-headline-sm" aria-hidden="true">
+                          close
+                        </span>
+                      </button>
+                    </div>
+                    <input
+                      type="text"
+                      value={skillsSearch}
+                      onChange={(e) => setSkillsSearch(e.target.value)}
+                      placeholder="Search skills..."
+                      className="cm-input w-full"
+                    />
+                    <div className="overflow-y-auto flex flex-col gap-xs pr-xs">
+                      {(() => {
+                        const q = skillsSearch.trim().toLowerCase();
+                        const list = (profile?.skills || []).filter((s) =>
+                          String(s || "").toLowerCase().includes(q)
+                        );
+                        if (!list.length) {
+                          return (
+                            <p className="font-body text-body-sm cm-muted py-md text-center">
+                              {q ? "No matching skills found." : "No skills added yet."}
+                            </p>
+                          );
+                        }
+                        return list.map((skill, idx) => (
+                          <div
+                            key={`${skill}-${idx}`}
+                            className="cm-surface-2 border cm-border rounded-sm px-md py-sm flex items-center gap-sm"
+                          >
+                            <span className="material-symbols-outlined text-body-md cm-ink" aria-hidden="true">
+                              verified
+                            </span>
+                            <span className="font-body text-body-md cm-text">{skill}</span>
+                          </div>
+                        ));
+                      })()}
+                    </div>
+                  </div>
+                </div>
+              )}
               <div className="cm-card p-lg flex items-center gap-md">
                 <span className="material-symbols-outlined text-headline-lg cm-accent-ink" data-fill="1" aria-hidden="true">
                   star
