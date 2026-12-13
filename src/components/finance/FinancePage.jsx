@@ -37,6 +37,7 @@ import {
   addSalary,
   deleteSalary,
   getSalaries,
+  saveSalaries,
 } from "../../services/finance/salariesService";
 import {
   addNetWorthEntry,
@@ -68,6 +69,21 @@ const TABS = [
   "Net Worth & Tax",
 ];
 
+const MONTH_OPTIONS = [
+  { value: "01", label: "January" },
+  { value: "02", label: "February" },
+  { value: "03", label: "March" },
+  { value: "04", label: "April" },
+  { value: "05", label: "May" },
+  { value: "06", label: "June" },
+  { value: "07", label: "July" },
+  { value: "08", label: "August" },
+  { value: "09", label: "September" },
+  { value: "10", label: "October" },
+  { value: "11", label: "November" },
+  { value: "12", label: "December" },
+];
+
 export default function FinancePage() {
   const [activeTab, setActiveTab] = useState("Overview");
   const [transactions, setTransactions] = useState(() => getTransactions());
@@ -84,41 +100,71 @@ export default function FinancePage() {
   const [isCsvModalOpen, setIsCsvModalOpen] = useState(false);
 
   const currentMonthKey = new Date().toISOString().slice(0, 7);
-  const [selectedMonth, setSelectedMonth] = useState(() => {
-    const hasCurrent =
-      transactions.some((t) => (t.date || "").slice(0, 7) === currentMonthKey) ||
-      salaries.some((s) => (s.date || "").slice(0, 7) === currentMonthKey);
-    return hasCurrent || (transactions.length === 0 && salaries.length === 0)
-      ? currentMonthKey
-      : "all";
-  });
+  const currentYear = currentMonthKey.slice(0, 4);
+  const currentMonthNum = currentMonthKey.slice(5, 7);
 
-  const availableMonths = useMemo(() => {
-    const months = new Set([currentMonthKey]);
+  const hasCurrentMonthData =
+    transactions.some((t) => (t.date || "").slice(0, 7) === currentMonthKey) ||
+    salaries.some((s) => (s.date || "").slice(0, 7) === currentMonthKey);
+  const defaultToCurrent = hasCurrentMonthData || (transactions.length === 0 && salaries.length === 0);
+
+  const [selectedYear, setSelectedYear] = useState(() => (defaultToCurrent ? currentYear : "all"));
+  const [selectedMonth, setSelectedMonth] = useState(() => (defaultToCurrent ? currentMonthNum : "all"));
+
+  const availableYears = useMemo(() => {
+    const years = new Set([currentYear]);
     for (const t of transactions) {
-      const m = (t.date || "").slice(0, 7);
-      if (/^\d{4}-\d{2}$/.test(m)) months.add(m);
+      const y = (t.date || "").slice(0, 4);
+      if (/^\d{4}$/.test(y)) years.add(y);
     }
     for (const s of salaries) {
-      const m = (s.date || "").slice(0, 7);
-      if (/^\d{4}-\d{2}$/.test(m)) months.add(m);
+      const y = (s.date || "").slice(0, 4);
+      if (/^\d{4}$/.test(y)) years.add(y);
     }
-    return Array.from(months).sort().reverse();
-  }, [transactions, salaries, currentMonthKey]);
+    return Array.from(years).sort().reverse();
+  }, [transactions, salaries, currentYear]);
 
-  const activeMonthKey = selectedMonth === "all" ? "" : selectedMonth;
+  const isAllTime = selectedYear === "all" && selectedMonth === "all";
+
+  const periodLabel = useMemo(() => {
+    if (isAllTime) return "All time";
+    const monthName = MONTH_OPTIONS.find((m) => m.value === selectedMonth)?.label;
+    if (monthName && selectedYear !== "all") return `${monthName} ${selectedYear}`;
+    if (selectedYear !== "all") return selectedYear;
+    return monthName || "selected period";
+  }, [isAllTime, selectedYear, selectedMonth]);
+
+  const matchesPeriod = (dateStr) => {
+    if (isAllTime) return true;
+    const y = (dateStr || "").slice(0, 4);
+    const m = (dateStr || "").slice(5, 7);
+    if (selectedYear !== "all" && y !== selectedYear) return false;
+    if (selectedMonth !== "all" && m !== selectedMonth) return false;
+    return true;
+  };
+
+  const periodTransactions = useMemo(
+    () => transactions.filter((t) => matchesPeriod(t.date)),
+    [transactions, selectedYear, selectedMonth]
+  );
+
+  const periodSalaries = useMemo(
+    () => salaries.filter((s) => matchesPeriod(s.date)),
+    [salaries, selectedYear, selectedMonth]
+  );
 
   const monthlySummary = useMemo(() => {
-    const base = calculateMonthlySummary(transactions, activeMonthKey);
-    const salaryIncome = salaries.reduce((sum, s) => {
-      if (activeMonthKey && (s.date || "").slice(0, 7) !== activeMonthKey) return sum;
+    const base = calculateMonthlySummary(periodTransactions, "");
+    const txIds = new Set(transactions.map((t) => t.id));
+    const unlinkedSalaryIncome = periodSalaries.reduce((sum, s) => {
+      if (s.txId && txIds.has(s.txId)) return sum;
       return sum + (Number(s.amount) || 0);
     }, 0);
-    const income = base.income + salaryIncome;
+    const income = base.income + unlinkedSalaryIncome;
     const savings = income - base.expense;
     const savingsRate = income > 0 ? Math.round((savings / income) * 100) : 0;
     return { ...base, income, savings, savingsRate };
-  }, [transactions, salaries, activeMonthKey]);
+  }, [periodTransactions, periodSalaries, transactions]);
 
   const totalBudgetLimit = useMemo(
     () => budgets.reduce((sum, b) => sum + (Number(b.limit) || 0), 0),
@@ -146,15 +192,80 @@ export default function FinancePage() {
 
   const handleSaveTx = (txData) => {
     if (txData.id) {
-      setTransactions(updateTransaction(txData.id, txData));
+      const updatedTxs = updateTransaction(txData.id, txData);
+      setTransactions(updatedTxs);
+      const linkedSalary = salaries.find((s) => s.txId === txData.id);
+      if (linkedSalary) {
+        if (txData.type === "income" && txData.category === "Salary") {
+          setSalaries(
+            saveSalaries(
+              salaries.map((s) =>
+                s.id === linkedSalary.id
+                  ? { ...s, amount: Number(txData.amount), date: txData.date, description: txData.description }
+                  : s
+              )
+            )
+          );
+        } else {
+          setSalaries(deleteSalary(linkedSalary.id));
+        }
+      } else if (txData.type === "income" && txData.category === "Salary") {
+        setSalaries(
+          addSalary({
+            amount: txData.amount,
+            date: txData.date,
+            description: txData.description,
+            txId: txData.id,
+          })
+        );
+      }
     } else {
-      setTransactions(addTransaction(txData));
+      const updatedTxs = addTransaction(txData);
+      setTransactions(updatedTxs);
+      const createdTx = updatedTxs[0];
+      if (createdTx && txData.type === "income" && txData.category === "Salary") {
+        setSalaries(
+          addSalary({
+            amount: txData.amount,
+            date: txData.date,
+            description: txData.description,
+            txId: createdTx.id,
+          })
+        );
+      }
     }
     setIsTxModalOpen(false);
     setEditingTx(null);
   };
 
-  const handleDeleteTx = (id) => setTransactions(deleteTransaction(id));
+  const handleDeleteTx = (id) => {
+    setTransactions(deleteTransaction(id));
+    const linkedSalary = salaries.find((s) => s.txId === id);
+    if (linkedSalary) {
+      setSalaries(deleteSalary(linkedSalary.id));
+    }
+  };
+
+  const handleAddSalary = (salaryData) => {
+    const updatedTxs = addTransaction({
+      type: "income",
+      category: "Salary",
+      amount: Number(salaryData.amount),
+      date: salaryData.date,
+      description: salaryData.description,
+    });
+    setTransactions(updatedTxs);
+    const createdTx = updatedTxs[0];
+    setSalaries(addSalary({ ...salaryData, txId: createdTx?.id }));
+  };
+
+  const handleDeleteSalary = (id) => {
+    const target = salaries.find((s) => s.id === id);
+    setSalaries(deleteSalary(id));
+    if (target?.txId) {
+      setTransactions(deleteTransaction(target.txId));
+    }
+  };
 
   const handleImportCsv = (items) => {
     setTransactions(importTransactionsBulk(items));
@@ -226,22 +337,57 @@ export default function FinancePage() {
               );
             })}
             </div>
-            <label className="flex items-center gap-xs pb-sm font-label text-label-sm cm-muted">
-              <span>Period:</span>
-              <select
-                aria-label="Filter finance summary by month"
-                value={selectedMonth}
-                onChange={(e) => setSelectedMonth(e.target.value)}
-                className="cm-surface border cm-border rounded-md px-sm py-xs font-label text-label-sm cm-text"
+            <div className="flex flex-wrap items-center gap-sm pb-sm">
+              <label className="flex items-center gap-xs font-label text-label-sm cm-muted">
+                <span>Year</span>
+                <select
+                  aria-label="Filter finance summary by year"
+                  value={selectedYear}
+                  onChange={(e) => setSelectedYear(e.target.value)}
+                  className="cm-surface border cm-border rounded-md px-sm py-xs font-label text-label-sm cm-text"
+                >
+                  <option value="all">All years</option>
+                  {availableYears.map((y) => (
+                    <option key={y} value={y}>
+                      {y}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="flex items-center gap-xs font-label text-label-sm cm-muted">
+                <span>Month</span>
+                <select
+                  aria-label="Filter finance summary by month"
+                  value={selectedMonth}
+                  onChange={(e) => setSelectedMonth(e.target.value)}
+                  className="cm-surface border cm-border rounded-md px-sm py-xs font-label text-label-sm cm-text"
+                >
+                  <option value="all">All months</option>
+                  {MONTH_OPTIONS.map((m) => (
+                    <option key={m.value} value={m.value}>
+                      {m.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <button
+                type="button"
+                aria-pressed={isAllTime}
+                onClick={() => {
+                  setSelectedYear("all");
+                  setSelectedMonth("all");
+                }}
+                className={`rounded-md px-md py-xs font-label text-label-sm border transition-colors ${
+                  isAllTime
+                    ? "cm-primary-soft cm-ink border-[color:var(--primary)] font-semibold"
+                    : "cm-surface cm-border cm-muted hover:cm-text"
+                }`}
               >
-                <option value="all">All time</option>
-                {availableMonths.map((m) => (
-                  <option key={m} value={m}>
-                    {m === currentMonthKey ? `${m} (This month)` : m}
-                  </option>
-                ))}
-              </select>
-            </label>
+                All time
+              </button>
+            </div>
           </div>
 
           {activeTab === "Overview" && (
@@ -256,12 +402,14 @@ export default function FinancePage() {
                 netWorth={netWorthTotals.netWorth}
                 goalProgressPct={goalProgressPct}
                 goalCount={goals.length}
+                periodLabel={periodLabel}
               />
 
               <SpendingCharts
                 spendingByCategory={monthlySummary.byCategory}
                 income={monthlySummary.income}
                 expense={monthlySummary.expense}
+                periodLabel={periodLabel}
               />
 
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-2xl">
@@ -270,8 +418,8 @@ export default function FinancePage() {
                   spendingByCategory={monthlySummary.byCategory}
                 />
                 <TransactionList
-                  title="Recent transactions"
-                  transactions={transactions}
+                  title={`Recent transactions (${periodLabel})`}
+                  transactions={periodTransactions}
                   limit={5}
                   onEdit={(tx) => {
                     setEditingTx(tx);
@@ -329,10 +477,11 @@ export default function FinancePage() {
                 spendingByCategory={monthlySummary.byCategory}
                 income={monthlySummary.income}
                 expense={monthlySummary.expense}
+                periodLabel={periodLabel}
               />
               <TransactionList
-                title="All transactions"
-                transactions={transactions}
+                title={`All transactions (${periodLabel})`}
+                transactions={periodTransactions}
                 showFilters
                 onEdit={(tx) => {
                   setEditingTx(tx);
@@ -354,13 +503,17 @@ export default function FinancePage() {
 
           {activeTab === "Salary & Savings" && (
             <SalarySavingsSection
-              salaries={salaries}
-              onAddSalary={(s) => setSalaries(addSalary(s))}
-              onDeleteSalary={(id) => setSalaries(deleteSalary(id))}
+              salaries={periodSalaries}
+              onAddSalary={handleAddSalary}
+              onDeleteSalary={handleDeleteSalary}
               monthlyIncome={monthlySummary.income}
               monthlyExpense={monthlySummary.expense}
               monthlySavings={monthlySummary.savings}
               savingsRate={monthlySummary.savingsRate}
+              goals={goals}
+              onUpdateGoal={(id, u) => setGoals(updateGoal(id, u))}
+              onGoToGoals={() => setActiveTab("Budgets & Goals")}
+              periodLabel={periodLabel}
             />
           )}
 
