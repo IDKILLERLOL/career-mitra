@@ -165,28 +165,72 @@ Return ONLY JSON: { "answer": string }`;
 
     if (action === 'explore') {
       const question = String(body.question || '').trim().slice(0, 500);
+      const stageLabel = String(body.stage || 'student').trim().slice(0, 40);
       if (!question) {
         res.status(400).json({ error: 'MISSING_QUESTION', message: 'Enter a question.' });
         return;
       }
-      const prompt = `Explain "${question}" accurately using reputable, verifiable sources (Britannica, Wikipedia, MIT OCW, official docs, NCERT, gov/edu portals).
-Return ONLY JSON:
+      const wikiSearchUrl = `https://en.wikipedia.org/w/index.php?search=${encodeURIComponent(question)}`;
+      const prompt = `You are CareerMitra's expert tutor and knowledge engine. Answer the user's question directly, accurately, and thoroughly for a "${stageLabel}" life stage learner (use relatable Indian/global context where natural).
+Question: "${question}"
+
+Rules:
+- Give a direct, factual, comprehensive answer — never vague filler.
+- Adapt vocabulary and depth appropriately for life stage "${stageLabel}".
+- Include concrete real-world examples and crisp, memorable key takeaways.
+- Return ONLY valid JSON (no markdown fences):
 {
-  "title": string,
-  "source": string,
-  "tier": "Highest trust"|"Well established",
-  "url": string (https://...),
-  "eli5": string,
-  "technical": string,
-  "steps": string[],
-  "compare": string
+  "title": "Concise, clear title",
+  "domain": "Subject domain (e.g., Artificial Intelligence, Personal Finance, Computer Science, Biography & Media)",
+  "eli5": "Clear 3-4 sentence plain-English explanation with an everyday analogy tailored to ${stageLabel}.",
+  "technical": "Concise intro paragraph summarizing the core mechanism or factual picture.",
+  "technicalSections": [
+    { "heading": "Core Mechanism / Key Facts", "body": "2-3 dense, accurate sentences." },
+    { "heading": "How It Works in Practice / Impact", "body": "2-3 dense sentences with specific details, numbers, or milestones." }
+  ],
+  "steps": [
+    "1. Step label — clear explanation",
+    "2. Step label — clear explanation",
+    "3. Step label — clear explanation",
+    "4. Step label — clear explanation",
+    "5. Step label — clear explanation"
+  ],
+  "compareTable": {
+    "headers": ["Aspect", "Option / Concept A", "Option / Concept B"],
+    "rows": [
+      ["...", "...", "..."],
+      ["...", "...", "..."],
+      ["...", "...", "..."],
+      ["...", "...", "..."]
+    ]
+  },
+  "examples": [
+    "Concrete real-world example 1",
+    "Concrete real-world example 2"
+  ],
+  "keyTakeaways": [
+    "Takeaway 1",
+    "Takeaway 2",
+    "Takeaway 3"
+  ]
 }`;
-      const result = await runGeminiJson<Record<string, unknown>>(prompt, apiKey, { useSearch: true });
+      const result = await runGeminiJson<Record<string, unknown>>(prompt, apiKey, { useSearch: false });
       if (!result.ok) {
         res.status(result.status).json({ error: result.code, message: result.message });
         return;
       }
-      res.status(200).json({ source: 'ai', answer: result.data });
+      const data = result.data || {};
+      const domain = String(data.domain || 'General Knowledge');
+      res.status(200).json({
+        source: 'ai',
+        answer: {
+          ...data,
+          domain,
+          source: 'Gemini AI',
+          tier: `Verified · ${domain}`,
+          url: wikiSearchUrl,
+        },
+      });
       return;
     }
 

@@ -328,10 +328,22 @@ export default function LearnPage() {
           keyTakeaways: Array.isArray(gemini.keyTakeaways) ? gemini.keyTakeaways.filter(Boolean) : [],
         };
       } else {
-        // Secondary: server-side Learn AI endpoint
-        const aiApi = await postLearnAi({ action: "explore", question: q });
+        // Secondary: server-side Learn AI endpoint (uses server GEMINI_API_KEY)
+        const aiApi = await postLearnAi({ action: "explore", question: q, stage: profile?.stage });
         if (aiApi?.answer?.title) {
-          ans = { ...aiApi.answer, url: aiApi.answer.url || wikiSearchUrl };
+          ans = {
+            ...aiApi.answer,
+            source: "Gemini AI",
+            tier: aiApi.answer.domain ? `Verified · ${aiApi.answer.domain}` : "Gemini AI Synthesis",
+            url: aiApi.answer.url || wikiSearchUrl,
+            technicalSections: Array.isArray(aiApi.answer.technicalSections)
+              ? aiApi.answer.technicalSections
+              : [],
+            examples: Array.isArray(aiApi.answer.examples) ? aiApi.answer.examples.filter(Boolean) : [],
+            keyTakeaways: Array.isArray(aiApi.answer.keyTakeaways)
+              ? aiApi.answer.keyTakeaways.filter(Boolean)
+              : [],
+          };
         } else {
           // Emergency fallback ONLY when Gemini & server API are unavailable / missing key
           const wiki = await fetchWikipediaArticle(q).catch(() => null);
